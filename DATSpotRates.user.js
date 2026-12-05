@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DAT Spot Rates
 // @namespace    ShipSierra-Scripts
-// @version      2026.49.5.2
+// @version      2026.49.5.3
 // @description  Look up one DAT spot rate from origin and destination, using the open DAT One session.
 // @author       Ivan Karpenko
 // @updateURL    https://raw.githubusercontent.com/PjSkip/TamperMonkeyScripts/main/DATSpotRates.user.js
@@ -350,12 +350,36 @@
     return hold;
   }
 
+  function datMark() {
+    var ns = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "ss-dat-mark");
+    svg.setAttribute("viewBox", "0 0 32 32");
+    svg.setAttribute("aria-hidden", "true");
+    var bg = document.createElementNS(ns, "rect");
+    bg.setAttribute("width", "32");
+    bg.setAttribute("height", "32");
+    bg.setAttribute("rx", "6");
+    bg.setAttribute("fill", "#1565C0");
+    var letter = document.createElementNS(ns, "path");
+    letter.setAttribute("fill", "#fff");
+    letter.setAttribute("fill-rule", "evenodd");
+    letter.setAttribute(
+      "d",
+      "M8 6h9.2C23.4 6 27 9.8 27 16s-3.6 10-9.8 10H8V6zm4.2 3.6v12.8h4.6c3.4 0 5.6-2.4 5.6-6.4s-2.2-6.4-5.6-6.4H12.2z"
+    );
+    svg.appendChild(bg);
+    svg.appendChild(letter);
+    return svg;
+  }
+
   function buildPanel() {
     if (document.getElementById("ss-dat-rates-btn")) return;
     if (location.hostname === "mail.google.com" && !gmailGear()) return;
     GM_addStyle(
-      "#ss-dat-rates-btn{position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#0b3a82;color:#fff;border:0;border-radius:8px;padding:8px 12px;font:13px/1 Helvetica,Arial,sans-serif;cursor:pointer}" +
-        "#ss-dat-rates-btn.ss-dat-in-bar{position:relative;top:0;right:auto;bottom:auto;height:36px;margin:0 8px;z-index:5;flex:0 0 auto;padding:0 10px}" +
+      "#ss-dat-rates-btn{display:inline-flex;align-items:center;gap:6px;position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#0b3a82;color:#fff;border:1px solid #d7e6ff;border-radius:999px;padding:4px 12px 4px 6px;font:13px/1 Helvetica,Arial,sans-serif;cursor:pointer;box-shadow:0 0 0 1px #0b3a82}" +
+        "#ss-dat-rates-btn.ss-dat-in-bar{position:relative;top:0;right:auto;bottom:auto;height:36px;margin:0 8px;z-index:5;flex:0 0 auto;padding:0 12px 0 6px}" +
+        "#ss-dat-rates-btn .ss-dat-mark{width:18px;height:18px;display:block;flex:none}" +
         "#ss-dat-rates{display:none !important;position:fixed;right:16px;bottom:52px;z-index:2147483647;width:300px;max-height:calc(100vh - 80px);overflow:auto;background:#fff;color:#1c2430;border:1px solid #d5dbe3;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);font:13px/1.35 Helvetica,Arial,sans-serif;padding:0}" +
         "#ss-dat-rates.ss-open{display:block !important}" +
         "#ss-dat-rates header{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #e6ebf2}" +
@@ -391,8 +415,11 @@
     var btn = document.createElement("button");
     btn.id = "ss-dat-rates-btn";
     btn.type = "button";
-    btn.textContent = "DAT rates";
-    btn.setAttribute("data-ss-version", "2026.49.5.2");
+    btn.setAttribute("data-ss-version", "2026.49.5.3");
+    btn.appendChild(datMark());
+    var btnLabel = document.createElement("span");
+    btnLabel.textContent = "Rates";
+    btn.appendChild(btnLabel);
 
     function el(tag, attrs, text) {
       var node = document.createElement(tag);
