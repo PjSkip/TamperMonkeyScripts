@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DAT Spot Rates
 // @namespace    ShipSierra-Scripts
-// @version      2026.49.5.3
+// @version      2026.49.5.4
 // @description  Look up one DAT spot rate from origin and destination, using the open DAT One session.
 // @author       Ivan Karpenko
 // @updateURL    https://raw.githubusercontent.com/PjSkip/TamperMonkeyScripts/main/DATSpotRates.user.js
@@ -377,7 +377,7 @@
     if (document.getElementById("ss-dat-rates-btn")) return;
     if (location.hostname === "mail.google.com" && !gmailGear()) return;
     GM_addStyle(
-      "#ss-dat-rates-btn{display:inline-flex;align-items:center;gap:6px;position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#0b3a82;color:#fff;border:1px solid #d7e6ff;border-radius:999px;padding:4px 12px 4px 6px;font:13px/1 Helvetica,Arial,sans-serif;cursor:pointer;box-shadow:0 0 0 1px #0b3a82}" +
+      "#ss-dat-rates-btn{display:inline-flex;align-items:center;gap:6px;position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#000;color:#fff;border:1px solid #fff;border-radius:999px;padding:4px 12px 4px 6px;font:13px/1 Helvetica,Arial,sans-serif;cursor:pointer;box-shadow:0 0 0 1px #000}" +
         "#ss-dat-rates-btn.ss-dat-in-bar{position:relative;top:0;right:auto;bottom:auto;height:36px;margin:0 8px;z-index:5;flex:0 0 auto;padding:0 12px 0 6px}" +
         "#ss-dat-rates-btn .ss-dat-mark{width:18px;height:18px;display:block;flex:none}" +
         "#ss-dat-rates{display:none !important;position:fixed;right:16px;bottom:52px;z-index:2147483647;width:300px;max-height:calc(100vh - 80px);overflow:auto;background:#fff;color:#1c2430;border:1px solid #d5dbe3;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);font:13px/1.35 Helvetica,Arial,sans-serif;padding:0}" +
@@ -415,7 +415,7 @@
     var btn = document.createElement("button");
     btn.id = "ss-dat-rates-btn";
     btn.type = "button";
-    btn.setAttribute("data-ss-version", "2026.49.5.3");
+    btn.setAttribute("data-ss-version", "2026.49.5.4");
     btn.appendChild(datMark());
     var btnLabel = document.createElement("span");
     btnLabel.textContent = "Rates";
