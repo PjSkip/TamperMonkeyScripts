@@ -2577,7 +2577,7 @@
       .replace(/<[^>]+>/g, '\n')
       .replace(/&nbsp;/gi, ' ')
       .replace(/&#36;/g, '$')
-      .replace(/&/gi, '&');
+      .replace(/&amp;/gi, '&');
   }
   function parseDollarLine(s) {
     var m = String(s || '').match(/\$[\s]*([\d,]+(?:\.\d+)?)/);
