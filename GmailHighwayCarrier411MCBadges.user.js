@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.45.2.3
+// @version      2026.50.2.20
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -34,15 +34,12 @@
 
 (function () {
   'use strict';
-  var IGNORE_MC = { '137469': true };
-  var IGNORE_DOT = { '3192183': true };
   var CACHE_KEY = 'hwy_mc_cache_v10';
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.45.2.3';
+  var SCRIPT_VERSION = '2026.50.2.20';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
-  var RELEASE_DATE = 'November 3, 2026';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
   var NOTES_VER_KEY = 'ss_notes_ver';
@@ -55,10 +52,9 @@
   var CALLOUT_BG = '#fff6d9';
   var CARET_PX = 11;
   var HWY_FAIL_REPLY =
-    'Thanks for your interest in this load. Unfortunately you do not pass our Highway.com requirements, so we are unable to proceed.';
+    'Hello,\n\nThanks for your interest in this load.\n\nUnfortunately, you do not pass our Highway.com requirements, so we are unable to proceed.\n\nWe appreciate you reaching out.\n\nBest regards,';
   var RELEASE_NOTES =
-    'New minimize button (orange dot) at the top left of the carrier bar. It pauses Carrier Vetting. Resume from the truck icon menu.\n' +
-    'Bug fixes: failed lookups retry on their own, Carrier411 checks can no longer get stuck waiting on another tab and rates only link to the carrier found in the same email.';
+    '\u2022 Summary bar and Per email bar now remember their own size';
   var HWY_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAHGSURBVHgB7ZZNTsJQEMdnWqWwqwsjyx5BtxJjOQF6AnoDuYF4MkgMuhRPQNlh3LCyBdOOry2B8j4LYWd/m5fMTOf937yPKUBNzX8HTQHRpD1EpGfOPG3eft2UDfHb1YwNXtlGhC+tzmIIGiwwKUTqC0aCucT2KSRHegIDWgHRa9sHblWFKgh5UwqijQDcTY7jBICdBgpPCBVE5RPY+iooBUSjtoeAfZmPEpwK8xMuFal8GrkuHCoAGuCrXLaVCJPZkExlsdk2rBwngEMFIKTK0jU638JkiWWrKpDRU88jYT25vE7R+gA1ocLuqT5g29Zt3S3GvP1MFpwgDgwPhAcHgjY9sGHM26VbwA7fPZwYtqC+7DAKAtjLF8ARKzSRHcYfp+WDSYD05TsRtuRg7211fvcdmoGeUO0iVmJ0QYOzWl1gd7m9MfuHsAEBGLAofZRdw4zonS2A9AuIG80BG4bbfGVnlfKfr39Dla8Zx7q3oJiQa1BbAcrGU4Lt17JcPsGf+0grgm9QuwqoG0/54xDMQcaYcoPKBegaD5d8bowBrBCza1BFBTSNZz+3eXVphSqVG5RV5E2Nfy4bQmNEBZEbelBTU8P4A46qjYFyL5/4AAAAAElFTkSuQmCC';
   var C411_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAC1UlEQVR4nMSWTUwTQRTHZ5cWqkAopAoVFA2CihEwaow1ICSGg0D0oKLx4MFEL3Iw4SAYY4gQ4sfJePOgXvwIEBWDMR4Uw4cGjdHwWTCBgBJaU8XWUtvd7vp/W7M0bS3hsOs7/Dp9b2by/pl5b9ZQd+sUY2xi1s7+bUFRjvJIbCnLz9oE8kxjM3yeG8cPx3Mxw6FMOSUNn/83aE23gmvSc0D3ghu0fx0FjXxixFr7LPm1VxA/LAZFcNv6ErDlxDUw2ZQaMcfrIx2tbc1gz3A3bcovbqu5Au5AS2nMgBAQwMrt1WD9wQvgT28AvN7eC844f4A5Gcng6ard4LqsdPBqB+l4NvAUTOATdFJQFifc1dgNTjt/gYdbO0DB71ejkt+rju+erwVL8rPBo601oMvjYrrcoqgCCIp0cyqLq5V/FG560E9+iWqCNxrJLfgolkD5ZaaZwK7+IVVBedF+sK33vi4KuOgS5qjzZJqzVMebiTkwxUBTZUVfqBPJEs0szKWZVbZC0PGdTiV1BdWKLMvsf1Uyp+KvyXLMxaFTsVrSGNU8jc0ppsUNlOT1OAMuLKMg5SITR78Mqf4jtnyw8+2Ymlgor2yLGaw/VgG2vfwA7tycCzrm6cx4TpdKNsjKnQkI1GdKt5SDeavpJbIV7FMnXay1gdMO6j/vxmYUH2UmiKT1Sc8gWLO3GPT4PGDnQDtoMq5keigI9byGQ01gxdbKiPCUc1Id3z5HtT00+Q3sG5kCC9dawNKiDeqcszfPgEmJdJdkpVq076YuN2WUkWqJGS67RG+ZOTkDPL7nJLhj4y6wwEp1Oz47Ar6fGADv9d4BA8orEm7aK5CjqtS9MA82P6JXbHD6U0RUFMSYGxk4Y0y/vgpeDb8Abzy/AgbEAFu+SVGLtFcgKR3x8uNGsM/+GkwyGJdcFhTiRaWwL1ftFTQ8rGN0Wz6y5ZskcHGieauoB2uu4A8AAAD//1ZDwTcAAAAGSURBVAMARiLtUypmc+4AAAAASUVORK5CYII=';
   var SET_LOGO = 'data:image/png;base64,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';
@@ -72,13 +68,15 @@
   var MC_GAP = '[\\s\\u00a0\\u2007\\u202f\\u200b\\u200c\\u200d\\ufeff\\-#.:\\uFF1A]*';
   var MC_FILL = '(?:is|no|num(?:ber)?)?';
   var MC_LEAD = '^[\\s\\u00a0\\u2007\\u202f\\u200b\\u200c\\u200d\\ufeff\\-#.:\\uFF1A]*';
-  var MC_RE = new RegExp('\\bMC' + MC_GAP + MC_FILL + MC_GAP + '([0-9]{4,8})(?![0-9])', 'gi');
+  // Digits of one MC may be split by nbsp / zero-width characters (signature pills); a normal space still separates.
+  var MC_DSEP0 = '[\\u00a0\\u2007\\u202f\\u200b\\u200c\\u200d\\u2060\\ufeff]?';
+  var MC_RE = new RegExp('\\bMC' + MC_GAP + MC_FILL + MC_GAP + '([0-9](?:' + MC_DSEP0 + '[0-9]){3,7})(?!' + MC_DSEP0 + '[0-9])', 'gi');
   var MC_TEST = new RegExp('\\bMC' + MC_GAP + MC_FILL + MC_GAP + '[0-9]{4,8}(?![0-9])', 'i');
-  var MC_AFTER_RE = new RegExp('\\b([0-9]{4,8})' + MC_GAP + 'MC\\b', 'gi');
+  var MC_AFTER_RE = new RegExp('\\b([0-9](?:' + MC_DSEP0 + '[0-9]){3,7})' + MC_GAP + 'MC\\b', 'gi');
   var MC_AFTER_TEST = new RegExp('\\b[0-9]{4,8}' + MC_GAP + 'MC\\b', 'i');
   var MC_ASK = /\bmc(?:\s*(?:#|no\.?|num(?:ber)?))?\b|\bmotor\s*carrier\b/i;
   var BARE_MC_REPLY = /^\s*#?\s*([0-9]{5,8})\s*\.?\s*$/;
-  var BARE_RATE_REPLY = /^\s*\$?\s*([1-9]\d{2,4}(?:,\d{3})?)\s*\$?\s*[.!?]?\s*$/;
+  var BARE_RATE_REPLY = /^\s*\$?\s*([1-9]\d?,\d{3}|[1-9]\d{2,4})\s*\$?\s*[.!?]?\s*$/;
   var HWY_CHECK =
     "data:image/svg+xml,%3csvg%20width='13'%20height='13'%20viewBox='0%200%2013%2013'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20fill-rule='evenodd'%20clip-rule='evenodd'%20d='M6.30466%2012.2119C9.35139%2012.2119%2011.8212%209.74201%2011.8212%206.69529C11.8212%205.8144%2011.6148%204.98173%2011.2476%204.24303L6.49714%208.99348L5.93988%209.55074L5.38262%208.99348L2.95534%206.56621L4.06986%205.45169L5.93988%207.32171L10.3341%202.92748C9.32739%201.8513%207.89458%201.17871%206.30466%201.17871C3.25794%201.17871%200.788086%203.64857%200.788086%206.69529C0.788086%209.74201%203.25794%2012.2119%206.30466%2012.2119Z'%20fill='%2354C774'/%3e%3c/svg%3e";
   var HWY_X =
@@ -131,7 +129,19 @@
     if (/\brates?\s*[:.\-#]?\s*$/i.test(before) && String(digits || '').length <= 5) return true;
     return false;
   }
+  // "DOT 3456789 MC 123456", "USDOT# 3456789", "US DOT No. 3456789": the number right after a DOT
+  // label is the DOT, even when the next word is "MC" (which made it look like "3456789 MC").
+  var DOT_BEFORE = /(?:\bUS[\s\u00a0.]*|\b)DOT[\s\u00a0]*(?:(?:#|:|\uFF1A|\.|-|no\.?|num(?:ber)?)[\s\u00a0]*)*$/i;
+  function looksLikeDotNumber(text, digitStart) {
+    var before = String(text || '').slice(Math.max(0, digitStart - 24), digitStart);
+    return DOT_BEFORE.test(before);
+  }
   function isFalseMcNumber(text, digitStart, digitEnd, digits) {
+    if (looksLikeDotNumber(text, digitStart)) return true;
+    // ZIP+4 extension: the "1234" in "75201-1234".
+    if (String(digits || '').length === 4 && /\d{5}-$/.test(String(text || '').slice(Math.max(0, digitStart - 6), digitStart))) {
+      return true;
+    }
     return (
       looksLikeZipNumber(text, digitStart, digits) ||
       looksLikePhoneNumber(text, digitStart, digitEnd, digits) ||
@@ -147,9 +157,9 @@
     cargo: { label: 'Cargo INS', source: 'Highway active motor truck cargo policy limit' },
     bipd: { label: 'Auto INS', source: 'Highway active automobile liability limit' },
     gl: { label: 'Gen Liab Ins', source: 'Highway active commercial general liability aggregate limit' },
-    connection: { label: 'Connected / No Connect', source: 'Green Connected only if Highway status is onboarded/connected. Any other status (Connect, connecting, none) is a red No Connect pill.' },
+    connection: { label: 'Connected / Not connected', source: 'Green Connected only if Highway status is onboarded/connected. Any other status (Connect, connecting, none) is a red No Connect pill.' },
     dnu: { label: 'Do Not Use (DNU)', source: 'Highway Do Not Use switch (connection.status do_not_dispatch)' },
-    domain: { label: 'Email domain match', source: 'Green check: exact Highway email, or same unique company domain. Public (Gmail/Yahoo/iCloud): Unmatched (yellow) if Highway has that brand but a different address; Bad email (red) if Highway does not. Unique domain with no match: Domain NOT Match (red).' },
+    domain: { label: 'Email domain match', source: 'Green check: exact Highway email, or same unique company domain. Public (Gmail/Yahoo/iCloud): Unmatched (yellow) if Highway has that brand but a different address; Bad email (red) if Highway does not. Unique domain with no match: Domain Mismatch (red).' },
     truckPlate: { label: 'Truck plate', source: 'Green check if a truck plate in the email is on this carrier\'s Highway equipment list. Red if it is not.' },
     trailerPlate: { label: 'Trailer plate', source: 'Green check if a trailer plate in the email is on this carrier\'s Highway equipment list. Red if it is not.' },
     truckVin: { label: 'Truck VIN', source: 'Green check if a truck VIN in the email is on this carrier\'s Highway equipment list. Red if it is not.' }
@@ -165,14 +175,9 @@
     '.hwy-mc-wrap{display:inline-block;white-space:nowrap;vertical-align:middle;}' +
       '.hwy-mc-link{color:#1a73e8;text-decoration:underline;font-weight:600;cursor:pointer;' +
       '-webkit-user-select:text;user-select:text;}' +
-      '.hwy-mc-badges,.hwy-mc-badges *{' +
-      '-webkit-user-select:none !important;user-select:none !important;}' +
-      '.hwy-mc-badges{display:inline-flex;align-items:center;gap:5px;margin:0 0 0 6px;vertical-align:middle;}' +
-      '.hwy-mc-box{display:inline-flex;align-items:center;gap:5px;margin:0;padding:2px 7px 2px 6px;vertical-align:middle;' +
-      'font:11px/1.2 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;' +
-      'background:#F3F6F9;border:1px solid #C5CDD6;border-radius:8px;box-shadow:0 1px 2px rgba(16,24,40,.08);}' +
       '.hwy-mc-hit,.hwy-c411-hit{display:inline-flex;align-items:center;gap:4px;cursor:pointer;}' +
       '.hwy-mc-hit:hover,.hwy-c411-hit:hover{opacity:.85;}' +
+      '.ss-intel-card .hwy-mc-hit:hover,.ss-intel-card .hwy-c411-hit:hover{opacity:1;}' +
       '.hwy-mc-logo{display:block;width:16px;height:16px;object-fit:contain;flex-shrink:0;border-radius:3px;}' +
       '.hwy-mc-pill{display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:1px 6px;font-weight:700;border:1px solid transparent;white-space:nowrap;}' +
       '.hwy-mc-pill.ss-fail-mail{position:relative;padding-right:16px;overflow:visible;cursor:pointer;}' +
@@ -211,24 +216,122 @@
       'box-sizing:border-box;margin:0 0 0 auto !important;padding:0;float:none !important;overflow:hidden;' +
       'font:11px/1.25 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;color:#202124;}' +
       '.ss-intel-msg .ss-intel-min{display:block;position:relative;align-self:flex-start;flex:none;width:12px;height:12px;min-width:12px;' +
-      'margin:0 0 2px 0;padding:0;border:1px solid #dea123 !important;border-radius:50%;background:#febc2e;box-sizing:border-box;' +
+      'margin:0 0 2px 0;padding:0;border:0 !important;border-radius:50%;background:transparent;box-sizing:border-box;' +
       'cursor:pointer;outline:none;box-shadow:none;line-height:0;font-size:0;}' +
-      '.ss-intel-msg .ss-intel-min::after{content:"";position:absolute;left:2px;right:2px;top:50%;height:1.5px;margin-top:-0.75px;' +
-      'background:#985712;border-radius:1px;}' +
+      '.ss-intel-msg .ss-intel-min svg{display:block;width:12px;height:12px;pointer-events:none;}' +
       '.ss-intel-msg .ss-intel-head{display:flex;flex-direction:row;align-items:center;gap:6px;align-self:flex-start;margin:0 0 2px 0;max-width:100%;min-width:0;}' +
       '.ss-intel-msg .ss-intel-head .ss-intel-min{margin:0;}' +
       '.ss-intel-msg .ss-intel-row .ss-intel-min{display:inline-block;align-self:center;vertical-align:middle;margin:0 6px 0 0;}' +
       '.ss-intel-msg .ss-intel-head-name{font-weight:600;color:#202124;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}' +
-      '.ss-intel-msg .ss-intel-min:hover{background:#f5a623;}' +
+      '.ss-intel-msg .ss-intel-min:hover{filter:brightness(.94);}' +
       '.ss-intel-msg .ss-intel-min:focus-visible{box-shadow:0 0 0 2px rgba(26,115,232,.45);}' +
+      // Concept 3 V1 card: white, 1px #dadce0 hairline, three-layer soft shadow.
+      '.ss-intel-msg.ss-v1-host:not(#ss-intel-bar){padding:1px 10px 12px 10px;}' +
       '.ss-intel-msg .ss-intel-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin:0;' +
-      'padding:3px 8px;border:1px solid #e2e8f0 !important;border-radius:6px;min-width:0;max-width:100%;' +
-      'width:max-content;background:#f8fafc;text-align:left;box-shadow:none !important;outline:none !important;}' +
-      '.ss-intel-msg .ss-intel-card.ss-risk{background:#fff7f8 !important;border-color:#e2e8f0 !important;}' +
-      '.ss-intel-msg .ss-intel-card.ss-ok{background:#f3faf6 !important;border-color:#e2e8f0 !important;}' +
-      '.ss-intel-msg .ss-intel-card.ss-warn{background:#fffbeb !important;border-color:#e2e8f0 !important;}' +
-      '.ss-intel-msg .ss-intel-row{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:4px;margin:0;}' +
-      '.ss-intel-msg .ss-intel-name{font-weight:800;font-size:11px;}' +
+      'padding:4px 12px 5px 9px;border:1px solid #dadce0 !important;border-radius:14px;min-width:0;max-width:100%;' +
+      'width:max-content;background:#fff;text-align:left;box-sizing:border-box;outline:none !important;' +
+      'font:500 12px/16px Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;' +
+      'box-shadow:0 1px 2px rgba(60,64,67,.16),0 6px 14px rgba(60,64,67,.14),0 14px 28px -8px rgba(60,64,67,.16) !important;}' +
+      '.ss-intel-msg .ss-intel-card.ss-risk,.ss-intel-msg .ss-intel-card.ss-ok,.ss-intel-msg .ss-intel-card.ss-warn{background:#fff !important;border-color:#dadce0 !important;}' +
+      '.ss-intel-msg .ss-intel-row{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:4px;margin:0;min-height:20px;}' +
+      '.ss-intel-msg .ss-intel-name{font-weight:700;font-size:13px;letter-spacing:.2px;color:#000;}' +
+      '.ss-intel-msg .ss-intel-card .ss-intel-mc{font-size:13px;font-weight:700;color:#202124;}' +
+      '.ss-intel-msg .ss-intel-card .ss-intel-rate{font-size:13px;font-weight:700;color:#000;margin-left:0;}' +
+      '.ss-intel-msg .ss-intel-card .ss-intel-phone{font-size:13px;font-weight:500;color:#202124;white-space:nowrap;font-variant-numeric:tabular-nums;text-decoration:none;cursor:pointer;}' +
+      '.ss-intel-msg .ss-intel-card .ss-intel-phone:hover{text-decoration:underline;}' +
+      '.ss-intel-msg .ss-intel-card .ss-intel-sep{color:#80868b;margin:0 2px;}' +
+      '.ss-intel-msg .ss-intel-card .ss-copy-btn{padding:3px 3px;margin:0 2px 0 0;}' +
+      // Concept 3 V1 tints (secondary pills) and solid verdict / FG pills.
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-pass,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-partial,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-units-ok,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-nofg{background:#e3f1e8;color:#2e7d4f;border-color:#c3e0cc;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-fail,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-units-low,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-noconn,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-fg{background:#f6e3e0;color:#9c3a33;border-color:#ecd0cb;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-basic-mid,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-unmatch,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-conn{background:#fbf0da;color:#9a6712;border-color:#f0dcaf;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-wait{background:#f1f3f4;color:#5f6368;border-color:#e3e6e8;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.hwy-mc-pass{background:#2e7d4f;color:#fff;border-color:#2e7d4f;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.hwy-mc-fail{background:#b3433a;color:#fff;border-color:#b3433a;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.hwy-mc-partial{background:#c98a1a;color:#fff;border-color:#c98a1a;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict:hover{filter:brightness(.94);}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-fgbad{background:#b3433a;color:#fff;border-color:#b3433a;height:24px;font-size:13px;font-weight:800;line-height:22px;padding:0 11px;letter-spacing:.04em;box-shadow:0 1px 3px rgba(32,33,36,.3);}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill .hwy-check,.ss-intel-msg .ss-intel-card .hwy-mc-pill .hwy-x{order:-1;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-hit + .hwy-c411-hit{border-left:1px solid #dadce0;padding-left:10px;margin-left:4px;}' +
+      '.ss-intel-msg .ss-intel-card .ss-intel-pills{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:24px;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-hit,.ss-intel-msg .ss-intel-card .hwy-c411-hit{gap:6px;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill{box-sizing:border-box;height:20px;font-size:12px;line-height:18px;padding:0 8px;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict{height:24px;font-size:13px;font-weight:800;line-height:22px;padding:0 11px;letter-spacing:.06em;' +
+      'text-transform:uppercase;box-shadow:0 1px 3px rgba(32,33,36,.3);}' +
+      // Envelope (reply link) sits just right of the FAIL pill, same 16px size, never over the pill edge.
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.ss-fail-mail{padding-right:9px;margin-right:0;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.ss-fail-mail .ss-fail-mail-ico{position:static;top:auto;right:auto;margin:0 0 0 2px;flex:none;}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-fgok{height:18px;font-size:11px;font-weight:500;line-height:16px;padding:0 7px;}' +
+      // Summary mode: MC numbers and rates in the email text stay plain text (no inline badges/links).
+      'html.ss-mode-sum .hwy-mc-wrap,html.ss-mode-sum .hwy-mc-wrap .hwy-mc-link,html.ss-mode-sum .ss-rate-wrap{display:inline !important;color:inherit !important;' +
+      'background:none !important;border:0 !important;padding:0 !important;margin:0 !important;font:inherit !important;text-decoration:none !important;' +
+      'cursor:auto !important;box-shadow:none !important;border-radius:0 !important;outline:none !important;pointer-events:none !important;white-space:inherit !important;vertical-align:baseline !important;}' +
+      'html.ss-mode-sum .hwy-mc-wrap .hwy-mc-badges{display:none !important;}' +
+      '.ss-intel-msg{zoom:var(--ss-bar-zoom,1);}' +
+      // 1.9: the bar is our own overlay on <body> (never inside Gmail's tree), pinned by script geometry.
+      '#ss-intel-bar.ss-sum-bar{display:flex !important;flex-direction:column;align-items:flex-end;width:max-content;max-width:calc(100vw - 16px);box-sizing:border-box;' +
+      'position:fixed !important;top:0;right:8px;left:auto !important;z-index:4;float:none !important;' +
+      'margin:0 !important;padding:0;border:0;background:transparent;overflow:visible;pointer-events:none;}' +
+      '#ss-intel-bar .ss-intel-card,#ss-intel-bar .ss-sum-more{pointer-events:auto;}' +
+      '#ss-intel-bar .ss-intel-card{max-width:var(--ss-bw,calc(100vw - 16px));}' +
+      '#ss-intel-bar.ss-sum-bar{flex-direction:row !important;align-items:flex-start;justify-content:flex-end;gap:6px;transition:none !important;animation:none !important;}' +
+      '#ss-intel-bar *{transition:none !important;}' +
+      '#ss-intel-bar .ss-sum-list{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0;flex:0 1 auto;}' +
+      '#ss-intel-bar .ss-sum-more{align-self:flex-start;margin:3px 0 0;padding:0;border:0;background:transparent;color:#1a73e8;font:11px/16px Roboto,Arial,sans-serif;white-space:nowrap;flex:none;cursor:pointer;}' +
+      '#ss-intel-bar .ss-sum-more:hover{text-decoration:underline;}' +
+      '#ss-intel-bar .ss-intel-card{flex-direction:row !important;flex-wrap:nowrap;align-items:center !important;gap:7px;padding:1px 9px 1px 6px;border-radius:12px;box-sizing:border-box;max-width:var(--ss-bw,calc(100vw - 16px));min-width:0;font-size:12px;line-height:16px;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-row{display:flex;flex-wrap:nowrap;flex:0 1 auto;min-width:0;min-height:0;gap:2px;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-row > *{flex:none;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-row > .ss-intel-name{flex:0 1 auto;min-width:32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-name,#ss-intel-bar .ss-intel-card .ss-intel-mc,#ss-intel-bar .ss-intel-card .ss-intel-rate{font-size:12px;font-weight:600;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-phone{font-size:12px;font-weight:400;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-phone:hover{text-decoration:underline;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-note{display:none;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-pills{display:flex;flex-wrap:nowrap;flex:none;min-height:0;gap:4px;}' +
+      '#ss-intel-bar .ss-intel-card .hwy-mc-hit,#ss-intel-bar .ss-intel-card .hwy-c411-hit{gap:4px;flex:none;}' +
+      '#ss-intel-bar .ss-intel-card .hwy-mc-hit + .hwy-c411-hit{padding-left:7px;margin-left:1px;}' +
+      '#ss-intel-bar .ss-intel-card .hwy-mc-pill{height:17px;font-size:10.5px;font-weight:600;line-height:15px;padding:0 6px;}' +
+      '#ss-intel-bar .ss-intel-card .hwy-mc-pill.ss-verdict{height:19px;font-size:10.5px;font-weight:700;line-height:17px;padding:0 8px;letter-spacing:.04em;}' +
+      '#ss-intel-bar .ss-intel-card .hwy-mc-pill.ss-fgbad{height:19px;font-size:10.5px;font-weight:700;line-height:17px;padding:0 7px;}' +
+      '#ss-intel-bar .ss-intel-card .ss-copy-btn{padding:2px 2px;margin:0;}' +
+      '#ss-intel-bar.ss-tiny .ss-intel-card{padding:0 7px 0 5px;gap:5px;font-size:11px;line-height:14px;}' +
+      '#ss-intel-bar.ss-tiny .ss-intel-card .ss-intel-name,#ss-intel-bar.ss-tiny .ss-intel-card .ss-intel-mc,#ss-intel-bar.ss-tiny .ss-intel-card .ss-intel-rate,#ss-intel-bar.ss-tiny .ss-intel-card .ss-intel-phone{font-size:11px;}' +
+      '#ss-intel-bar.ss-tiny .ss-intel-card .hwy-mc-pill{height:14px;font-size:9.5px;line-height:12px;padding:0 5px;}' +
+      '#ss-intel-bar.ss-tiny .ss-intel-card .hwy-mc-pill.ss-verdict,#ss-intel-bar.ss-tiny .ss-intel-card .hwy-mc-pill.ss-fgbad{height:15px;font-size:9.5px;line-height:13px;padding:0 6px;}' +
+      '#ss-intel-bar.ss-tiny .ss-intel-card .ss-copy-btn{padding:1px;transform:scale(.85);}' +
+      '#ss-intel-bar.ss-min .ss-intel-card .ss-intel-phone,#ss-intel-bar.ss-min .ss-intel-card .ss-intel-sep,#ss-intel-bar.ss-min .ss-intel-card .ss-intel-rate,#ss-intel-bar.ss-min .ss-intel-card .hwy-c411-hit,#ss-intel-bar.ss-min .ss-intel-card .hwy-mc-pill:not(.ss-verdict),#ss-intel-bar.ss-min .ss-intel-card .ss-copy-btn{display:none !important;}' +
+      '#ss-intel-bar.ss-tight .ss-intel-card{padding:0 6px 0 4px;gap:4px;}' +
+      '#ss-intel-bar.ss-tight .ss-intel-card .ss-intel-row{gap:1px;}' +
+      '#ss-intel-bar.ss-tight .ss-intel-card .ss-intel-pills{gap:3px;}' +
+      '#ss-intel-bar.ss-tight .ss-intel-card .hwy-mc-pill{padding:0 5px;}' +
+      '#ss-intel-bar.ss-tight .ss-intel-card .hwy-mc-pill.ss-verdict{padding:0 6px;}' +
+      '#ss-intel-bar.ss-tight .ss-intel-card .hwy-mc-hit + .hwy-c411-hit{padding-left:5px;margin-left:0;}' +
+      '#ss-intel-bar.ss-tight .ss-intel-card .ss-copy-btn{padding:1px;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card{padding:0 6px 0 4px;gap:4px;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .ss-intel-pills{gap:3px;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .hwy-mc-pill[data-ss-short]{font-size:0 !important;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .hwy-mc-pill[data-ss-short]::after{content:attr(data-ss-short);font-size:10.5px;}' +
+      '#ss-intel-bar.ss-thin .ss-intel-card{padding-top:0;padding-bottom:0;}' +
+      '#ss-intel-bar.ss-thin .ss-intel-card .hwy-mc-pill{height:14px;line-height:12px;}' +
+      '#ss-intel-bar.ss-thin .ss-intel-card .hwy-mc-pill.ss-verdict,#ss-intel-bar.ss-thin .ss-intel-card .hwy-mc-pill.ss-fgbad{height:15px;line-height:13px;}' +
+      // 1.11: ss-short trims gaps so all pills stay visible down to ~560px.
+      '#ss-intel-bar.ss-short .ss-intel-card .ss-intel-sep{margin:0 1px;}' +
+      '#ss-intel-bar.ss-short .ss-sum-more{font-size:10px;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-row > .ss-intel-name{min-width:28px;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .ss-copy-btn,#ss-intel-bar.ss-tight .ss-intel-card .ss-copy-btn{width:12px;padding:0;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card{padding:0 4px 0 3px;gap:2px;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .ss-intel-pills,#ss-intel-bar.ss-short .ss-intel-card .hwy-mc-hit{gap:2px;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .ss-intel-row{gap:0;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .hwy-mc-pill{padding:0 3px;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .hwy-mc-pill.ss-verdict{padding:0 4px;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .hwy-mc-hit + .hwy-c411-hit{padding-left:3px;margin-left:0;gap:2px;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .ss-intel-sep{margin:0;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .ss-intel-mc{font-size:11px;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .ss-copy-btn svg{width:10px;height:10px;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .ss-intel-row > .ss-intel-name{min-width:10px;}' +
+      '#ss-intel-bar.ss-sum-bar.ss-short{gap:3px;}' +
+      '#ss-intel-bar.ss-short .ss-sum-more[data-ss-chip]{font-size:0 !important;padding:0 3px;}' +
+      '#ss-intel-bar.ss-short .ss-sum-more[data-ss-chip]::before{content:attr(data-ss-chip);font-size:10px;}' +
       '.ss-copy-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:content-box;' +
       'width:16px;height:18px;padding:3px 8px 3px 10px;margin:0 1px 0 -4px;' +
       'border:0;background:transparent;color:#5f6368;cursor:pointer;flex:none;vertical-align:middle;line-height:0;' +
@@ -254,6 +357,26 @@
       '.ss-login-note .ss-login-lab{flex:1;font-size:12px;font-weight:700;color:#7a4e00;line-height:1.3;}' +
       '.ss-login-note .hwy-mc-logo{width:16px;height:16px;flex:none;}' +
       '.ss-login-note .hwy-mc-pill{cursor:pointer;}' +
+      '.ss-login-note.ss-login-done{border-color:#7cc68a;background:#e7f6ea;}' +
+      '.ss-login-note.ss-login-done .ss-login-lab{color:#1d6b2c;}' +
+      '.hwy-mc-pill.ss-login-action{background:#e8f0fe !important;color:#1967d2 !important;border:1px solid #aecbfa !important;font-weight:600;cursor:pointer;}' +
+      '.hwy-mc-pill.ss-login-action::before{content:"\\1F511\\00a0";font-size:10px;}' +
+      '#ss-hwy-c411-mc-badge.ss-badge-paused{background:#FEF08A !important;color:#713F12 !important;font-weight:700;letter-spacing:-1px;}' +
+      '.hwy-mc-pill.ss-partial-click{cursor:pointer;text-decoration:underline dotted;}' +
+      '.ss-partial-pop{position:absolute;z-index:2147483646;background:#fff;border:1px solid #dadce0;border-radius:8px;box-shadow:0 4px 14px rgba(60,64,67,.25);padding:8px 10px;font:12px/1.45 Roboto,Arial,sans-serif;color:#202124;width:260px;}' +
+      '.ss-partial-pop b{display:block;margin-bottom:4px;font-size:12px;color:#b06000;}' +
+      '.ss-partial-pop ul{margin:0;padding:0;}' +
+      '.ss-partial-pop li{margin:2px 0 2px 14px;}' +
+      '.ss-partial-pop a{color:#1a73e8;text-decoration:none;font-weight:500;display:inline-block;margin-top:6px;}' +
+      '.ss-ign-list{margin:8px 0 2px;font-size:12px;}' +
+      '.ss-ign-title{font-weight:700;color:#3c4043;margin:0 0 4px;}' +
+      '.ss-ign-row{display:flex;align-items:center;gap:8px;padding:2px 0;}' +
+      '.ss-ign-mc{font-weight:700;color:#1a73e8;min-width:78px;}' +
+      '.ss-ign-why{color:#5f6368;flex:1;}' +
+      '.ss-ign-x{padding:1px 8px;border:1px solid #dadce0;border-radius:6px;background:#fff;font:12px inherit;cursor:pointer;color:#3c4043;}' +
+      '.ss-ign-x:hover{background:#f1f3f4;}' +
+      '.ss-ign-empty{color:#5f6368;}' +
+      '.ss-signout-note{margin:8px 0 0;font-size:12px;line-height:1.4;color:#5f6368;}' +
       '.ss-org-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}' +
       '.ss-org-row b{font-size:13px;}' +
       '.ss-org-mc{width:88px;padding:5px 8px;border:1px solid #dadce0;border-radius:6px;font:13px inherit;background:#fff;}' +
@@ -281,11 +404,15 @@
       '.ss-intel-msg .ss-intel-note{color:#9b1b30;font-weight:700;font-size:10px;}' +
       '.ss-intel-msg .ss-intel-pills{display:inline-flex;flex-wrap:wrap;justify-content:flex-start;gap:3px;align-items:center;margin:0;min-width:0;}' +
       '.ss-intel-msg .hwy-mc-hit,.ss-intel-msg .hwy-c411-hit{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap;min-width:0;}' +
-      '.ss-fast-tip{position:fixed;z-index:2147483647;max-width:360px;padding:6px 8px;border-radius:6px;' +
-      'background:#202124;color:#fff;font:12px/1.35 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;' +
-      'white-space:pre-wrap;box-shadow:0 6px 18px rgba(15,23,42,.28);pointer-events:none;}' +
-      '.ss-fast-tip .ss-tip-hwy{display:inline-block;margin-top:2px;padding:1px 4px;border-radius:3px;' +
-      'background:rgba(236,206,140,.14);color:#fff;}' +
+      '.ss-conn-tip.ss-conn-tip-wrap{white-space:pre-line;max-width:380px;}' +
+      '.ss-conn-tip{position:fixed !important;left:0;top:0;z-index:2147483000;pointer-events:none !important;background:#fff;border:1px solid #dadce0;border-radius:8px;' +
+      'padding:4px 8px;font:400 12px/16px Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#202124;white-space:nowrap;' +
+      'box-shadow:0 1px 2px rgba(60,64,67,.16),0 6px 14px rgba(60,64,67,.14),0 14px 28px -8px rgba(60,64,67,.16);}' +
+      '.ss-fast-tip{position:fixed;z-index:2147483647;max-width:380px;padding:4px 8px;border-radius:8px;box-sizing:border-box;' +
+      'background:#fff;border:1px solid #dadce0;color:#202124;font:400 12px/16px Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;' +
+      'white-space:pre-wrap;pointer-events:none;' +
+      'box-shadow:0 1px 2px rgba(60,64,67,.16),0 6px 14px rgba(60,64,67,.14),0 14px 28px -8px rgba(60,64,67,.16);}' +
+      '.ss-fast-tip .ss-tip-hwy{display:inline-block;margin-top:2px;padding:0 4px;border-radius:3px;background:#fbf0da;color:#202124;}' +
       'mark.ss-eq-hi,.ss-rate-wrap.ss-eq-hi{font:inherit;color:inherit;border-radius:2px;padding:0 1px;' +
       'box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);}' +
       'mark.ss-eq-hi-pass,.ss-rate-wrap.ss-eq-hi-pass{background:#86efac;}' +
@@ -307,9 +434,25 @@
       '#ss-hwy-c411-panel .ss-set-body{flex:1 1 auto;overflow:auto;padding:6px 8px;min-height:240px;}' +
       '#ss-hwy-c411-panel .ss-set-sec{margin:8px 4px 4px;padding:6px 8px 4px;border:1px solid #c5ced6;border-radius:10px;background:#e6ebf0;}' +
       '#ss-hwy-c411-panel .ss-set-sec-off{background:#fff6d9;border-color:#e8c547;}' +
+      '#ss-hwy-c411-panel .cs-r{display:flex;align-items:center;gap:8px;}' +
+      '#ss-hwy-c411-panel .cs-r2{margin-top:5px;}' +
+      '#ss-hwy-c411-panel .cs-run{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px 0 8px;border-radius:999px;border:1px solid #b9c3cd;background:#fff;color:#3c4043;font:600 12px/22px inherit;cursor:pointer;}' +
+      '#ss-hwy-c411-panel .cs-run.cs-paused{background:#1a73e8;border-color:#1a73e8;color:#fff;}' +
+      '#ss-hwy-c411-panel .cs-seg{margin-left:auto;display:inline-flex;border:1px solid #b9c3cd;border-radius:7px;overflow:hidden;background:#fff;height:24px;box-sizing:border-box;}' +
+      '#ss-hwy-c411-panel .cs-opt{display:inline-flex;align-items:center;justify-content:center;padding:0 10px;min-width:30px;font:600 12px/22px inherit;color:#3c4043;cursor:pointer;border-left:1px solid #b9c3cd;}' +
+      '#ss-hwy-c411-panel .cs-opt:first-child{border-left:0;}' +
+      '#ss-hwy-c411-panel .cs-opt.cs-on{background:#1a73e8;color:#fff;}' +
+      '#ss-hwy-c411-panel .cs-lbl{font-size:12px;font-weight:700;color:#5f6368;padding-left:2px;}' +
+      '#ss-hwy-c411-panel .cs-note{margin:4px 2px 2px;font-size:11px;line-height:1.3;color:#5f6368;}' +
       '#ss-hwy-c411-panel .ss-set-hint{margin:2px 6px 8px;font-size:12px;line-height:1.35;color:#5f6368;}' +
       '#ss-hwy-c411-panel .ss-set-sec h3{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#5f6368;}' +
       '#ss-hwy-c411-panel .ss-set-sec h3 img{width:14px;height:14px;border-radius:3px;}' +
+      '#ss-hwy-c411-panel .ss-src-sw{margin-left:auto;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;color:#1a73e8;}' +
+      '#ss-hwy-c411-panel .ss-src-track{position:relative;width:30px;height:16px;border-radius:9px;background:#1a73e8;transition:background .15s;}' +
+      '#ss-hwy-c411-panel .ss-src-knob{position:absolute;top:2px;left:16px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .15s;}' +
+      '#ss-hwy-c411-panel .ss-src-sw.ss-src-off{color:#80868b;}' +
+      '#ss-hwy-c411-panel .ss-src-off .ss-src-track{background:#c4c7c5;}' +
+      '#ss-hwy-c411-panel .ss-src-off .ss-src-knob{left:2px;}' +
       '#ss-hwy-c411-panel .ss-set-row{display:flex !important;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;cursor:pointer;' +
       'box-sizing:border-box !important;min-height:30px;color:#202124;font-size:13px;line-height:1.25;}' +
       '#ss-hwy-c411-panel .ss-set-row:hover{background:#d0d8e0;}' +
@@ -385,7 +528,8 @@
     return true;
   }
   function c411UiChoice(savedUi) {
-    return savedUi === 'inline' ? 'inline' : 'bar';
+    // "Next to MC" was removed in 2026.50.1.1: every saved choice now means the bar.
+    return 'bar';
   }
   function c411OtherWindowDelay(rand) {
     var r = typeof rand === 'number' ? rand : 0;
@@ -417,13 +561,63 @@
     return { all: out, changed: changed };
   }
   /*C411_PURE_END*/
-  function loadOrgMc() {
-    try {
-      var n = normMc(GM_getValue(ORG_MC_KEY, '') || '');
-      return n || '';
-    } catch (e) {
-      return '';
+  // Ignore list: "Your company's MC" first, then extra MCs hidden with the bar's Hide button or
+  // typed in settings, comma / space separated in the old ss_org_mc key (an old single value is
+  // simply a one-item list, so nothing to migrate).
+  var ignoreListMem = null;
+  var ignoreListRaw = null;
+  var orgListMem = null;
+  function parseMcList(raw) {
+    var parts = String(raw || '').split(/[^0-9]+/);
+    var out = [];
+    var i;
+    for (i = 0; i < parts.length; i++) {
+      if (!parts[i] || parts[i].length > 9) continue;
+      var n = normMc(parts[i]);
+      if (!n || n === '0' || out.indexOf(n) >= 0) continue;
+      out.push(n);
     }
+    return out;
+  }
+  // The ignore list is the "Your company MC" setting: company MC first, then any MCs you added.
+  function loadIgnoreList() {
+    var raw = '';
+    try {
+      raw = String(GM_getValue(ORG_MC_KEY, '') || '');
+    } catch (e) {}
+    if (ignoreListMem && raw === ignoreListRaw) return ignoreListMem;
+    ignoreListRaw = raw;
+    orgListMem = parseMcList(raw);
+    ignoreListMem = orgListMem;
+    return ignoreListMem;
+  }
+  function loadOrgTyped() {
+    return loadIgnoreList().slice();
+  }
+  function saveOrgTyped(list) {
+    var clean = parseMcList((list || []).join(','));
+    try {
+      GM_setValue(ORG_MC_KEY, clean.join(', '));
+    } catch (e) {}
+    ignoreListMem = null;
+    return clean;
+  }
+  function removeIgnoreMc(mc) {
+    var n = normMc(mc);
+    var org = loadOrgTyped();
+    var wasFirst = org.length && org[0] === n;
+    if (org.indexOf(n) >= 0) {
+      saveOrgTyped(
+        org.filter(function (x) {
+          return x !== n;
+        })
+      );
+    }
+    if (wasFirst) setOrgMcNeeded(true);
+  }
+  function loadOrgMc() {
+    loadIgnoreList();
+    return orgListMem.length ? orgListMem[0] : '';
   }
   function orgMcNeeded() {
     try {
@@ -433,28 +627,106 @@
   }
   function setOrgMcNeeded(on) {
     try {
-      GM_setValue(ORG_MC_NEED_KEY, on ? '1' : '0');
+      // Called on every scan while no company MC is saved; write only on a change.
+      var v = on ? '1' : '0';
+      if (String(GM_getValue(ORG_MC_NEED_KEY, '') || '') === v) return;
+      GM_setValue(ORG_MC_NEED_KEY, v);
     } catch (e2) {}
   }
+  function dropOrgMcWraps(n) {
+    if (!n || !document.querySelectorAll) return;
+    var list = document.querySelectorAll('.hwy-mc-wrap[data-hwy-mc="' + n + '"]');
+    var i;
+    for (i = 0; i < list.length; i++) {
+      try {
+        stripChips(list[i]);
+      } catch (eStrip) {}
+      try {
+        unwrapToText(list[i]);
+      } catch (eUn) {}
+    }
+    try {
+      schedulePaintBar();
+    } catch (eBar) {}
+  }
+  // Saves "Your company's MC" (first in the ignore list) and keeps the extra hidden MCs after it.
   function saveOrgMc(mc) {
     var n = normMc(mc);
     if (!n) return '';
-    try {
-      GM_setValue(ORG_MC_KEY, n);
-    } catch (e) {}
+    // The prompt saves one number: it becomes the company MC (first); extra hidden MCs stay.
+    var typed = loadOrgTyped();
+    var rest = typed.slice(1).filter(function (x) {
+      return x !== n;
+    });
+    saveOrgTyped([n].concat(rest));
     setOrgMcNeeded(false);
+    dropOrgMcWraps(n);
     return n;
+  }
+  function renderIgnoreList(host) {
+    if (!host) return;
+    while (host.firstChild) host.removeChild(host.firstChild);
+    var rows = [];
+    var list = loadIgnoreList();
+    var orgT = loadOrgTyped();
+    var i;
+    for (i = 0; i < list.length; i++) rows.push({ mc: list[i], why: orgT.length && list[i] === orgT[0] ? 'Your company MC' : 'Added by you', removable: true });
+    host.appendChild(el('div', 'ss-ign-title', 'Ignored everywhere (no bar, no badge):'));
+    if (!rows.length) {
+      host.appendChild(el('div', 'ss-ign-empty', 'None yet.'));
+      return;
+    }
+    rows.forEach(function (r) {
+      var row = el('div', 'ss-ign-row');
+      row.setAttribute('data-ss-ign', r.mc);
+      row.appendChild(el('span', 'ss-ign-mc', (r.dot ? 'DOT ' : 'MC ') + r.mc));
+      row.appendChild(el('span', 'ss-ign-why', r.why));
+      if (r.removable) {
+        var x = el('button', 'ss-ign-x', 'Remove');
+        x.type = 'button';
+        x.title = 'Stop ignoring MC ' + r.mc;
+        x.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          var inp = panelEl && panelEl.querySelector('.ss-org-mc');
+          removeIgnoreMc(r.mc);
+          rescanAfterIgnoreChange();
+          if (inp) inp.value = loadOrgTyped().join(', ');
+          renderIgnoreList(host);
+        });
+        row.appendChild(x);
+      }
+      host.appendChild(row);
+    });
+  }
+  function refreshIgnoreListUi() {
+    var host = document.getElementById('ss-ign-list');
+    if (host) renderIgnoreList(host);
+  }
+  // Re-scan everything after the ignore list changed (added or removed).
+  function rescanAfterIgnoreChange() {
+    try {
+      document.querySelectorAll('[data-ss-scanned]').forEach(function (n) {
+        n.removeAttribute('data-ss-scanned');
+      });
+    } catch (eS) {}
+    try {
+      kickScan();
+    } catch (eK) {}
+    try {
+      schedulePaintBar();
+    } catch (eB) {}
   }
   var sessionHwy = null;
   var sessionC411 = null;
   var c411LoginRefreshPending = false;
-  function noticeCount() {
-    if (isPaused()) return 1;
-    var n = 0;
-    if (orgMcNeeded()) n += 1;
-    if (sessionHwy === false) n += 1;
-    if (sessionC411 === false) n += 1;
-    return n;
+  function noticeReasons() {
+    if (isPaused()) return ['Carrier Vetting is paused'];
+    var out = [];
+    if (orgMcNeeded()) out.push('Enter your company MC');
+    if (sessionHwy === false && srcOn('hwy')) out.push('Sign in to Highway.com');
+    if (sessionC411 === false && srcOn('c411')) out.push('Sign in to Carrier411');
+    return out;
   }
   function persistSessionFlag(key, ok) {
     var v = ok ? '1' : '0';
@@ -463,35 +735,32 @@
       GM_setValue(key, v);
     } catch (e) {}
   }
-  function sessionFlagOn(key) {
-    try {
-      return String(GM_getValue(key, '')) === '1';
-    } catch (e) {
-      return false;
-    }
-  }
-  function setSessionHwy(ok) {
+
+  function setSessionHwy(ok, fromStore) {
     var next = ok ? true : false;
-    persistSessionFlag(SESSION_HWY_KEY, next);
+    if (!fromStore) persistSessionFlag(SESSION_HWY_KEY, next);
     if (sessionHwy === next) {
       syncMcBadge();
       return;
     }
+    var was = sessionHwy;
     sessionHwy = next;
     syncMcBadge();
-    paintLoginNotes();
+    paintLoginNotes(was === false && next ? 'hwy' : '');
+    if (was === false && next) refreshOpenHwyAfterLogin();
   }
-  function setSessionC411(ok) {
+  function setSessionC411(ok, fromStore) {
     var next = ok ? true : false;
-    persistSessionFlag(SESSION_C411_KEY, next);
+    if (!fromStore) persistSessionFlag(SESSION_C411_KEY, next);
     if (sessionC411 === next) {
       syncMcBadge();
       return;
     }
+    var was = sessionC411;
     sessionC411 = next;
     if (next) dropC411LoginCache();
     syncMcBadge();
-    paintLoginNotes();
+    paintLoginNotes(was === false && next ? 'c411' : '');
     if (next) refreshOpenC411AfterLogin();
     else showC411LoggedOut();
   }
@@ -549,6 +818,20 @@
       ensureMc(mc);
     }
   }
+  var hwyLoginRefreshPending = false;
+  function refreshOpenHwyAfterLogin() {
+    if (isPaused()) return;
+    if (!/mail\.google/i.test(location.hostname)) return;
+    if (document.hidden) {
+      hwyLoginRefreshPending = true;
+      return;
+    }
+    hwyLoginRefreshPending = false;
+    Object.keys(mcStore).forEach(function (mc) {
+      var st = mcStore[mc];
+      if (st && st.hwy && st.hwy.login && !inflight[mc]) relookupHwy(mc);
+    });
+  }
   function httpAuthFail(err) {
     var msg = String((err && err.message) || err || '');
     return msg === 'HTTP 401' || msg === 'HTTP 403';
@@ -562,35 +845,44 @@
     var t = String(html || '');
     return /USDOT\s+\d+/i.test(t) || /sign out|log out|my carriers/i.test(t);
   }
-  function makeLoginPill(url) {
-    var p = el('span', 'hwy-mc-pill hwy-mc-wait', 'Log In');
+  var loginOpened = {};
+  function makeLoginPill(url, kind) {
+    var p = el('span', 'hwy-mc-pill hwy-mc-wait', loginOpened[kind] ? 'Waiting\u2026' : 'Log In');
+    p.title = 'Opens the sign-in page. This note clears by itself once you are signed in.';
     p.addEventListener('click', function (ev) {
       ev.preventDefault();
       ev.stopPropagation();
+      loginOpened[kind] = true;
+      p.textContent = 'Waiting\u2026';
       window.open(url, '_blank', 'noopener');
     });
     return p;
   }
-  function makeLoginNote(kind) {
-    var row = el('div', 'ss-login-note');
+  function makeLoginNote(kind, done) {
+    var hwy = kind === 'hwy';
+    var site = hwy ? 'Highway.com' : 'Carrier411';
+    var row = el('div', 'ss-login-note' + (done ? ' ss-login-done' : ''));
     row.setAttribute('data-ss-login', kind);
-    if (kind === 'hwy') {
-      row.appendChild(logoImg(HWY_LOGO, 'Highway'));
-      row.appendChild(el('span', 'ss-login-lab', 'Sign in to Highway.com for results.'));
-      row.appendChild(makeLoginPill(HWY_LOGIN_URL));
-    } else {
-      row.appendChild(logoImg(C411_LOGO, 'Carrier411'));
-      row.appendChild(el('span', 'ss-login-lab', 'Sign in to Carrier411 for results.'));
-      row.appendChild(makeLoginPill(C411_LOGIN_URL));
-    }
+    row.appendChild(logoImg(hwy ? HWY_LOGO : C411_LOGO, hwy ? 'Highway' : 'Carrier411'));
+    row.appendChild(el('span', 'ss-login-lab', done ? 'Signed in to ' + site + ' \u2713' : 'Sign in to ' + site + ' for results.'));
+    if (!done) row.appendChild(makeLoginPill(hwy ? HWY_LOGIN_URL : C411_LOGIN_URL, kind));
     return row;
   }
-  function paintLoginNotes() {
+  var loginDone = {};
+  function paintLoginNotes(justSignedIn) {
+    if (justSignedIn) {
+      delete loginOpened[justSignedIn];
+      loginDone[justSignedIn] = Date.now();
+      setTimeout(function () {
+        delete loginDone[justSignedIn];
+        paintLoginNotes();
+      }, 3000);
+    }
     if (!panelEl) return;
     var search = panelEl.querySelector('.ss-set-search');
     var host = panelEl.querySelector('.ss-login-notes');
-    var showHwy = sessionHwy === false;
-    var showC411 = sessionC411 === false;
+    var showHwy = srcOn('hwy') && (sessionHwy === false || !!loginDone.hwy);
+    var showC411 = srcOn('c411') && (sessionC411 === false || !!loginDone.c411);
     if (!showHwy && !showC411) {
       if (host && host.parentNode) host.parentNode.removeChild(host);
       return;
@@ -601,8 +893,8 @@
       else panelEl.insertBefore(host, panelEl.firstChild);
     }
     while (host.firstChild) host.removeChild(host.firstChild);
-    if (showHwy) host.appendChild(makeLoginNote('hwy'));
-    if (showC411) host.appendChild(makeLoginNote('c411'));
+    if (showHwy) host.appendChild(makeLoginNote('hwy', sessionHwy !== false));
+    if (showC411) host.appendChild(makeLoginNote('c411', sessionC411 !== false));
   }
   function probeHwySession() {
     gmGet(searchUrlExact('1'), null)
@@ -613,29 +905,100 @@
         if (err && err.code === 'login' && err.sure) setSessionHwy(false);
       });
   }
-  function probeC411Session() {
+  var c411ProbeInFlight = false;
+  function probeC411Session(tries) {
+    tries = tries || 0;
+    if (c411ProbeInFlight) return;
+    // Carrier411 answered with Cloudflare / 429 a moment ago (any tab): don't ask again until the
+    // shared back-off ends. The retry after the back-off re-checks the open thread by itself.
+    if (c411BackedOff()) return;
+    // Cloudflare randomly challenges this request. Without a retry the sign-in state stays unknown
+    // and no Carrier411 notice shows, even when signed out.
+    function retry() {
+      if (tries < 2 && !c411BackedOff()) setTimeout(probeC411Session, 4000 * (tries + 1), tries + 1);
+    }
+    c411ProbeInFlight = true;
     gmGetHtml(C411_HOME_URL)
       .then(function (html) {
-        if (isC411Challenge(html)) return;
-        if (c411HtmlLoggedOut(html)) {
-          setSessionC411(false);
+        c411ProbeInFlight = false;
+        if (isC411Challenge(html)) {
+          noteC411Blocked();
+          noteC411Cool();
           return;
         }
-        if (c411HtmlLooksLoggedIn(html)) setSessionC411(true);
+        if (c411HtmlLoggedOut(html)) return setSessionC411(false);
+        if (c411HtmlLooksLoggedIn(html)) {
+          setSessionC411(true);
+          clearC411Backoff();
+          c411CoolLifted();
+        }
       })
-      .catch(function () {});
+      .catch(function (err) {
+        c411ProbeInFlight = false;
+        var msg = String((err && err.message) || err || '');
+        if (msg === 'HTTP 403' || msg === '429') {
+          noteC411Blocked();
+          noteC411Cool();
+          return;
+        }
+        retry();
+      });
   }
-  function probeSessions() {
-    probeHwySession();
-    probeC411Session();
+  // Shared cool-down for Carrier411 detail lookups after a Cloudflare / 429 answer (any tab).
+  // While it is on, every tab skips detail lookups; when it ends, one sign-in probe asks
+  // Carrier411 first, and only a real answer lets the open thread's lookups run again.
+  var C411_COOL_KEY = 'ss_c411_cool';
+  function c411Cooling() {
+    try {
+      return Date.now() < (Number(GM_getValue(C411_COOL_KEY, 0)) || 0);
+    } catch (e) {
+      return false;
+    }
+  }
+  function noteC411Cool() {
+    var o = c411BackoffState();
+    var wait = o && o.until ? Math.max(0, o.until - Date.now()) : 30000;
+    try {
+      GM_setValue(C411_COOL_KEY, Date.now() + wait + 90 * 1000);
+    } catch (e) {}
+  }
+  function clearC411Cool() {
+    try {
+      if (Number(GM_getValue(C411_COOL_KEY, 0)) > 0) GM_setValue(C411_COOL_KEY, 0);
+    } catch (e) {}
+  }
+  // Every tab probes on load, focus and when shown. The result is shared through
+  // SESSION_*_KEY, so one probe per minute across all tabs is enough.
+  // While a site is signed out, recheck often so the notice clears soon after sign-in: every 5 s
+  // when coming back to Gmail or after clicking Log In, otherwise every 30 s.
+  var PROBE_AT_KEY = 'ss_probe_at';
+  var PROBE_EVERY_MS = 60 * 1000;
+  var PROBE_SIGNED_OUT_MS = 30 * 1000;
+  var PROBE_FAST_MS = 5 * 1000;
+  function probeSessions(fast) {
+    var now = Date.now();
+    var last = 0;
+    var out = (sessionHwy === false && srcOn('hwy')) || (sessionC411 === false && srcOn('c411'));
+    var gap = !out ? PROBE_EVERY_MS : fast || loginOpened.hwy || loginOpened.c411 ? PROBE_FAST_MS : PROBE_SIGNED_OUT_MS;
+    try {
+      last = Number(GM_getValue(PROBE_AT_KEY, 0)) || 0;
+    } catch (e) {}
+    if (last && now >= last && now - last < gap) return;
+    try {
+      GM_setValue(PROBE_AT_KEY, now);
+    } catch (e2) {}
+    if (srcOn('hwy')) probeHwySession();
+    if (srcOn('c411')) probeC411Session();
   }
   function syncMcBadge() {
     var btn = document.getElementById('ss-hwy-c411-set-btn');
     if (!btn) return;
-    var n = noticeCount();
+    var why = noticeReasons();
+    var n = why.length;
     var b = document.getElementById('ss-hwy-c411-mc-badge');
     if (!n) {
       if (b && b.parentNode) b.parentNode.removeChild(b);
+      btn.classList.remove('ss-btn-paused');
       return;
     }
     if (!b) {
@@ -645,13 +1008,36 @@
       b.setAttribute('aria-label', 'Open Settings');
       btn.appendChild(b);
     }
-    b.textContent = String(n);
+    var paused = isPaused();
+    var label = paused ? 'II' : String(n);
+    if (b.textContent !== label) b.textContent = label;
+    b.classList.toggle('ss-badge-paused', paused);
+    btn.classList.toggle('ss-btn-paused', paused);
   }
   function shouldIgnore(mc) {
-    if (!mc) return false;
-    if (IGNORE_MC[mc] || IGNORE_DOT[mc]) return true;
-    var org = loadOrgMc();
-    return !!(org && org === mc);
+    var n = normMc(mc);
+    if (!n) return false;
+    var own = loadIgnoreList();
+    if (own.indexOf(n) >= 0) return true;
+    for (var i = 0; i < own.length; i++) {
+      if (own[i].length <= n.length || own[i].indexOf(n) !== 0) continue;
+      var sn = document.querySelectorAll('.iA.g6, .y2');
+      for (var k = 0; k < sn.length; k++) {
+        var t = String(sn[k].textContent || '').replace(/[\s\u2026.]+$/, '');
+        if (t.slice(-n.length) === n && !/\d$/.test(t.slice(0, -n.length))) return true;
+      }
+      break;
+    }
+    return false;
+  }
+  // Why an MC is ignored, for the settings list. '' when it is not ignored.
+  function ignoreReason(mc) {
+    var n = normMc(mc);
+    if (!n) return '';
+    var org = loadOrgTyped();
+    if (org.length && org[0] === n) return 'Your company MC';
+    if (loadIgnoreList().indexOf(n) >= 0) return 'Added by you';
+    return '';
   }
   function copyMcText(mc) {
     var n = normMc(mc);
@@ -685,11 +1071,18 @@
     var d = digits(dot);
     return d ? 'DOT ' + d : '';
   }
-  function carrierClipboardText(name, mc, dot) {
+  function carrierClipboardText(name, mc, dot, mcList) {
     var n = String(name || '').replace(/\s+/g, ' ').trim();
     var mcLine = padMcLine(mc);
     var lines = [n || mcLine || 'MC'];
-    if (mcLine) lines.push(mcLine);
+    var mcs = [normMc(mc)].concat(mcList || []);
+    var seen = {};
+    mcs.forEach(function (one) {
+      one = normMc(one);
+      if (!one || seen[one]) return;
+      seen[one] = true;
+      lines.push(padMcLine(one));
+    });
     var dotLine = padDotLine(dot);
     if (dotLine) lines.push(dotLine);
     return lines.join('\n');
@@ -772,7 +1165,10 @@
     return {
       paused: false,
       ui: 'bar',
-      msgDepth: 20,
+      display: 'summary',
+      barSize: 2,
+      barSizeEmail: 2,
+      msgDepth: 10,
       layoutVer: 1,
       hwy: [
         { id: 'assessment', on: true },
@@ -795,7 +1191,8 @@
         { id: 'rating', on: false },
         { id: 'related', on: false }
       ],
-      thresh: defaultThresh()
+      thresh: defaultThresh(),
+      src: { hwy: true, c411: true }
     };
   }
   function mergeSettings(saved) {
@@ -827,13 +1224,61 @@
     return {
       paused: !!saved.paused,
       ui: ui,
+      display: saved.display === 'email' ? 'email' : 'summary',
+      barSize: [1, 2, 3].indexOf(Number(saved.barSize)) >= 0 ? Number(saved.barSize) : 2,
+      barSizeEmail: [1, 2, 3].indexOf(Number(saved.barSizeEmail || saved.barSize)) >= 0 ? Number(saved.barSizeEmail || saved.barSize) : 2,
       msgDepth: clampMsgDepth(saved.msgDepth),
       layoutVer: 1,
       equipMig: saved.equipMig === 1 ? 1 : 0,
+      msgDepthMigrated10: saved.msgDepthMigrated10 === 1 ? 1 : 0,
+      displayMigratedSummary: saved.displayMigratedSummary === 1 ? 1 : 0,
+      displayMigratedSummary22: saved.displayMigratedSummary22 === 1 ? 1 : 0,
       hwy: merge(d.hwy, saved.hwy),
       c411: merge(d.c411, saved.c411),
-      thresh: mergeThresh(saved.thresh)
+      thresh: mergeThresh(saved.thresh),
+      src: {
+        hwy: !(saved.src && saved.src.hwy === false),
+        c411: !(saved.src && saved.src.c411 === false)
+      }
     };
+  }
+  // dot -> MC map from Highway results this tab already has (mcStore and the Highway cache).
+  // No network. Rebuilt at most once per task.
+  function knownDotOwners() {
+    var memo = memoTask();
+    if (memo.dots) return memo.dots;
+    var map = {};
+    function take(mc, hwy) {
+      if (!hwy || !hwy.dot) return;
+      var d = normMc(hwy.dot);
+      if (d && d !== mc && !map[d]) map[d] = mc;
+    }
+    try {
+      Object.keys(mcStore).forEach(function (mc) {
+        take(mc, mcStore[mc] && mcStore[mc].hwy);
+      });
+      var all = readCache();
+      Object.keys(all).forEach(function (mc) {
+        take(mc, all[mc]);
+      });
+    } catch (e) {}
+    memo.dots = map;
+    return map;
+  }
+  // The MC whose Highway DOT is this number, when that MC is also in the same text.
+  function dotTwinIn(mc, text) {
+    var owner = knownDotOwners()[mc];
+    if (!owner) return '';
+    var rx = new RegExp('(^|[^0-9])0*' + owner + '(?![0-9])');
+    return rx.test(String(text || '')) ? owner : '';
+  }
+  function dropDotTwins(mcs) {
+    if (!mcs || mcs.length < 2) return mcs;
+    var owners = knownDotOwners();
+    return mcs.filter(function (mc) {
+      var owner = owners[mc];
+      return !(owner && mcs.indexOf(owner) >= 0);
+    });
   }
   function findMcMatches(text) {
     var s = String(text || '');
@@ -842,11 +1287,11 @@
       rx.lastIndex = 0;
       var m;
       while ((m = rx.exec(s))) {
-        var mc = normMc(m[grp]);
+        var mc = normMc(ssDigitsOf(m[grp]));
         if (!mc || shouldIgnore(mc)) continue;
         var start = m.index;
         var end = m.index + m[0].length;
-        var digitOff = m[0].search(/[0-9]{4,8}/);
+        var digitOff = m[0].search(/[0-9]/);
         var digitStart = start + (digitOff >= 0 ? digitOff : 0);
         var digitEnd = digitStart + String(m[grp]).length;
         if (isFalseMcNumber(s, digitStart, digitEnd, m[grp])) continue;
@@ -867,6 +1312,16 @@
     out.sort(function (a, b) {
       return a.start - b.start;
     });
+    if (out.length > 1) {
+      var owners = knownDotOwners();
+      var mcsHere = out.map(function (h) {
+        return h.mc;
+      });
+      out = out.filter(function (h) {
+        var owner = owners[h.mc];
+        return !(owner && mcsHere.indexOf(owner) >= 0);
+      });
+    }
     return out;
   }
   function c411RatingShort(v) {
@@ -976,6 +1431,40 @@
     if (n.email_address) return emailFromNode(n.email_address);
     return n.domain || '';
   }
+  // Highway phone: first 10-digit US number under a phone/telephone key (contact info first).
+  function formatHwyPhone(v) {
+    var d = String(v == null ? '' : v).replace(/\D/g, '');
+    if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1);
+    if (d.length !== 10) return '';
+    return '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6);
+  }
+  function pickHwyPhone(obj) {
+    if (!obj || typeof obj !== 'object') return '';
+    var seen = 0;
+    function walk(o, depth) {
+      if (!o || typeof o !== 'object' || depth > 4 || ++seen > 400) return '';
+      var keys = Object.keys(o);
+      var i;
+      for (i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var v = o[k];
+        if (/phone|telephone/i.test(k) && !/fax|ext|type|verified|country/i.test(k) && (typeof v === 'string' || typeof v === 'number')) {
+          var f = formatHwyPhone(v);
+          if (f) return f;
+        }
+      }
+      for (i = 0; i < keys.length; i++) {
+        var w = o[keys[i]];
+        if (w && typeof w === 'object') {
+          if (/fax/i.test(keys[i])) continue;
+          var got = walk(w, depth + 1);
+          if (got) return got;
+        }
+      }
+      return '';
+    }
+    return walk(obj.contact_information, 0) || walk(obj, 0);
+  }
   function collectHwyEmails(obj) {
     var out = [];
     if (!obj || typeof obj !== 'object') return out;
@@ -1042,8 +1531,10 @@
     return '';
   }
   var myAddrMem = null;
+  var myAddrMissAt = 0;
   function myGmailAddr() {
     if (myAddrMem) return myAddrMem;
+    if (myAddrMissAt && Date.now() - myAddrMissAt < 10000 && !/@/.test(String(document.title || ''))) return '';
     var titleHit = String(document.title || '').match(/[a-z0-9._%+\-]+@[a-z0-9.-]+\.[a-z]{2,}/i);
     if (titleHit) {
       myAddrMem = titleHit[0].toLowerCase();
@@ -1074,6 +1565,7 @@
         }
       }
     }
+    myAddrMissAt = Date.now();
     return '';
   }
   function isSelfOrCoworkerAddr(addr) {
@@ -1150,12 +1642,7 @@
     var ds = hwyUniqueDomains(hwyEmails);
     return ds.indexOf(g) >= 0;
   }
-  function tipEscape(s) {
-    return String(s || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-  }
+
   function hwyPrimaryEmail(list) {
     var i;
     for (i = 0; i < list.length; i++) {
@@ -1168,7 +1655,7 @@
     var kind = matched;
     if (matched === true) kind = 'exact';
     if (matched === false) kind = 'nomatch';
-    var status = 'Does not match Highway email';
+    var status = 'Domain doesn\'t match Highway email';
     if (!from || kind === 'none') status = '';
     else if (kind === 'team') status = 'Team email';
     else if (kind === 'exact') status = 'Exact match on Highway';
@@ -1270,6 +1757,13 @@
     return '';
   }
   function gmailThreadId(node) {
+    var memo = memoTask();
+    if (memo.tids.has(node)) return memo.tids.get(node);
+    var tid = findGmailThreadId(node);
+    memo.tids.set(node, tid);
+    return tid;
+  }
+  function findGmailThreadId(node) {
     var start = node;
     if (node && node.querySelector) {
       var h2s = node.querySelectorAll('h2.hP');
@@ -1358,9 +1852,29 @@
     for (i = 0; i < (rec.mcs || []).length; i++) {
       var mc = rec.mcs[i];
       if (!mc || shouldIgnore(mc) || out.indexOf(mc) >= 0) continue;
+      if (threadCutSnippetMc(mc)) continue;
       out.push(mc);
     }
     return out;
+  }
+  // Highway's email list is only known once the carrier detail came back. Until then, or when the
+  // lookup failed, show a grey "Domain ?" instead of a red "Domain Mismatch".
+  function hwyEmailsKnown(h) {
+    if (!h || h.nocache || h.login) return false;
+    if (!h.id) return true;
+    if (Array.isArray(h.emails) && h.emails.length) return true;
+    return typeof h.xd === 'string' && h.xd.indexOf('d') >= 0;
+  }
+  function domainBadgeFor(gmailAddr, h) {
+    if (hwyEmailsKnown(h)) return domainBadge(gmailAddr, (h && h.emails) || []);
+    var from = normEmail(gmailAddr);
+    if (!from || isSelfOrCoworkerAddr(from)) return domainBadge(gmailAddr, []);
+    return {
+      text: 'Domain ?',
+      cls: 'hwy-mc-wait',
+      title: 'Waiting for Highway\'s email list for this carrier (or the lookup failed). The check fills in when it arrives.',
+      fast: true
+    };
   }
   function domainBadge(gmailAddr, hwyEmails) {
     var from = normEmail(gmailAddr);
@@ -1418,7 +1932,7 @@
       };
     }
     return {
-      text: 'Domain NOT Match',
+      text: 'Domain Mismatch',
       cls: 'hwy-mc-fail',
       title: domainTipText(from, 'nomatch', hwyEmails),
       fast: true
@@ -1530,7 +2044,7 @@
     return 'hwy-mc-fail';
   }
   function safetyTitle(detail) {
-    if (!detail || !detail.parts || !detail.parts.length) return 'Highway safety score';
+    if (!detail || !detail.parts || !detail.parts.length) return detail && detail.value != null ? 'Safety score ' + formatSafety(detail.value) : 'Highway safety score';
     var bits = detail.parts.map(function (p) {
       return p.label + ' ' + formatSafety(p.value);
     });
@@ -1562,7 +2076,7 @@
     }
     settingsMem = mergeSettings(parsed);
     var equipFlip = !parsed || parsed.equipMig !== 1;
-    var bothUi = !!(parsed && parsed.ui === 'both');
+    var bothUi = !!(parsed && parsed.ui && parsed.ui !== 'bar');
     if (equipFlip) {
       ['truckPlate', 'trailerPlate', 'truckVin'].forEach(function (id) {
         settingsMem.hwy.forEach(function (row) {
@@ -1572,12 +2086,40 @@
       settingsMem.equipMig = 1;
     }
     if (bothUi) settingsMem.ui = 'bar';
-    if (equipFlip || bothUi || (parsed && !parsed.layoutVer)) saveSettings(settingsMem);
+    // One-time (2026.50.1.5): move a saved "Newest messages" 20 to the new default 10 (once).
+    var depthMig = settingsMem.msgDepthMigrated10 !== 1;
+    if (depthMig) {
+      if (parsed && Number(parsed.msgDepth) === 20) {
+        settingsMem.msgDepth = 10;
+      }
+      settingsMem.msgDepthMigrated10 = 1;
+    }
+    // One-time (2026.50.1.7): a saved "email" display moves to "summary" once.
+    var dispMig = settingsMem.displayMigratedSummary !== 1;
+    if (dispMig) {
+      settingsMem.display = 'summary';
+      settingsMem.displayMigratedSummary = 1;
+    }
+    // One-time (2026.50.2.2): "One summary bar" for ALL users. A saved "Per-email" choice moves to
+    // "summary" once on upgrade. A choice made after this (flag already set) is kept, and the
+    // Per-email option stays in the settings panel.
+    var dispMig22 = settingsMem.displayMigratedSummary22 !== 1;
+    if (dispMig22) {
+      settingsMem.display = 'summary';
+      settingsMem.displayMigratedSummary22 = 1;
+    }
+    // Save the flags too, otherwise a 20 or a per-email choice made later would be migrated again.
+    if (equipFlip || bothUi || depthMig || dispMig || dispMig22 || (parsed && !parsed.layoutVer)) saveSettings(settingsMem);
     return settingsMem;
   }
   function isPaused() {
     var s = loadSettings();
     return !!(s && s.paused);
+  }
+  // Display mode: 'summary' = one bar for the open thread (default), 'email' = a bar on top of each email.
+  function summaryMode() {
+    var s = loadSettings();
+    return !!(s && s.display === 'summary');
   }
   function saveSettings(s) {
     var wasPaused = !!(settingsMem && settingsMem.paused);
@@ -1597,6 +2139,12 @@
       if (typeof applyUiMode === 'function') applyUiMode();
     } catch (e2) {}
   }
+  // Highway or Carrier411 can be switched off in settings (for users who only have one).
+  // Off means: no lookups, no chips, no sign-in notices, and saved results are hidden.
+  function srcOn(which) {
+    var s = loadSettings();
+    return !(s && s.src && s.src[which] === false);
+  }
   function extrasOn(which, ids) {
     var list = loadSettings()[which] || [];
     return list.some(function (x) {
@@ -1613,7 +2161,7 @@
       }
       return out;
     }
-    return pack(s.hwy) + '|' + pack(s.c411);
+    return pack(s.hwy) + '|' + pack(s.c411) + '|' + (srcOn('hwy') ? 1 : 0) + (srcOn('c411') ? 1 : 0);
   }
   function threshSig() {
     var t = loadThresh();
@@ -1623,6 +2171,10 @@
   var hwyCacheMem = null;
   var c411CacheMem = null;
   var cacheWriteTimer = 0;
+  // Only write what changed. Every GM_setValue is copied to every open Gmail tab, so writing an
+  // unchanged cache on each tab switch made all other tabs reload and repaint.
+  var hwyCacheDirty = false;
+  var c411CacheDirty = false;
   function resetHwyCacheOnUpdate() {
     var seen = '';
     try {
@@ -1638,12 +2190,37 @@
     } catch (e3) {}
   }
   function persistCaches() {
+    if (cacheWriteTimer) clearTimeout(cacheWriteTimer);
     cacheWriteTimer = 0;
     try {
-      if (hwyCacheMem) GM_setValue(CACHE_KEY, JSON.stringify(hwyCacheMem));
+      if (hwyCacheDirty && hwyCacheMem) {
+        hwyCacheDirty = false;
+        // Another tab may have saved carriers since we read the cache: keep the newest of each.
+        var hwyDisk = {};
+        try {
+          hwyDisk = JSON.parse(GM_getValue(CACHE_KEY, '{}') || '{}') || {};
+        } catch (eDisk) {}
+        Object.keys(hwyDisk).forEach(function (k) {
+          var theirs = hwyDisk[k];
+          var mine = hwyCacheMem[k];
+          if (!theirs) return;
+          if (!mine) {
+            hwyCacheMem[k] = theirs;
+            return;
+          }
+          var sameCarrier = theirs.id && mine.id && theirs.id === mine.id;
+          if (sameCarrier) {
+            var first = (theirs.ts || 0) > (mine.ts || 0) ? theirs : mine;
+            hwyCacheMem[k] = mergeHwyParts(first, first === theirs ? mine : theirs);
+          } else if ((theirs.ts || 0) > (mine.ts || 0)) hwyCacheMem[k] = theirs;
+        });
+        dropStaleCache(hwyCacheMem);
+        GM_setValue(CACHE_KEY, JSON.stringify(hwyCacheMem));
+      }
     } catch (e) {}
     try {
-      if (!c411CacheMem) return;
+      if (!c411CacheMem || !c411CacheDirty) return;
+      c411CacheDirty = false;
       var disk = {};
       try {
         disk = JSON.parse(GM_getValue(C411_CACHE_KEY, '{}') || '{}');
@@ -1673,6 +2250,7 @@
   }
   function writeCache(obj) {
     hwyCacheMem = obj || {};
+    hwyCacheDirty = true;
     scheduleCacheWrite();
   }
   function readC411Cache() {
@@ -1697,6 +2275,7 @@
     try {
       GM_setValue(C411_CACHE_KEY, JSON.stringify(c411CacheMem));
     } catch (e) {
+      c411CacheDirty = true;
       scheduleCacheWrite();
     }
   }
@@ -1783,8 +2362,26 @@
     if (d.length < 6) d = ('000000' + d).slice(-6);
     return 'MC' + d;
   }
+  function hwyExtrasWant(hit) {
+    var w = '';
+    if (extrasOn('hwy', ['domain', 'alerts']) || !(hit && hit.assessment)) w += 'd';
+    if (extrasOn('hwy', ['safety'])) w += 's';
+    if (extrasOn('hwy', ['connection', 'dnu'])) w += 'c';
+    if (extrasOn('hwy', ['cargo', 'bipd', 'gl'])) w += 'i';
+    return w;
+  }
   function cacheNeedsHwyExtras(hit) {
     if (!hit) return true;
+    // Extras finished for this record: done, even when Highway has no value for a field
+    // (a carrier with no safety score used to refetch detail+safety+connections on every paint).
+    if (hit.id && hit.xd) {
+      if (extrasOn('hwy', ['connection']) && connDateMissing(hit)) return true;
+      var need = hwyExtrasWant(hit);
+      var k;
+      for (k = 0; k < need.length; k++) if (hit.xd.indexOf(need.charAt(k)) < 0) return true;
+      return false;
+    }
+    if (hit.id) return true;
     if (extrasOn('hwy', ['safety']) && hit.safety == null) return true;
     if (extrasOn('hwy', ['connection', 'dnu']) && hit.connStatus === undefined) return true;
     if (extrasOn('hwy', ['domain']) && !Array.isArray(hit.emails)) return true;
@@ -1801,6 +2398,41 @@
     if (!sameLocalDay(hit.ts)) return null;
     return hit;
   }
+  var HWY_PART_FIELDS = {
+    d: ['emails', 'alerts', 'alertTypes', 'phone'],
+    s: ['safety', 'safetyParts', 'safetyDate'],
+    c: ['connStatus', 'dnu', 'dnuNote', 'connAt'],
+    i: ['cargoAmt', 'bipdAmt', 'glAmt']
+  };
+  function hwyPartLetters(rec) {
+    var x = rec && typeof rec.xd === 'string' ? rec.xd : '';
+    return x === '-' ? '' : x;
+  }
+  // A copy of base plus every part that other finished and base did not (same Highway carrier only).
+  function mergeHwyParts(base, other) {
+    if (!base || !other || !base.id || base.id !== other.id) return base;
+    var have = hwyPartLetters(base);
+    var theirs = hwyPartLetters(other);
+    var out = null;
+    var i;
+    for (i = 0; i < theirs.length; i++) {
+      var L = theirs.charAt(i);
+      if (have.indexOf(L) >= 0 || !HWY_PART_FIELDS[L]) continue;
+      if (!out) {
+        out = {};
+        Object.keys(base).forEach(function (k) {
+          out[k] = base[k];
+        });
+      }
+      HWY_PART_FIELDS[L].forEach(function (f) {
+        out[f] = other[f];
+      });
+      have += L;
+    }
+    if (!out) return base;
+    out.xd = have;
+    return out;
+  }
   function setCached(mc, data) {
     var all = readCache();
     var prev = all[mc] || {};
@@ -1812,6 +2444,7 @@
     all[mc] = {
       name: data.name || null,
       assessment: data.assessment || null,
+      partialWhy: Array.isArray(data.partialWhy) ? data.partialWhy : Array.isArray(prev.partialWhy) ? prev.partialWhy : undefined,
       fleet: data.fleet == null ? null : data.fleet,
       safety: data.safety == null ? null : data.safety,
       safetyParts: data.safetyParts || null,
@@ -1824,12 +2457,16 @@
       connStatus: data.connStatus == null ? null : data.connStatus,
       dnu: !!data.dnu,
       dnuNote: data.dnuNote || '',
+      connAt: typeof data.connAt === 'string' ? data.connAt : undefined,
       emails: Array.isArray(data.emails) ? data.emails : [],
+      phone: typeof data.phone === 'string' ? data.phone : undefined,
+      xd: typeof data.xd === 'string' ? data.xd : '',
       id: data.id || null,
       dot: data.dot ? String(data.dot) : '',
       ts: Date.now()
     };
     if (vehicles) all[mc].vehicles = vehicles;
+    if (prev.id && prev.id === all[mc].id) all[mc] = mergeHwyParts(all[mc], prev);
     dropStaleCache(all);
     writeCache(all);
   }
@@ -1940,7 +2577,7 @@
       .replace(/<[^>]+>/g, '\n')
       .replace(/&nbsp;/gi, ' ')
       .replace(/&#36;/g, '$')
-      .replace(/&amp;/gi, '&');
+      .replace(/&/gi, '&');
   }
   function parseDollarLine(s) {
     var m = String(s || '').match(/\$[\s]*([\d,]+(?:\.\d+)?)/);
@@ -2191,22 +2828,37 @@
         notifyMc(mc);
       } catch (e0) {}
     }
-    document.querySelectorAll('.hwy-mc-wrap[data-hwy-mc="' + mc + '"]').forEach(function (w) {
-      try {
-        if (typeof w._ssApplyC411 === 'function') w._ssApplyC411(fg);
-      } catch (e) {}
-    });
   }
   var c411PaintTimer = 0;
+  var c411PaintSince = 0;
+  var c411PaintRaw = null;
+  var C411_PAINT_WATCH_MAX_MS = 60000;
+  // Fallback for a missed cross-tab update while a Carrier411 chip says "Loading". It used to keep
+  // going while any grey pill was shown, and "Login" and "Retry" are grey too, so a signed-out
+  // Carrier411 kept every open Gmail tab reloading the cache and repainting every 600 ms, forever.
   function armC411PaintWatch() {
-    if (c411PaintTimer || document.hidden || isPaused()) return;
+    if (document.hidden || isPaused()) return;
+    c411PaintSince = Date.now();
+    if (c411PaintTimer) return;
     c411PaintTimer = setInterval(function () {
-      if (document.hidden || isPaused() || !document.querySelector('.hwy-c411-hit .hwy-mc-wait')) {
+      if (
+        document.hidden ||
+        isPaused() ||
+        Date.now() - c411PaintSince > C411_PAINT_WATCH_MAX_MS ||
+        !document.querySelector('.hwy-c411-hit [data-ss-c411-loading]')
+      ) {
         clearInterval(c411PaintTimer);
         c411PaintTimer = 0;
+        c411PaintRaw = null;
         return;
       }
-      c411CacheMem = null;
+      var raw = null;
+      try {
+        raw = GM_getValue(C411_CACHE_KEY, '{}');
+      } catch (eRaw) {}
+      if (raw === c411PaintRaw) return;
+      c411PaintRaw = raw;
+      if (!c411CacheDirty) c411CacheMem = null;
       refreshC411WrapsFromCache();
       if (typeof schedulePaintBar === 'function') schedulePaintBar();
     }, 600);
@@ -2219,7 +2871,11 @@
       if (!mc || seen[mc]) return;
       seen[mc] = true;
       var hit = getC411Cached(mc);
-      if (hit) applyC411ToMc(mc, hit);
+      if (!hit) return;
+      var cur = mcStore[mc] && mcStore[mc].fg;
+      // Same result we already show: no repaint (this ran for every MC on every cache write).
+      if (cur && (cur === hit || (!cur.login && !cur.error && cur.ts && cur.ts === hit.ts))) return;
+      applyC411ToMc(mc, hit);
     }
     var wraps = host.querySelectorAll('.hwy-mc-wrap');
     var cards = host.querySelectorAll('.ss-intel-card[data-ss-mc]');
@@ -2258,11 +2914,19 @@
     });
   }
   if (typeof GM_addValueChangeListener === 'function') {
+    var c411RefreshSoon = 0;
     GM_addValueChangeListener(C411_CACHE_KEY, function () {
       try {
-        c411CacheMem = null;
+        if (!c411CacheDirty) c411CacheMem = null;
         notifyC411Waiters();
-        refreshC411WrapsFromCache();
+        if (document.hidden || c411RefreshSoon) return;
+        // Several tabs often write within a few ms; one repaint pass covers them all.
+        c411RefreshSoon = setTimeout(function () {
+          c411RefreshSoon = 0;
+          try {
+            if (!document.hidden && !isPaused()) refreshC411WrapsFromCache();
+          } catch (e1) {}
+        }, 150);
       } catch (e) {}
     });
     GM_addValueChangeListener(C411_CLAIM_KEY, function () {
@@ -2272,20 +2936,85 @@
       } catch (e) {}
     });
     GM_addValueChangeListener(CACHE_KEY, function () {
-      hwyCacheMem = null;
+      // Keep our unsaved results; persistCaches merges them with the other tab's copy.
+      if (!hwyCacheDirty) hwyCacheMem = null;
+      adoptCachedHwySoon();
     });
-    GM_addValueChangeListener(SESSION_C411_KEY, function (name, oldV, newV) {
-      if (newV === '1') setSessionC411(true);
-      else if (newV === '0') setSessionC411(false);
+    function sessionEventCurrent(key, newV, remote) {
+      if (remote === false) return false;
+      try {
+        return String(GM_getValue(key, '')) === String(newV);
+      } catch (e) {
+        return true;
+      }
+    }
+    GM_addValueChangeListener(SESSION_C411_KEY, function (name, oldV, newV, remote) {
+      if (!sessionEventCurrent(SESSION_C411_KEY, newV, remote)) return;
+      if (newV === '1') setSessionC411(true, true);
+      else if (newV === '0') setSessionC411(false, true);
     });
-    GM_addValueChangeListener(SESSION_HWY_KEY, function (name, oldV, newV) {
-      if (newV === '1') setSessionHwy(true);
-      else if (newV === '0') setSessionHwy(false);
+    GM_addValueChangeListener(SESSION_HWY_KEY, function (name, oldV, newV, remote) {
+      if (!sessionEventCurrent(SESSION_HWY_KEY, newV, remote)) return;
+      if (newV === '1') setSessionHwy(true, true);
+      else if (newV === '0') setSessionHwy(false, true);
+    });
+    // Another tab saw a real Carrier411 page again: refresh this tab's Retry chips once (or when shown).
+    GM_addValueChangeListener('ss_c411_backoff', function (name, oldV, newV, remote) {
+      if (remote === false) return;
+      var was = null;
+      var now = null;
+      try {
+        was = JSON.parse(oldV || 'null');
+        now = JSON.parse(newV || 'null');
+      } catch (e) {
+        return;
+      }
+      if (!was || !(was.until || was.n) || !now || now.until || now.n) return;
+      if (sessionC411 !== false) refreshOpenC411AfterLogin();
+    });
+    function closeCalloutIf(isSetup) {
+      var co = document.getElementById('ss-ss-callout');
+      if (!co) return;
+      if (!!co.querySelector('.ss-co-field') !== isSetup) return;
+      try {
+        hideSsCallout();
+      } catch (e) {}
+    }
+    GM_addValueChangeListener(ORG_MC_KEY, function (name, oldV, newV) {
+      ignoreListMem = null;
+      var newList = parseMcList(newV || '');
+      var oldList = parseMcList(oldV || '');
+      if (newList.length) closeCalloutIf(true);
+      try {
+        syncMcBadge();
+      } catch (e) {}
+      var k;
+      for (k = 0; k < newList.length; k++) dropOrgMcWraps(newList[k]);
+      var removed = false;
+      for (k = 0; k < oldList.length; k++) if (newList.indexOf(oldList[k]) < 0) removed = true;
+      if (removed) rescanAfterIgnoreChange();
+      try {
+        refreshIgnoreListUi();
+      } catch (eL) {}
+    });
+    GM_addValueChangeListener('ss_org_mc_snooze', function () {
+      closeCalloutIf(true);
+    });
+    GM_addValueChangeListener(NOTES_VER_KEY, function (name, oldV, newV) {
+      if (newV === SCRIPT_VERSION) {
+        window.__ssNotesAck = SCRIPT_VERSION;
+        closeCalloutIf(false);
+      }
     });
     GM_addValueChangeListener(SETTINGS_KEY, function () {
+      var wasPausedHere = !!(settingsMem && settingsMem.paused);
+      var hadMem = !!settingsMem;
       settingsMem = null;
       try {
-        if (typeof applyUiMode === 'function') applyUiMode();
+        if (hadMem && wasPausedHere !== isPaused() && typeof applyPausedState === 'function') applyPausedState();
+      } catch (ePause) {}
+      try {
+        if (!document.hidden && typeof applyUiMode === 'function') applyUiMode();
       } catch (e) {}
       try {
         var ae = document.activeElement;
@@ -2430,7 +3159,8 @@
       }
       if (!c411Waiters[mc]) c411Waiters[mc] = [];
       c411Waiters[mc].push(onWake);
-      var timer = setInterval(look, 400);
+      // Cross-tab changes wake this right away (notifyC411Waiters); the poll is only a fallback.
+      var timer = setInterval(look, 1000);
       look();
     });
   }
@@ -2507,7 +3237,11 @@
     mc = normMc(mc);
     if (!mc || !incoming) return;
     if (incoming.login) setSessionC411(false);
-    else if (c411IsRealPage(incoming)) setSessionC411(true);
+    else if (c411IsRealPage(incoming)) {
+      setSessionC411(true);
+      clearC411Backoff();
+      c411CoolLifted();
+    }
     setC411Cached(mc, incoming, startedAt);
   }
   function acceptLateC411Html(mc, html, startedAt) {
@@ -2544,6 +3278,92 @@
       }
     );
   }
+  // Shared Carrier411 back-off. A Cloudflare "Just a moment" (HTTP 403) or a 429 in any tab pauses
+  // Carrier411 lookups in every tab: 30 s, then 1, 2, 4, 5 min if it keeps happening. A real
+  // Carrier411 page, signing in, or coming back to a tab ends it.
+  var C411_BACKOFF_KEY = 'ss_c411_backoff';
+  function c411BackoffState() {
+    try {
+      var o = JSON.parse(GM_getValue(C411_BACKOFF_KEY, 'null') || 'null');
+      return o && typeof o === 'object' ? o : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function c411BackedOff() {
+    var o = c411BackoffState();
+    return !!(o && o.until && Date.now() < o.until);
+  }
+  function noteC411Blocked() {
+    var now = Date.now();
+    var o = c411BackoffState();
+    if (o && o.until && now < o.until) return;
+    var n = o && o.n && now - (o.at || 0) < 15 * 60 * 1000 ? Math.min(o.n + 1, 5) : 1;
+    var wait = Math.min(30000 * Math.pow(2, n - 1), 5 * 60 * 1000);
+    try {
+      GM_setValue(C411_BACKOFF_KEY, JSON.stringify({ until: now + wait, n: n, at: now }));
+    } catch (e) {}
+  }
+  function clearC411Backoff() {
+    var o = c411BackoffState();
+    if (!o || (!o.until && !o.n)) return;
+    try {
+      GM_setValue(C411_BACKOFF_KEY, JSON.stringify({ until: 0, n: 0, at: Date.now() }));
+    } catch (e) {}
+    // Carrier411 answered with a real page again: redo the chips that said Retry, once.
+    setTimeout(function () {
+      if (sessionC411 !== false) refreshOpenC411AfterLogin();
+    }, 0);
+  }
+  // After a back-off ends, look the open thread's unfinished Carrier411 chips up once more.
+  var c411BackoffTimer = 0;
+  function retryAfterC411Backoff() {
+    if (c411BackoffTimer) return;
+    var o = c411BackoffState();
+    var wait = o && o.until ? Math.max(1000, o.until - Date.now()) : 30000;
+    c411BackoffTimer = setTimeout(function () {
+      c411BackoffTimer = 0;
+      if (isPaused() || sessionC411 === false) return;
+      if (c411BackedOff()) {
+        retryAfterC411Backoff();
+        return;
+      }
+      if (document.hidden) {
+        c411LoginRefreshPending = true;
+        return;
+      }
+      if (c411Cooling()) {
+        probeC411Session();
+        c411BackoffTimer = setTimeout(function () {
+          c411BackoffTimer = 0;
+          retryAfterC411Backoff();
+        }, 95 * 1000);
+        return;
+      }
+      refreshOpenC411AfterLogin();
+    }, wait + Math.floor(Math.random() * 1500));
+  }
+  // A real Carrier411 page came back: end the cool-down and redo the open thread's chips once.
+  function c411CoolLifted() {
+    if (!c411Cooling()) return;
+    clearC411Cool();
+    setTimeout(function () {
+      if (sessionC411 !== false && !document.hidden) refreshOpenC411AfterLogin();
+    }, 0);
+  }
+  // Per tab, per MC: a lookup that failed (network, timeout, 5xx) waits 20 s, then 40 s ... up to
+  // 5 min before the same tab tries that MC again by itself. Clicking the chip still retries.
+  var c411FailAt = {};
+  var hwyFailAt = {};
+  function noteFail(map, mc, maxMs) {
+    var prev = map[mc];
+    var wait = prev ? Math.min(prev.wait * 2, maxMs) : 20000;
+    map[mc] = { t: Date.now(), wait: wait };
+  }
+  function failFresh(map, mc) {
+    var f = map[mc];
+    return !!(f && Date.now() - f.t < f.wait);
+  }
   var c411Active = 0;
   var c411Wait = [];
   function pumpC411() {
@@ -2556,6 +3376,13 @@
     if (!force) {
       var cached = getC411Cached(mc);
       if (cached) return Promise.resolve(cached);
+      // Signed out (known from any tab): show Login right away; no request per MC per tab.
+      if (sessionC411 === false) return Promise.resolve({ ok: false, hasFg: false, login: true });
+      if (c411BackedOff() || c411Cooling()) {
+        retryAfterC411Backoff();
+        return Promise.resolve({ ok: false, hasFg: false, error: true, challenge: true });
+      }
+      if (failFresh(c411FailAt, mc)) return Promise.resolve({ ok: false, hasFg: false, error: true });
     }
     var slot = {};
     slot.p = new Promise(function (resolve) {
@@ -2570,7 +3397,17 @@
           clearOwnClaim(mc);
         }
         if (c411Inflight[mc] === slot.p) delete c411Inflight[mc];
-        resolve(fg || { ok: false, hasFg: false, error: true });
+        var out = fg || { ok: false, hasFg: false, error: true };
+        if (out.error && !out.login) {
+          if (out.challenge || out.slow) {
+            noteC411Blocked();
+            noteC411Cool();
+            retryAfterC411Backoff();
+          } else noteFail(c411FailAt, mc, 5 * 60 * 1000);
+        } else if (!out.login) {
+          delete c411FailAt[mc];
+        }
+        resolve(out);
         pumpC411();
       }
       function startOwnedFetch(takeOver) {
@@ -2633,6 +3470,23 @@
         if (hit && !force) {
           finish(hit);
           return;
+        }
+        if (!force) {
+          // The tab that held the claim just failed or found Carrier411 signed out. Use that
+          // instead of every waiting tab asking Carrier411 again.
+          if (sessionC411 === false) {
+            finish({ ok: false, hasFg: false, login: true });
+            return;
+          }
+          if (c411BackedOff()) {
+            finish({ ok: false, hasFg: false, error: true, challenge: true });
+            return;
+          }
+          var rec = readC411Cache()[mc];
+          if (rec && (rec.error || rec.login) && rec.ts && Date.now() - rec.ts < 20000) {
+            finish({ ok: false, hasFg: false, error: !!rec.error, login: !!rec.login });
+            return;
+          }
         }
         startOwnedFetch(!!(out && out.kind === 'timeout'));
       }
@@ -2697,20 +3551,22 @@
     });
   }
   function startHwyPageHint() {
-    function readHwyPageSession() {
-      try {
-        var href = String(location.href || '');
-        if (/\/broker\/login|\/users\/sign_in|\/onboarding\/sign-/i.test(href)) {
-          setSessionHwy(false);
-          return;
-        }
-        if (/\/broker\//i.test(href)) setSessionHwy(true);
-      } catch (e) {}
+    // Highway's broker site changes pages without reloading (signing in included), so watch the
+    // address and ask the API, which answers 401 when signed out.
+    var lastHref = '';
+    function readHwyPageSession(force) {
+      var href = String(location.href || '');
+      if (document.hidden || (!force && href === lastHref)) return;
+      lastHref = href;
+      probeHwySession();
     }
-    readHwyPageSession();
-    window.addEventListener('pageshow', readHwyPageSession);
+    readHwyPageSession(true);
+    setInterval(readHwyPageSession, 1000);
+    window.addEventListener('pageshow', function () {
+      readHwyPageSession(true);
+    });
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) readHwyPageSession();
+      readHwyPageSession(true);
     });
   }
 
@@ -2729,6 +3585,17 @@
       if (v && v === mc) return true;
     }
     return false;
+  }
+  // Every MC number Highway lists for a carrier (some carriers have more than one).
+  function mcsFromCarrier(obj) {
+    var ids = [].concat((obj && obj.identifiers) || [], (obj && obj.carrier && obj.carrier.identifiers) || []);
+    var out = [];
+    ids.forEach(function (id) {
+      if (!id || String(id.is_type || id.type || '').toUpperCase() !== 'MC') return;
+      var v = normMc(id.value_non_padded || id.value || '');
+      if (v && out.indexOf(v) < 0) out.push(v);
+    });
+    return out;
   }
   function dotFromIds(ids) {
     if (!Array.isArray(ids)) return '';
@@ -2769,6 +3636,53 @@
     });
   }
 
+  // Why Highway says Partial / Fail: rules that did not pass, from rules_assessment.classifications.
+  var HWY_RULE_LABELS = {
+    authority_age_requirement: 'Authority age requirement not met',
+    dot_age_requirement: 'DOT age requirement not met',
+    has_carb_truck_bus: 'CARB truck and bus requirement not met',
+    has_dot_number: 'No DOT number',
+    has_mc_number: 'No MC number',
+    has_no_published_identity_alerts: 'Identity alerts published',
+    has_verified_manually_entered_identifier: 'Identifier not verified',
+    has_verified_physical_location_activity: 'Physical location activity not verified',
+    motus_active_intrastate_only_carrier: 'Intrastate-only carrier',
+    motus_authorized_for_property_excluding_broker: 'Not authorized for property',
+    motus_dot_status_active: 'DOT status not active',
+    multi_currency_bipd_requirement: 'Auto liability insurance requirement not met',
+    multi_currency_cargo_requirement: 'Cargo insurance requirement not met',
+    multi_currency_trailer_interchange_requirement: 'Trailer interchange insurance requirement not met',
+    new_jersey_auto_plus_umbrella_or_excess_liability: 'New Jersey liability requirement not met',
+    no_active_oos_orders: 'Active out-of-service order',
+    no_open_or_sold_ownership_attestation: 'Ownership attestation open',
+    safety_rating_satisfactory_or_unrated: 'Safety rating not satisfactory'
+  };
+  function hwyRuleLabel(key) {
+    if (HWY_RULE_LABELS[key]) return HWY_RULE_LABELS[key];
+    var t = String(key || '').replace(/_/g, ' ').trim();
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) + ' not met' : '';
+  }
+  function pickPartialReasons(obj) {
+    var ra = (obj && obj.rules_assessment) || (obj && obj.carrier && obj.carrier.rules_assessment) || null;
+    if (!ra || !ra.classifications || typeof ra.classifications !== 'object') return null;
+    var cls = Array.isArray(ra.classifications) ? ra.classifications : Object.keys(ra.classifications).map(function (k) {
+      return ra.classifications[k];
+    });
+    var out = [];
+    var multi = cls.length > 1;
+    cls.forEach(function (cl) {
+      if (!cl || !cl.rules) return;
+      Object.keys(cl.rules).forEach(function (k) {
+        var r = String((cl.rules[k] && cl.rules[k].result) || '').toLowerCase();
+        if (!r || r === 'pass') return;
+        var label = hwyRuleLabel(k) + (r === 'incomplete' ? ' (incomplete)' : '');
+        var cname = cl.name || cl.classification || '';
+        if (multi && cname) label = cname + ': ' + label;
+        if (out.indexOf(label) < 0) out.push(label);
+      });
+    });
+    return out.slice(0, 12);
+  }
   function pickAssessment(obj) {
     var summary =
       (obj && obj.rules_assessment && obj.rules_assessment.summary) ||
@@ -2833,70 +3747,7 @@
     if (!/^\d+(\.\d+)?$/.test(s)) return null;
     return Number(s);
   }
-  function moneyFromNode(node) {
-    if (!node || typeof node !== 'object') return null;
-    var keys = [
-      'limit',
-      'amount',
-      'coverage',
-      'coverage_amount',
-      'coverage_to',
-      'filed_amount',
-      'limit_amount',
-      'on_file',
-      'value'
-    ];
-    var i;
-    for (i = 0; i < keys.length; i++) {
-      var n = asMoney(node[keys[i]]);
-      if (n != null) return n;
-    }
-    if (typeof node.limit_cents === 'number') return node.limit_cents / 100;
-    return null;
-  }
-  function nodeLabel(node) {
-    if (!node || typeof node !== 'object') return '';
-    return [
-      node.type,
-      node.kind,
-      node.name,
-      node.line,
-      node.coverage_type,
-      node.policy_type,
-      node.insurance_type,
-      node.category
-    ]
-      .map(function (x) {
-        return String(x || '');
-      })
-      .join(' ');
-  }
-  function pickLimit(obj, typeRe) {
-    var best = null;
-    jsonWalk(obj, function (node) {
-      if (!node || typeof node !== 'object' || Array.isArray(node)) return;
-      var lab = nodeLabel(node) + ' ' + Object.keys(node).join(' ');
-      if (!typeRe.test(lab)) return;
-      var amt = moneyFromNode(node);
-      if (amt != null) best = amt;
-    });
-    if (best != null) return best;
-    var raw = '';
-    try {
-      raw = JSON.stringify(obj);
-    } catch (e) {
-      return null;
-    }
-    var m = raw.match(typeRe);
-    if (!m) return null;
-    var slice = raw.slice(m.index, m.index + 220);
-    var dol = slice.match(/(\d{4,9})/);
-    if (dol) {
-      var n = Number(dol[1]);
-      if (n >= 1000) return n;
-    }
-    return null;
-  }
+
   function pickAlerts(obj) {
     var n = null;
     var types = [];
@@ -2949,22 +3800,6 @@
     }
     return { count: n, types: types };
   }
-  function pickCargoLimit(obj) {
-    return pickLimit(obj, /cargo/i);
-  }
-  function pickBipdLimit(obj) {
-    var n = pickLimit(obj, /bipd|auto_liab|auto liability|automobile|truckers.?liab/i);
-    if (n != null) return n;
-    var best = null;
-    jsonWalk(obj, function (node) {
-      if (!node || typeof node !== 'object' || Array.isArray(node)) return;
-      var lab = nodeLabel(node) + ' ' + Object.keys(node).join(' ');
-      if (/cargo/i.test(lab) || !/liability/i.test(lab)) return;
-      var amt = moneyFromNode(node);
-      if (amt != null) best = amt;
-    });
-    return best;
-  }
 
   function applyHwyExtras(result, obj) {
     if (!obj) return;
@@ -2981,14 +3816,32 @@
       result.emails = have;
     }
   }
+  function connRecords(src) {
+    if (Array.isArray(src)) return src;
+    if (src && typeof src === 'object') {
+      var keys = ['connections', 'data', 'results', 'items', 'records'];
+      var i;
+      for (i = 0; i < keys.length; i++) if (Array.isArray(src[keys[i]])) return src[keys[i]];
+    }
+    return null;
+  }
+  // When Highway recorded the connection: created_at, else the contract signing date.
+  function connDateOf(c) {
+    if (!c || typeof c !== 'object') return '';
+    var v = c.created_at || c.connected_at || c.onboarded_at || '';
+    if (!v && c.receiver && c.receiver.signed_contract && c.receiver.signed_contract.signed_at) v = c.receiver.signed_contract.signed_at;
+    return typeof v === 'string' ? v : '';
+  }
   function applyHwyConn(result, src) {
     var conn = null;
-    if (Array.isArray(src)) {
-      if (!src.length) {
+    var list = connRecords(src);
+    if (list) {
+      if (!list.length) {
         if (result.connStatus == null) result.connStatus = '';
+        if (typeof result.connAt !== 'string') result.connAt = '';
         return;
       }
-      conn = src[0];
+      conn = list[0];
     } else if (src && src.connection) {
       conn = src.connection;
     } else if (src && src.status && (src.carrier_id || src.issuer_id)) {
@@ -3001,6 +3854,29 @@
       conn.do_not_dispatch === true ||
       conn.do_not_use === true;
     if (conn.notes) result.dnuNote = String(conn.notes);
+    var at = connDateOf(conn);
+    if (!at && list) {
+      var li;
+      for (li = 0; li < list.length && !at; li++) if (list[li] && connKind(list[li].status) === 'connected') at = connDateOf(list[li]);
+    }
+    if (at) result.connAt = at;
+    else if (list && typeof result.connAt !== 'string') result.connAt = '';
+  }
+  var CONN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  // "Dec 18, 2025" in the user's local time, or '' when there is no usable date.
+  function connDateText(iso) {
+    if (!iso || typeof iso !== 'string') return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return CONN_MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  }
+  function connectedTip(hwy) {
+    var t = connDateText(hwy && hwy.connAt);
+    return t ? 'Connected via Highway on ' + t : 'Connected via Highway';
+  }
+  // A connected record cached before the date was stored: fetch the connections part once more.
+  function connDateMissing(hit) {
+    return !!(hit && hit.id && connKind(hit.connStatus) === 'connected' && typeof hit.connAt !== 'string');
   }
   function connectionsUrl(id) {
     return (
@@ -3089,16 +3965,20 @@
     var ins = pack[3];
     if (detail) {
       result.assessment = pickAssessment(detail) || result.assessment;
+      var pr1 = pickPartialReasons(detail);
+      if (pr1) result.partialWhy = pr1;
       if (result.fleet == null) {
         var f = pickFleet(detail);
         if (f != null) result.fleet = f;
       }
       applyHwyExtras(result, detail);
       applyHwyConn(result, detail);
+      result.phone = pickHwyPhone(detail) || result.phone || '';
       var moreDot = pickDot(detail);
       if (moreDot) result.dot = moreDot;
     }
     applyHwyConn(result, conns);
+    if (conns && connKind(result.connStatus) === 'connected' && typeof result.connAt !== 'string') result.connAt = '';
     if (ins) {
       applyHwyInsurance(result, ins);
       if (extrasOn('hwy', ['cargo']) && result.cargoAmt == null) result.cargoAmt = 0;
@@ -3116,12 +3996,27 @@
   function loadHwyExtras(mc, id, result) {
     if (!id) return Promise.resolve(result);
     if (hwyExtrasInflight[mc]) return hwyExtrasInflight[mc];
+    if (failFresh(hwyFailAt, 'x' + mc)) return Promise.resolve(result);
+    var extrasFailed = false;
+    var okLetters = '';
+    var wantLetters = hwyExtrasWant(result);
     var wantDetail = extrasOn('hwy', ['domain', 'alerts']);
     var wantSafety = extrasOn('hwy', ['safety']);
     var wantConn = extrasOn('hwy', ['connection', 'dnu']);
     var wantIns = extrasOn('hwy', ['cargo', 'bipd', 'gl']);
     if (!result.assessment) wantDetail = true;
-    if (!wantDetail && !wantSafety && !wantConn && !wantIns) return Promise.resolve(result);
+    var haveParts = hwyPartLetters(result);
+    if (haveParts.indexOf('d') >= 0 && result.assessment && typeof result.phone === 'string') wantDetail = false;
+    if (haveParts.indexOf('s') >= 0) wantSafety = false;
+    if (haveParts.indexOf('c') >= 0) wantConn = connDateMissing(result) && extrasOn('hwy', ['connection']);
+    if (haveParts.indexOf('i') >= 0) wantIns = false;
+    if (!wantDetail && !wantSafety && !wantConn && !wantIns) {
+      if (result && !result.xd) {
+        result.xd = '-';
+        setCached(mc, result);
+      }
+      return Promise.resolve(result);
+    }
     var detailUrl = 'https://highway.com/monitor/api/v1/carriers/' + id;
     var safetyUrl = detailUrl + '/safety';
     var jobs = [];
@@ -3133,6 +4028,7 @@
             var pack = [null, null, null, null];
             pack[slot] = data;
             applyHwyExtraPack(result, pack);
+            okLetters += 'dsci'.charAt(slot);
             setCached(mc, result);
             if (mcStore[mc]) {
               mcStore[mc].hwy = result;
@@ -3142,6 +4038,7 @@
             }
           })
           .catch(function () {
+            extrasFailed = true;
             return null;
           })
       );
@@ -3155,7 +4052,24 @@
         return result;
       })
       .then(function () {
+        var before = typeof result.xd === 'string' ? result.xd : '';
+        var had = before === '-' ? '' : before;
+        var add = extrasFailed ? okLetters : wantLetters;
+        var j;
+        if (extrasFailed) noteFail(hwyFailAt, 'x' + mc, 2 * 60 * 1000);
+        else delete hwyFailAt['x' + mc];
+        for (j = 0; j < add.length; j++) if (had.indexOf(add.charAt(j)) < 0) had += add.charAt(j);
+        if (had || !extrasFailed) result.xd = had || '-';
         setCached(mc, result);
+        // "Domain ?" turns into the real check once the detail part is known.
+        if (result.xd !== before && mcStore[mc]) {
+          var shown = mcStore[mc].hwy;
+          if (shown !== result && shown && shown.id === result.id) mcStore[mc].hwy = mergeHwyParts(result, shown);
+          else if (!shown || shown.nocache) mcStore[mc].hwy = result;
+          try {
+            notifyMc(mc);
+          } catch (eN) {}
+        }
         delete hwyExtrasInflight[mc];
         return result;
       });
@@ -3296,6 +4210,7 @@
         var result = {
           name: best.legal_name || best.name || null,
           assessment: pickAssessment(best),
+          partialWhy: pickPartialReasons(best) || undefined,
           fleet: pickFleet(best),
           safety: pickSafety(best),
           safetyParts: null,
@@ -3309,8 +4224,11 @@
           dnu: false,
           emails: [],
           id: best.id || null,
-          dot: pickDot(best) || ''
+          dot: pickDot(best) || '',
+          mcList: mcsFromCarrier(best)
         };
+        var bestPhone = pickHwyPhone(best);
+        if (bestPhone) result.phone = bestPhone;
         applyHwyExtras(result, best);
         applyHwyConn(result, best);
         if (best.id) loadHwyExtras(mc, best.id, result);
@@ -3357,6 +4275,8 @@
         return Promise.resolve(cached);
       }
       if (inflight[mc]) return inflight[mc];
+      if (sessionHwy === false) return Promise.resolve(hwyFailResult(true));
+      if (failFresh(hwyFailAt, mc)) return Promise.resolve(hwyFailResult(false));
     } else {
       abortHwy(mc);
       delete hwyVehiclesInflight[mc];
@@ -3374,7 +4294,10 @@
           hwyActive -= 1;
           if (hwyActive < 0) hwyActive = 0;
           if (inflight[mc] === mine) delete inflight[mc];
-          resolve(res || hwyFailResult(false));
+          var r = res || hwyFailResult(false);
+          if (r.nocache && !r.login) noteFail(hwyFailAt, mc, 2 * 60 * 1000);
+          else if (!r.nocache) delete hwyFailAt[mc];
+          resolve(r);
           if (hwyWait.length) hwyWait.shift()();
         }
         var job;
@@ -3468,8 +4391,7 @@
       var th = fastTipEl.offsetHeight || 40;
       var left = r.left;
       if (left + tw > window.innerWidth - 8) left = Math.max(8, window.innerWidth - tw - 8);
-      var top = r.top - th - 8;
-      if (top < 8) top = r.bottom + 8;
+      var top = r.bottom + 4;
       fastTipEl.style.left = Math.round(left) + 'px';
       fastTipEl.style.top = Math.round(top) + 'px';
     }
@@ -3484,6 +4406,51 @@
       else hideFastTip();
     }, 1400);
   }
+  // Connected / Not connected pill: one reused light panel under the pill (no native title, no timers).
+  var connTipEl = null;
+  var connTipAnchor = null;
+  function hideConnTip() {
+    connTipAnchor = null;
+    if (connTipEl) connTipEl.style.display = 'none';
+  }
+  function showConnTip(anchor, text, wrap) {
+    if (!anchor || !text) return;
+    if (!connTipEl || !connTipEl.isConnected) {
+      connTipEl = el('div', 'ss-conn-tip');
+      connTipEl.setAttribute('data-ss-panel', '1');
+      (document.body || document.documentElement).appendChild(connTipEl);
+    }
+    connTipAnchor = anchor;
+    connTipEl.textContent = text;
+    connTipEl.className = wrap ? 'ss-conn-tip ss-conn-tip-wrap' : 'ss-conn-tip';
+    connTipEl.style.display = 'block';
+    var r = anchor.getBoundingClientRect();
+    var tw = connTipEl.offsetWidth;
+    var th = connTipEl.offsetHeight;
+    var left = r.left;
+    if (left + tw > window.innerWidth - 8) left = window.innerWidth - tw - 8;
+    if (left < 8) left = 8;
+    var top = r.bottom + 4;
+    connTipEl.style.left = left + 'px';
+    connTipEl.style.top = top + 'px';
+  }
+  function bindConnTip(pill, text, wrap) {
+    pill.addEventListener('mouseenter', function () {
+      // 2026.50.2.1: text may be a function, read when the pointer arrives, so a date that
+      // finished loading after the pill was painted is still shown.
+      showConnTip(pill, typeof text === 'function' ? text() : text, wrap);
+    });
+    pill.addEventListener('mouseleave', hideConnTip);
+    return pill;
+  }
+  // A repaint can remove the hovered pill without a mouseleave: drop the panel on the next mouse move.
+  document.addEventListener(
+    'mouseover',
+    function () {
+      if (connTipAnchor && !connTipAnchor.isConnected) hideConnTip();
+    },
+    true
+  );
   function bindHoverTip(el, text) {
     if (!el) return el;
     el._ssTip = text || '';
@@ -3501,6 +4468,7 @@
   document.addEventListener(
     'scroll',
     function () {
+      if (connTipAnchor) hideConnTip();
       if (tipAnchorStillHot()) return;
       hideFastTip();
     },
@@ -3526,8 +4494,20 @@
     img.draggable = false;
     return img;
   }
+  function shortPillLabel(text) {
+    var t = String(text || '');
+    var m = t.match(/^(\d+|\?) units?$/);
+    if (m) return m[1] + 'u';
+    if (t === 'Domain Mismatch') return 'Mismatch';
+    if (t === 'Not connected') return 'Not conn.';
+    if (t === 'No carrier email') return 'No email';
+    if (t === 'Connected') return 'Conn.';
+    return t;
+  }
   function addPill(parent, cls, text, title) {
     var p = el('span', 'hwy-mc-pill ' + cls, text);
+    var sh = shortPillLabel(text);
+    if (sh !== String(text || '')) p.setAttribute('data-ss-short', sh);
     if (title) bindHoverTip(p, title);
     parent.appendChild(p);
     return p;
@@ -3945,7 +4925,56 @@
     return out;
   }
 
-  function paintHwyPills(hwyHit, state, fromAddr, compact, msg, mc) {
+  var partialPopEl = null;
+  function closePartialPop() {
+    if (partialPopEl && partialPopEl.parentNode) partialPopEl.parentNode.removeChild(partialPopEl);
+    partialPopEl = null;
+  }
+  function togglePartialPop(anchor, mc, reasons) {
+    var same = partialPopEl && partialPopEl._ssAnchor === anchor;
+    closePartialPop();
+    if (same) return;
+    try {
+      hideFastTip();
+    } catch (eT) {}
+    var pop = el('div', 'ss-partial-pop');
+    pop._ssAnchor = anchor;
+    pop.appendChild(el('b', '', 'Why Partial (Highway rules)'));
+    var ul = document.createElement('ul');
+    (reasons || []).forEach(function (r) {
+      ul.appendChild(el('li', '', r));
+    });
+    pop.appendChild(ul);
+    var a = document.createElement('a');
+    a.href = hwyPageUrl(mc);
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = 'Open on Highway \u2197';
+    pop.appendChild(a);
+    var r0 = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(4, Math.min(window.innerWidth - 270, r0.left + window.scrollX)) + 'px';
+    pop.style.top = r0.bottom + window.scrollY + 4 + 'px';
+    document.body.appendChild(pop);
+    partialPopEl = pop;
+  }
+  document.addEventListener(
+    'mousedown',
+    function (ev) {
+      if (!partialPopEl) return;
+      var t = ev.target;
+      if (t && t.closest && (t.closest('.ss-partial-pop') || t === partialPopEl._ssAnchor)) return;
+      closePartialPop();
+    },
+    true
+  );
+  document.addEventListener(
+    'keydown',
+    function (ev) {
+      if (partialPopEl && ev.key === 'Escape') closePartialPop();
+    },
+    true
+  );
+  function paintHwyPills(hwyHit, state, fromAddr, compact, msg, mc, sumSender) {
     hwyHit.appendChild(logoImg(HWY_LOGO, 'Highway'));
     if (state.hwy && state.hwy.login) {
       addPill(hwyHit, 'hwy-mc-wait', 'Sign in', 'Sign in to Highway');
@@ -3969,9 +4998,10 @@
       var id = order[i].id;
       if (id === 'assessment') {
         var label = state.hwy.assessment || 'No assessment';
-        var aPill = addPill(hwyHit, pillClass(label), compactAssessment(label), label);
+        var aPill = addPill(hwyHit, pillClass(label) + ' ss-verdict', compactAssessment(label), label);
         if (isHwyFailLabel(label) && aPill) {
           aPill.className += ' ss-fail-mail';
+          aPill.firstChild.nodeValue = compactAssessment(label) + ' \u25be';
           aPill.appendChild(mailIcoEl());
           bindHoverTip(aPill, 'Reply: you do not pass Highway');
           aPill.addEventListener('click', function (ev) {
@@ -3979,13 +5009,21 @@
             ev.stopPropagation();
             openHwyFailDraft(messageRoot(aPill) || msg);
           });
+        } else if (aPill && /partial/i.test(label) && state.hwy.partialWhy && state.hwy.partialWhy.length) {
+          aPill.classList.add('ss-partial-click');
+          aPill.firstChild.nodeValue = compactAssessment(label) + ' \u25be';
+          aPill.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            togglePartialPop(aPill, mc, state.hwy.partialWhy);
+          });
         }
       } else if (id === 'units') {
         addPill(
           hwyHit,
           unitsClass(state.hwy.fleet),
           unitsPillText(state.hwy.fleet),
-          'Highway observed power units'
+          'Power units on Highway'
         );
       } else if (id === 'safety') {
         var sVal = state.hwy.safety;
@@ -4009,24 +5047,34 @@
         if (gp) addPill(hwyHit, gp.cls, gp.text, gp.title);
       } else if (id === 'connection') {
         if (connKind(state.hwy.connStatus) === 'connected') {
-          addPill(hwyHit, 'hwy-mc-pass', 'Connected', 'Connected with this carrier on Highway');
-        } else {
-          addPill(
-            hwyHit,
-            'hwy-mc-noconn',
-            'No Connect',
-            'Not connected on Highway'
+          bindConnTip(
+            addPill(hwyHit, 'hwy-mc-pass', 'Connected'),
+            (function (mcKey, painted) {
+              return function () {
+                var cands = [(mcStore[mcKey] && mcStore[mcKey].hwy) || null, painted, getCached(mcKey)];
+                var ci;
+                for (ci = 0; ci < cands.length; ci++) {
+                  if (cands[ci] && connKind(cands[ci].connStatus) === 'connected' && connDateText(cands[ci].connAt)) return connectedTip(cands[ci]);
+                }
+                return connectedTip(cands[0] || painted);
+              };
+            })(mc, state.hwy)
           );
+        } else {
+          bindConnTip(addPill(hwyHit, 'hwy-mc-noconn', 'Not connected'), 'Not connected on Highway');
         }
       } else if (id === 'dnu') {
         if (state.hwy.dnu || isDnuStatus(state.hwy.connStatus)) {
-          addPill(hwyHit, 'hwy-mc-dnu', 'DNU', 'Highway Do Not Use is on');
+          if (state.hwy.dnuNote) bindConnTip(addPill(hwyHit, 'hwy-mc-dnu', 'DNU'), 'DNU: ' + state.hwy.dnuNote, true);
+          else addPill(hwyHit, 'hwy-mc-dnu', 'DNU', 'Highway Do Not Use is on');
         }
       } else if (id === 'domain') {
-        var db = domainBadge(fromAddr, state.hwy.emails || []);
+        var db = domainBadgeFor(fromAddr, state.hwy);
+        if (db && sumSender) db.title = sumSenderTip(db.title, fromAddr);
         if (db) {
           var dPill = addPill(hwyHit, db.cls, db.text, db.title);
           if (db.check && dPill) dPill.appendChild(hwyCheckEl());
+          else if (dPill && db.text === 'Domain Mismatch') dPill.appendChild(hwyXEl());
         }
       } else if (id === 'truckPlate') {
         paintEquipPill(hwyHit, equip.truckPlate, msg);
@@ -4045,21 +5093,60 @@
     }
   }
 
+  // 2026.50.2.9: Carrier411 "Retry" -> one automatic background retry ~5 s later. The Retry pill still opens the tab.
+  var C411_AUTO_RETRY_MS = 5000;
+  var c411AutoRetryDone = {};
+  function runC411BackgroundRetry(mc) {
+    mc = normMc(mc);
+    if (!mc) return;
+    if (sessionC411 === false) return; // never auto-relogin; signed out stays "Sign in"
+    // Global Carrier411 back-off / cool-down is respected; only the per-MC failure wait is bypassed.
+    if (c411BackedOff() || c411Cooling()) return;
+    delete c411FailAt[mc];
+    lookupC411(mc, false).then(
+      function (fg) {
+        applyC411ToMc(mc, fg || { ok: false, hasFg: false, error: true });
+        schedulePaintBar();
+      },
+      function () {}
+    );
+  }
+  function scheduleC411AutoRetry(mc) {
+    mc = normMc(mc);
+    if (!mc || c411AutoRetryDone[mc]) return;
+    c411AutoRetryDone[mc] = true; // once per MC per page
+    setTimeout(function () {
+      try {
+        var st = mcStore[mc];
+        if (!st || !st.fg || !st.fg.error || st.fg.login) return; // already resolved
+        runC411BackgroundRetry(mc);
+      } catch (eAr) {}
+    }, C411_AUTO_RETRY_MS);
+  }
+
   function paintC411Pills(c411Hit, state, mc, compact) {
     c411Hit.appendChild(logoImg(C411_LOGO, 'Carrier411'));
     if ((sessionC411 === false && (!state.fg || state.fg.login || state.fg.error)) || (state.fg && state.fg.login)) {
-      addPill(c411Hit, 'hwy-mc-wait', 'Login', 'Login to Carrier411');
+      var c4Login = addPill(c411Hit, 'hwy-mc-wait ss-login-action', 'Sign in to Carrier411', 'Carrier411 is signed out in this browser. Click to open the Carrier411 sign-in page.');
+      c4Login.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        window.open(C411_LOGIN_URL, '_blank', 'noopener');
+      });
       var loginLogo = c411Hit.querySelector('.hwy-mc-logo');
       if (loginLogo) bindHoverTip(loginLogo, 'Login to Carrier411');
       return;
     }
     if (!state.fg) {
-      addPill(c411Hit, 'hwy-mc-wait', 'Loading', 'Looking up Carrier411');
+      addPill(c411Hit, 'hwy-mc-wait', 'Loading', 'Looking up Carrier411').setAttribute('data-ss-c411-loading', '1');
       armC411PaintWatch();
       return;
     }
     if (state.fg.error) {
       addPill(c411Hit, 'hwy-mc-wait', 'Retry', 'Carrier411 lookup did not finish. Click the Carrier411 icon to retry.');
+      try {
+        scheduleC411AutoRetry(mc);
+      } catch (eRf) {}
       return;
     }
     var order = loadSettings().c411;
@@ -4073,12 +5160,12 @@
           var txt = d ? 'FG ' + d : 'FG';
           addPill(
             c411Hit,
-            'hwy-mc-fail',
+            'hwy-mc-fail ss-fgbad',
             txt,
             fgTipText(state.fg)
           );
         } else {
-          addPill(c411Hit, 'hwy-mc-partial', 'No FG', 'No FreightGuard reports');
+          addPill(c411Hit, 'hwy-mc-partial ss-fgok', 'No FG', 'No FreightGuard reports');
         }
       } else if (id === 'rating') {
         var rp = ratingPill(state.fg.rating);
@@ -4110,10 +5197,6 @@
   }
 
   var mcStore = {};
-  function uiMode() {
-    var s = loadSettings();
-    return c411UiChoice(s && s.ui);
-  }
   function inQuoted(node) {
     var el = node && node.nodeType === 3 ? node.parentElement : node;
     return !!(
@@ -4133,7 +5216,27 @@
     } catch (e) {}
     return true;
   }
+  // openThreadRoot and gmailThreadId walk the page and force layout. They are called many times
+  // per scan, so each answer is kept until the current task ends (Gmail cannot change the page
+  // in the middle of our task, and our own wrapping never adds or removes a thread).
+  var taskMemo = null;
+  function memoTask() {
+    if (!taskMemo) {
+      taskMemo = { root: undefined, tids: new Map() };
+      var clear = function () {
+        taskMemo = null;
+      };
+      if (typeof queueMicrotask === 'function') queueMicrotask(clear);
+      else Promise.resolve().then(clear);
+    }
+    return taskMemo;
+  }
   function openThreadRoot() {
+    var memo = memoTask();
+    if (memo.root === undefined || (memo.root && !memo.root.isConnected)) memo.root = findOpenThreadRoot();
+    return memo.root;
+  }
+  function findOpenThreadRoot() {
     var h2s = document.querySelectorAll('h2.hP');
     var i;
     var h2 = null;
@@ -4175,18 +5278,27 @@
     if (!mcStore[mc]) mcStore[mc] = { hwy: null, fg: null, subs: [], _hwyGen: 0 };
     var st = mcStore[mc];
     if (isPaused()) return st;
-    if (!st.hwy) {
+    var hwyOn = srcOn('hwy');
+    if (hwyOn && !st.hwy) {
       var hit = getCached(mc);
       if (hit) st.hwy = hit;
+    } else if (hwyOn && st.hwy && !inflight[mc] && !hwyExtrasInflight[mc]) {
+      var better = betterCachedHwy(mc, st.hwy);
+      if (better) {
+        st.hwy = better;
+        schedulePaintBar();
+      }
     }
-    if (st.hwy && st.hwy.id && !st.hwy.login && cacheNeedsHwyExtras(st.hwy)) {
+    if (hwyOn && st.hwy && st.hwy.id && !st.hwy.login && cacheNeedsHwyExtras(st.hwy)) {
       loadHwyExtras(mc, st.hwy.id, st.hwy);
     }
-    if (!st.fg) {
+    var c411On = srcOn('c411');
+    if (c411On && !st.fg) {
       var fgHit = getC411Cached(mc);
       if (fgHit && !fgHit.login && !fgHit.error) st.fg = fgHit;
     }
     if (
+      hwyOn &&
       st._gotHwy &&
       st._hwyDoneAt &&
       !inflight[mc] &&
@@ -4195,7 +5307,7 @@
     ) {
       st._gotHwy = false;
     }
-    if (!st._gotHwy) {
+    if (hwyOn && !st._gotHwy) {
       st._gotHwy = true;
       var gen = st._hwyGen || 0;
       lookupMc(mc).then(function (info) {
@@ -4207,7 +5319,7 @@
         notifyMc(mc);
       });
     }
-    if (!st._gotFg) {
+    if (c411On && !st._gotFg) {
       st._gotFg = true;
       lookupC411(mc).then(function (fg) {
         if (st.fg && !st.fg.login && !st.fg.error && fg && (fg.login || fg.error)) return;
@@ -4217,6 +5329,41 @@
     }
     return st;
   }
+  // Another tab saved Highway data: if this tab shows a failed or half-loaded carrier that the
+  // cache now has in full, use it right away instead of waiting for the 2 minute retry.
+  var hwyAdoptTimer = 0;
+  function adoptCachedHwySoon() {
+    if (hwyAdoptTimer) return;
+    hwyAdoptTimer = setTimeout(function () {
+      hwyAdoptTimer = 0;
+      if (document.hidden || isPaused() || !srcOn('hwy')) return;
+      var k;
+      for (k in mcStore) {
+        var st = mcStore[k];
+        if (!st || !st.hwy || inflight[k] || hwyExtrasInflight[k]) continue;
+        var better = betterCachedHwy(k, st.hwy);
+        if (better) {
+          st.hwy = better;
+          try {
+            notifyMc(k);
+          } catch (e) {}
+        }
+      }
+    }, 1500);
+  }
+  // What the cache has that this tab's copy lacks: a good record after our lookup failed, or
+  // Highway parts (detail, safety, connections, insurance) another tab finished.
+  function betterCachedHwy(mc, cur) {
+    var weakFail = hwyNeedsRetry(cur);
+    var weakParts = !weakFail && cur.id && cacheNeedsHwyExtras(cur);
+    if (!weakFail && !weakParts) return null;
+    var hit = getCached(mc);
+    if (!hit || hit === cur || hwyNeedsRetry(hit)) return null;
+    if (weakFail) return hit;
+    if (hit.id !== cur.id) return null;
+    var merged = mergeHwyParts(cur, hit);
+    return merged.xd !== cur.xd ? merged : null;
+  }
   function hwyNeedsRetry(hwy) {
     if (!hwy) return true;
     if (hwy.login || hwy.nocache) return true;
@@ -4224,27 +5371,30 @@
     if (!a || a.indexOf('lookup') >= 0) return true;
     return false;
   }
-  function openHighway(mc) {
-    var url = hwyPageUrl(mc);
+  function relookupHwy(mc) {
     var st = mcStore[mc] || (mcStore[mc] = { hwy: null, fg: null, subs: [], _hwyGen: 0 });
-    if (hwyNeedsRetry(st.hwy)) {
-      st._hwyGen = (st._hwyGen || 0) + 1;
-      var gen = st._hwyGen;
-      st._gotHwy = true;
-      st.hwy = null;
+    st._hwyGen = (st._hwyGen || 0) + 1;
+    var gen = st._hwyGen;
+    st._gotHwy = true;
+    st.hwy = null;
+    notifyMc(mc);
+    lookupMc(mc, true).then(function (info) {
+      st._hwyDoneAt = Date.now();
+      if ((st._hwyGen || 0) !== gen) return;
+      st.hwy = info || {};
       notifyMc(mc);
-      lookupMc(mc, true).then(function (info) {
-        st._hwyDoneAt = Date.now();
-        if ((st._hwyGen || 0) !== gen) return;
-        st.hwy = info || {};
-        notifyMc(mc);
-      });
-    }
-    window.open(url, '_blank', 'noopener');
+    });
+  }
+  function openHighway(mc) {
+    var st = mcStore[mc];
+    if (!st || hwyNeedsRetry(st.hwy)) relookupHwy(mc);
+    window.open(hwyPageUrl(mc), '_blank', 'noopener');
   }
   var barPaintQueued = false;
   function schedulePaintBar() {
     if (isPaused()) return;
+    // Background tab: skip. kickScan repaints when the tab is shown again.
+    if (document.hidden) return;
     if (barPaintQueued) return;
     barPaintQueued = true;
     var done = false;
@@ -4257,10 +5407,35 @@
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(kick);
     setTimeout(kick, 48);
   }
+  // When Highway says carrier MC X has DOT D, and D was wrapped as an MC in the same email
+  // (for example "Acme 3456789 MC ... MC 123456"), unwrap D. Uses data already loaded.
+  function unwrapDotTwins(mc, st) {
+    var d = st && st.hwy && st.hwy.dot ? normMc(st.hwy.dot) : '';
+    if (!d || d === mc) return false;
+    var list = document.querySelectorAll('.hwy-mc-wrap[data-hwy-mc="' + d + '"]');
+    var changed = false;
+    var i;
+    for (i = 0; i < list.length; i++) {
+      var w = list[i];
+      var scope = messageRoot(w) || w.parentNode;
+      if (!scope) continue;
+      var same = scope.querySelector && scope.querySelector('.hwy-mc-wrap[data-hwy-mc="' + mc + '"]');
+      if (!same && !new RegExp('(^|[^0-9])0*' + mc + '(?![0-9])').test(String(scope.textContent || ''))) continue;
+      try {
+        stripChips(w);
+      } catch (eStrip) {}
+      unwrapToText(w);
+      changed = true;
+    }
+    return changed;
+  }
   function notifyMc(mc) {
     if (isPaused()) return;
     var st = mcStore[mc];
     if (!st) return;
+    try {
+      if (unwrapDotTwins(mc, st)) schedulePaintBar();
+    } catch (eTwin) {}
     (st.subs || []).forEach(function (fn) {
       try {
         fn();
@@ -4366,95 +5541,12 @@
   function gmailHeaderFromNode(node) {
     return messageFromAddr(messageRoot(node) || node);
   }
+  // Inline chips ("Next to MC") were removed in 2026.50.1.1. Kept as a safe no-op cleanup for
+  // the places that unwrap an MC.
   function stripChips(wrap) {
-    if (!wrap) return;
-    var mc = wrap.getAttribute('data-hwy-mc');
-    var st = mc && mcStore[mc];
-    if (st && st.subs && wrap._ssPaint) {
-      var drop = st.subs.indexOf(wrap._ssPaint);
-      if (drop >= 0) st.subs.splice(drop, 1);
-    }
+    if (!wrap || !wrap.querySelector) return;
     var badges = wrap.querySelector('.hwy-mc-badges');
     if (badges && badges.parentNode) badges.parentNode.removeChild(badges);
-    wrap.setAttribute('data-ss-full', '0');
-    wrap._ssHasChips = false;
-    wrap._ssPaint = function () {};
-    wrap._ssRefreshExtras = function () {};
-  }
-  function bindChipPaint(wrap, mc) {
-    if (!wrap || !mc) return;
-    if (wrap._ssHasChips && wrap.querySelector('.hwy-mc-badges')) {
-      wrap._ssPaint();
-      return;
-    }
-    var badges = wrap.querySelector('.hwy-mc-badges');
-    if (!badges) {
-      badges = el('span', 'hwy-mc-badges');
-      badges.appendChild(el('span', 'hwy-mc-box'));
-      badges.appendChild(el('span', 'hwy-mc-box'));
-      wrap.appendChild(badges);
-    }
-    var boxes = wrap.querySelectorAll('.hwy-mc-badges .hwy-mc-box');
-    var hwyBox = boxes[0];
-    var c411Box = boxes[1];
-    if (!hwyBox || !c411Box) return;
-    var st = ensureMc(mc);
-    function openHwy(ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      openHighway(mc);
-    }
-    function openC411(ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      markC411Clicked(mc);
-      if (!st.fg || st.fg.login || st.fg.error) {
-        st._gotFg = false;
-        st.fg = null;
-        try {
-          notifyMc(mc);
-        } catch (eLoad) {}
-        ensureMc(mc);
-      }
-      var url = C411_URL + encodeURIComponent(docketFromMc(mc));
-      window.open(url, '_blank', 'noopener,noreferrer');
-    }
-    function paint() {
-      while (hwyBox.firstChild) hwyBox.removeChild(hwyBox.firstChild);
-      while (c411Box.firstChild) c411Box.removeChild(c411Box.firstChild);
-      var hwyHit = el('span', 'hwy-mc-hit');
-      hwyHit.addEventListener('click', openHwy);
-      paintHwyPills(hwyHit, st, threadCarrierAddr(wrap), false, messageRoot(wrap), mc);
-      hwyBox.appendChild(hwyHit);
-      var c411Hit = el('span', 'hwy-c411-hit');
-      c411Hit.addEventListener('click', openC411);
-      paintC411Pills(c411Hit, st, mc, false);
-      c411Box.appendChild(c411Hit);
-    }
-    var stSubs = st.subs;
-    if (wrap._ssPaint && stSubs) {
-      var drop = stSubs.indexOf(wrap._ssPaint);
-      if (drop >= 0) stSubs.splice(drop, 1);
-    }
-    wrap._ssHasChips = true;
-    wrap._ssPaint = paint;
-    wrap._ssApplyC411 = function (fg) {
-      if (!fg) return;
-      if (st.fg && !st.fg.login && !st.fg.error && (fg.login || fg.error)) return;
-      st.fg = fg;
-      paint();
-      schedulePaintBar();
-    };
-    wrap._ssRefreshExtras = function () {
-      paint();
-      schedulePaintBar();
-    };
-    wrap._ssHeaderFrom = function () {
-      return gmailHeaderFromNode(wrap);
-    };
-    if (st.subs.indexOf(paint) < 0) st.subs.push(paint);
-    wrap.setAttribute('data-ss-full', '1');
-    paint();
   }
   function wrapsInOpenMail(root) {
     var out = [];
@@ -4476,34 +5568,72 @@
     for (j = 0; j < msgs.length; j++) addAll(msgs[j]);
     return out;
   }
+  // Bar size 1 S / 2 M (default) / 3 L, saved per display mode (2.20).
+  var BAR_ZOOM = { 1: 0.75, 2: 0.87, 3: 1 };
+  function barSizeValue() {
+    var s = loadSettings();
+    var n = Number(summaryMode() ? s.barSize : s.barSizeEmail);
+    return n === 1 || n === 2 ? n : 3;
+  }
+  function applyBarSize() {
+    var de = document.documentElement;
+    if (!de || !de.style) return;
+    var z = String(BAR_ZOOM[barSizeValue()]);
+    if (de.style.getPropertyValue('--ss-bar-zoom') !== z) de.style.setProperty('--ss-bar-zoom', z);
+  }
+  function setBarSize(n) {
+    var s = loadSettings();
+    s[summaryMode() ? 'barSize' : 'barSizeEmail'] = n === 1 || n === 2 ? n : 3;
+    saveSettings(s);
+    applyBarSize();
+    try {
+      renderPanelLists();
+    } catch (eBs) {}
+    schedulePaintBar();
+  }
+
+  function syncModeClass() {
+    try {
+      applyBarSize();
+    } catch (eBz) {}
+    var on = summaryMode() && !isPaused();
+    var de = document.documentElement;
+    if (de && de.classList.contains('ss-mode-sum') !== on) de.classList.toggle('ss-mode-sum', on);
+  }
   function applyUiMode() {
+    syncModeClass();
     if (isPaused()) return;
-    var mode = uiMode();
-    var root = openThreadRoot();
-    var wraps = wrapsInOpenMail(root);
-    var seen = {};
-    var i;
-    for (i = 0; i < wraps.length; i++) {
-      var w = wraps[i];
-      var mc = w.getAttribute('data-hwy-mc');
-      if (!mc) continue;
-      ensureMc(mc);
-      if (mode === 'bar') {
-        stripChips(w);
-        continue;
-      }
-      var first = !seen[mc];
-      seen[mc] = true;
-      if (mode === 'inline' || first) bindChipPaint(w, mc);
-      else stripChips(w);
+    // Switching display mode: drop the other kind of bar right away, then repaint.
+    if (summaryMode()) {
+      var r0 = openThreadRoot();
+      (r0 || document).querySelectorAll('.ss-intel-msg').forEach(function (n) {
+        if (n.id !== 'ss-intel-bar') dropNode(n);
+      });
+      (r0 || document).querySelectorAll('tr.ss-intel-tr, .ss-intel-host').forEach(function (n) {
+        if (!n.querySelector('.ss-intel-msg')) dropNode(n);
+      });
+    } else {
+      dropNode(document.getElementById('ss-intel-bar'));
     }
     schedulePaintBar();
+  }
+  function setDisplayMode(v) {
+    var s = loadSettings();
+    var want = v === 'summary' ? 'summary' : 'email';
+    if ((s.display === 'summary' ? 'summary' : 'email') === want) return;
+    s.display = want;
+    saveSettings(s);
+    try {
+      applyUiMode();
+    } catch (e) {}
+    try {
+      refreshPanel();
+    } catch (e2) {}
   }
   function makeWrap(fullMatch, mc, opts) {
     opts = opts || {};
     var wrap = el('span', 'hwy-mc-wrap');
     wrap.setAttribute('data-hwy-mc', mc);
-    wrap.setAttribute('data-ss-full', '0');
     if (opts.quoted) wrap.setAttribute('data-ss-quoted', '1');
 
     var a = el('span', 'hwy-mc-link', fullMatch);
@@ -4518,33 +5648,25 @@
     wrap._ssHeaderFrom = function () {
       return gmailHeaderFromNode(wrap);
     };
-    wrap._ssPaint = function () {};
-    wrap._ssApplyC411 = function () {};
-    wrap._ssRefreshExtras = function () {};
     ensureMc(mc);
-    var mode = uiMode();
-    if (mode !== 'bar') {
-      var scope = openThreadRoot() || document;
-      var first = !scope.querySelector('.hwy-mc-wrap[data-ss-full="1"][data-hwy-mc="' + mc + '"]');
-      if (mode === 'inline' || first) bindChipPaint(wrap, mc);
-    }
     return wrap;
   }
 
   function riskClass(st, fromAddr) {
     if (!st) return 'ss-warn';
-    var hwy = st.hwy || {};
-    var fg = st.fg || {};
+    var hwy = srcOn('hwy') ? st.hwy || {} : {};
+    var fg = srcOn('c411') ? st.fg || {} : {};
+    if (!srcOn('hwy')) return fg.hasFg ? 'ss-risk' : fg.ok ? 'ss-ok' : 'ss-warn';
     if (hwy.dnu || isDnuStatus(hwy.connStatus)) return 'ss-risk';
     var a = String(hwy.assessment || '').toLowerCase();
     if (a.indexOf('fail') >= 0 && a.indexOf('lookup') < 0) return 'ss-risk';
     if (hwy.alerts > 0) return 'ss-risk';
     if (fg && fg.hasFg) return 'ss-risk';
     if (fg && fg.loss && extrasOn('c411', ['loss'])) return 'ss-risk';
-    var db = domainBadge(fromAddr, hwy.emails || []);
+    var db = extrasOn('hwy', ['domain']) ? domainBadgeFor(fromAddr, hwy) : domainBadge(fromAddr, hwy.emails || []);
     if (db && db.cls === 'hwy-mc-fail') return 'ss-risk';
     if (a.indexOf('partial') >= 0 || connKind(hwy.connStatus) !== 'connected') return 'ss-warn';
-    if (a === 'pass' && fg && fg.ok && !fg.hasFg) return 'ss-ok';
+    if (a === 'pass' && (!srcOn('c411') || (fg && fg.ok && !fg.hasFg))) return 'ss-ok';
     return 'ss-warn';
   }
 
@@ -4607,7 +5729,7 @@
   }
   function clampMsgDepth(n) {
     n = Math.round(Number(n));
-    if (!isFinite(n)) return 20;
+    if (!isFinite(n)) return 10;
     if (n < 10) return 10;
     if (n > 80) return 80;
     return n;
@@ -4901,6 +6023,7 @@
     msg.querySelectorAll('.hwy-mc-wrap[data-hwy-mc]').forEach(function (w) {
       var mc = w.getAttribute('data-hwy-mc');
       if (!mc || seen[mc] || shouldIgnore(mc)) return;
+      if (w.closest && w.closest('.iA.g6') && snippetMsgCutOff(msg, mc)) return;
       if (unquotedOnly && wrapIsQuoted(w)) return;
       seen[mc] = true;
       out.push(mc);
@@ -4959,11 +6082,7 @@
     }
     return recips;
   }
-  function mcsForSingleKnownRecipient(msg, tid) {
-    var recips = nonTeamRecipients(msg);
-    if (recips.length !== 1) return [];
-    return assignedMcsForAddr(recips[0], tid);
-  }
+
   function firstQuoteBlock(root) {
     if (!root || !root.querySelector) return null;
     try {
@@ -5019,21 +6138,8 @@
     if (out.length) return out;
     var q = firstQuotedBody(messageBodyBox(msg));
     if (!q) return out;
-    var t = '';
-    function walk(node, isRoot) {
-      if (!node || t.length >= 2500) return;
-      if (node.nodeType === 1) {
-        var cls = node.className ? String(node.className) : '';
-        if (!isRoot && /gmail_quote|gmail_extra/.test(cls)) return;
-        var kids = node.childNodes;
-        var i;
-        for (i = 0; i < kids.length; i++) walk(kids[i], false);
-        return;
-      }
-      if (node.nodeType === 3 && node.nodeValue) t += node.nodeValue + ' ';
-    }
-    walk(q, true);
-    var hits = findMcMatches(t.slice(0, 2500));
+    var t = joinedTextOf(q, 2500);
+    var hits = findMcMatchesJoined(t.slice(0, 2500));
     var h;
     for (h = 0; h < hits.length; h++) add(hits[h].mc);
     return out;
@@ -5055,12 +6161,84 @@
     }
     return uniqMcs(extra);
   }
+  function snippetIsCutOff(sb, mc) {
+    try {
+      if (!sb) return false;
+      var t = String(sb.textContent || '');
+      var n = normMc(mc);
+      if (!n) return false;
+      var at = t.lastIndexOf(n);
+      if (at < 0 || !/^[\s\u2026.]*$/.test(t.slice(at + n.length))) return false;
+      var full = loadIgnoreList().slice();
+      var sawExpanded = false;
+      var root = openThreadRoot();
+        // Expanded emails only; inline badges already placed by the script count too (the text
+        // reader skips its own .hwy-mc-wrap nodes).
+        var bodies = root && root.querySelectorAll ? root.querySelectorAll('div.a3s') : [];
+        for (var b = 0; b < bodies.length; b++) {
+          if (!isShown(bodies[b])) continue;
+          sawExpanded = true;
+          var hits = findMcMatchesJoined(unquotedMessageText(bodies[b]));
+          for (var h = 0; h < hits.length; h++) if (hits[h].mc) full.push(normMc(hits[h].mc));
+          var bw = bodies[b].querySelectorAll('.hwy-mc-wrap[data-hwy-mc]');
+          for (var x = 0; x < bw.length; x++) {
+            if (inQuoted(bw[x])) continue;
+            full.push(normMc(bw[x].getAttribute('data-hwy-mc')));
+          }
+        }
+      for (var i = 0; i < full.length; i++) {
+        if (full[i] && full[i].length > n.length && full[i].indexOf(n) === 0) return true;
+      }
+      // 2026.50.2.11: no expanded email in the thread yet, so it can't be ruled out: hold it (don't paint).
+      return !sawExpanded;
+    } catch (eCut) {
+      return false;
+    }
+  }
+  function snippetMsgCutOff(msg, mc) {
+    if (!msg || !msg.querySelector || isExpandedMsg(msg)) return false;
+    return snippetIsCutOff(msg.querySelector('.iA.g6'), mc);
+  }
+  // Unwrap an inline badge already placed in a cut-off collapsed preview (e.g. by an older version).
+  function unwrapCutSnippetBadges(root) {
+    try {
+      if (!root || !root.querySelectorAll) return;
+      var ws = root.querySelectorAll('.iA.g6 .hwy-mc-wrap[data-hwy-mc]');
+      for (var i = 0; i < ws.length; i++) {
+        var w = ws[i];
+        var sb = w.closest('.iA.g6');
+        if (!snippetIsCutOff(sb, w.getAttribute('data-hwy-mc'))) continue;
+        var parent = w.parentNode;
+        while (w.firstChild) parent.insertBefore(w.firstChild, w);
+        parent.removeChild(w);
+        if (parent.normalize) parent.normalize();
+      }
+    } catch (eUn) {}
+  }
+  function threadCutSnippetMc(mc) {
+    try {
+      var root = openThreadRoot();
+      if (!root || !root.querySelectorAll) return false;
+      var sbs = root.querySelectorAll('.iA.g6');
+      for (var i = 0; i < sbs.length; i++) {
+        var msg = messageRoot(sbs[i]);
+        if (msg && isExpandedMsg(msg)) continue;
+        if (snippetIsCutOff(sbs[i], mc)) return true;
+      }
+      return false;
+    } catch (eT) {
+      return false;
+    }
+  }
   function mcsFromMessageText(msg) {
-    var hits = findMcMatches(unquotedMessageText(messageBodyBox(msg)));
+    var box = messageBodyBox(msg);
+    var txt = unquotedMessageText(box);
+    var hits = findMcMatchesJoined(txt);
     var out = [];
     var i;
     for (i = 0; i < hits.length; i++) {
       if (!hits[i].mc || out.indexOf(hits[i].mc) >= 0) continue;
+      if (snippetMsgCutOff(msg, hits[i].mc)) continue;
       out.push(hits[i].mc);
     }
     return out;
@@ -5094,8 +6272,13 @@
       var u;
       for (u = 0; u < unq.length; u++) addMap(fromUnquoted, from, unq[u]);
       if (from && !unq.length) {
-        var hits = findMcMatches(unquotedMessageText(msg.querySelector('div.a3s') || msg.querySelector('div.ii.gt') || msg));
-        for (u = 0; u < hits.length; u++) addMap(fromUnquoted, from, hits[u].mc);
+        var lbox = msg.querySelector('div.a3s') || msg.querySelector('div.ii.gt') || msg;
+        var ltxt = unquotedMessageText(lbox);
+        var hits = findMcMatchesJoined(ltxt);
+        for (u = 0; u < hits.length; u++) {
+          if (snippetMsgCutOff(msg, hits[u].mc)) continue;
+          addMap(fromUnquoted, from, hits[u].mc);
+        }
       }
       var quotedMcs = quotedMcsFromMessage(msg);
       var quoteWho = firstQuoteAuthor(msg);
@@ -5212,7 +6395,10 @@
     if (box.getAttribute && box.getAttribute('data-ss-fail-filled') === '1') return;
     function prependFail() {
       var n = document.createElement('div');
-      n.textContent = text;
+      text.split('\n').forEach(function (line, i) {
+        if (i) n.appendChild(document.createElement('br'));
+        n.appendChild(document.createTextNode(line));
+      });
       var sig = box.querySelector(
         '.gmail_signature, .gmail_signature_prefix, .gmail_quote, blockquote.gmail_quote'
       );
@@ -5234,12 +6420,21 @@
         sel.removeAllRanges();
         sel.addRange(range);
       }
-      if (document.execCommand) document.execCommand('insertText', false, text + '\n\n');
-      else prependFail();
+      var okIns = false;
+      try {
+        okIns = !!(document.execCommand && document.execCommand('insertText', false, text + '\n\n'));
+      } catch (eIns) {}
+      if (!okIns || box.textContent.indexOf('Best regards,') < 0) prependFail();
     } catch (e) {
       try {
         prependFail();
       } catch (e2) {}
+    }
+    if (box.textContent.indexOf('Best regards,') < 0 && tries < 20) {
+      box.removeAttribute('data-ss-fail-filled');
+      setTimeout(function () {
+        fillGmailCompose(text, tries + 1);
+      }, 140);
     }
   }
   function openHwyFailDraft(msg) {
@@ -5282,20 +6477,48 @@
       btn.classList.remove('ss-copied');
     }, 1400);
   }
-  function copyCarrierToClipboard(name, mc, dot, btn) {
-    clipText(carrierClipboardText(name, mc, dot));
+  function copyCarrierToClipboard(name, mc, dot, btn, mcList) {
+    clipText(carrierClipboardText(name, mc, dot, mcList));
     flashCopyBtn(btn, 'Copy Carrier + MC/DOT');
   }
-  function buildMsgCard(msg, mc, rateAmt, withMin) {
+  // Summary bar domain check: most recent sender in the open thread who is not you or your team
+  // (isSelfOrCoworkerAddr / myGmailAddr; no fixed team domains) and not a load board / system address.
+  function latestOutsideSender(root) {
+    if (!root || !root.querySelectorAll) return '';
+    var sels = ['.h7, div.kv', '.adn'];
+    var si;
+    var i;
+    for (si = 0; si < sels.length; si++) {
+      var list = root.querySelectorAll(sels[si]);
+      for (i = list.length - 1; i >= 0; i--) {
+        if (inInboxList(list[i])) continue;
+        var a = normEmail(messageFromAddr(list[i]));
+        if (a && !isSkipCarrierAddr(a)) return a;
+      }
+      if (list.length) break;
+    }
+    return '';
+  }
+  function sumSenderTip(title, addr) {
+    // The next tooltip line is the checked address itself (domainTipText puts it first).
+    var head = 'Checked the latest outside sender in this thread:';
+    if (title && typeof title === 'object' && title.lines) {
+      return { plain: head + '\n' + (title.plain || ''), lines: [{ text: head }].concat(title.lines) };
+    }
+    return head + ' ' + addr + (title ? '\n' + title : '');
+  }
+  function buildMsgCard(msg, mc, rateAmt, withMin, sumFrom) {
     var st = ensureMc(mc);
     var wrapForMc = msg.querySelector('.hwy-mc-wrap[data-hwy-mc="' + mc + '"]');
-    var fromAddr = threadCarrierAddr(wrapForMc || msg);
+    // Summary bar: check the latest outside sender in the thread; otherwise the old per-message pick.
+    var fromAddr = sumFrom || threadCarrierAddr(wrapForMc || msg);
     var card = el('div', 'ss-intel-card ' + riskClass(st, fromAddr));
     card.setAttribute('data-ss-mc', mc);
     var head = el('span', 'ss-intel-row');
     var name = (st.hwy && st.hwy.name) || 'MC ' + mc;
     if (withMin) head.appendChild(minimizeBtn());
-    head.appendChild(el('span', 'ss-intel-name', name));
+    var nameEl = el('span', 'ss-intel-name', name);
+    head.appendChild(nameEl);
     var copyBtn = copyIconBtn('Copy Carrier + MC/DOT');
     copyBtn.addEventListener('click', function (ev) {
       ev.preventDefault();
@@ -5305,10 +6528,12 @@
         (cur.hwy && cur.hwy.name) || 'MC ' + mc,
         mc,
         cur.hwy && cur.hwy.dot,
-        copyBtn
+        copyBtn,
+        cur.hwy && cur.hwy.mcList
       );
     });
     head.appendChild(copyBtn);
+    head.appendChild(el('span', 'ss-intel-sep', '\u00b7'));
     head.appendChild(el('span', 'ss-intel-mc', 'MC ' + mc));
     var mcCopy = copyIconBtn('Copy MC');
     mcCopy.addEventListener('click', function (ev) {
@@ -5318,7 +6543,22 @@
       flashCopyBtn(mcCopy, 'Copy MC');
     });
     head.appendChild(mcCopy);
+    var phone = st.hwy && st.hwy.phone;
+    if (phone) {
+      head.appendChild(el('span', 'ss-intel-sep', '\u00b7'));
+      var phA = el('a', 'ss-intel-phone', phone);
+      phA.setAttribute('href', 'tel:+1' + String(phone).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''));
+      phA.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+      });
+      phA.addEventListener('mousedown', function (ev) {
+        ev.stopPropagation();
+      });
+      head.appendChild(phA);
+    }
+    // $ amount only when this carrier has a bid (rate found in the email); no placeholder otherwise.
     if (rateAmt != null) {
+      head.appendChild(el('span', 'ss-intel-sep', '\u00b7'));
       var rateEl = el('span', 'ss-intel-rate', formatUsdAmount(rateAmt));
       rateEl.setAttribute('data-ss-rate', String(rateAmt));
       bindRateHi(rateEl, msg, rateAmt);
@@ -5344,8 +6584,8 @@
       ev.stopPropagation();
       openHighway(mc);
     });
-    paintHwyPills(hwyHit, st, fromAddr, false, msg, mc);
-    pills.appendChild(hwyHit);
+    paintHwyPills(hwyHit, st, fromAddr, false, msg, mc, !!sumFrom);
+    if (srcOn('hwy')) pills.appendChild(hwyHit);
     var c411Hit = el('span', 'hwy-c411-hit');
     c411Hit.addEventListener('click', function (ev) {
       ev.preventDefault();
@@ -5363,7 +6603,7 @@
       window.open(C411_URL + encodeURIComponent(docketFromMc(mc)), '_blank', 'noopener,noreferrer');
     });
     paintC411Pills(c411Hit, st, mc, false);
-    pills.appendChild(c411Hit);
+    if (srcOn('c411')) pills.appendChild(c411Hit);
     card.appendChild(pills);
     return card;
   }
@@ -5373,11 +6613,12 @@
     var i;
     for (i = 0; i < (mcs || []).length; i++) {
       var mc = mcs[i];
-      if (!mc || seen[mc]) continue;
+      // 2026.50.2.4: the user's own MC (Settings) never becomes a bar card, in either display mode.
+      if (!mc || seen[mc] || shouldIgnore(mc)) continue;
       seen[mc] = true;
       out.push(mc);
     }
-    return out;
+    return dropDotTwins(out);
   }
   function cardStateSig(mc, msg, rateAmt) {
     var st = mcStore[mc] || {};
@@ -5393,9 +6634,12 @@
       threshSig(),
       hwy.assessment || '',
       hwy.name || '',
+      hwy.phone || '',
       hwy.fleet == null ? '' : hwy.fleet,
       hwy.safety == null ? '' : hwy.safety,
       hwy.connStatus || '',
+      // 2026.50.2.1: a connection date that arrives after the card was painted repaints the card.
+      hwy.connAt || '',
       hwy.dnu ? '1' : '0',
       hwy.login ? '1' : '0',
       Array.isArray(hwy.vehicles) ? String(hwy.vehicles.length) : '',
@@ -5404,6 +6648,7 @@
       hwy.bipdAmt == null ? '' : hwy.bipdAmt,
       hwy.glAmt == null ? '' : hwy.glAmt,
       (hwy.emails || []).length,
+      hwyEmailsKnown(st.hwy) ? 'k' : '',
       st.fg ? '1' : '0',
       fg.hasFg ? '1' : '0',
       fg.date || '',
@@ -5414,7 +6659,9 @@
       (found.trailerPlates || []).join(','),
       (found.truckVins || []).join(','),
       messageFromAddr(msg) || '',
-      rateAmt == null ? '' : String(rateAmt)
+      rateAmt == null ? '' : String(rateAmt),
+      hwy.id ? 'n' : '',
+      Array.isArray(hwy.partialWhy) ? hwy.partialWhy.join('|') : ''
     ].join('\t');
   }
   function hydrateFgFromCache(mc) {
@@ -5442,22 +6689,19 @@
     });
     bar.setAttribute('data-ss-sig', sig);
   }
-  // Header: Mac-style minimize dot first (top-left), then the Highway carrier name (hwy.name = legal_name || name).
-  function barHead(mcs) {
-    var head = el('div', 'ss-intel-head');
-    head.appendChild(minimizeBtn());
-    var mc0 = mcs[0];
-    var st0 = mc0 ? mcStore[mc0] || {} : {};
-    var label;
-    if (st0.hwy && st0.hwy.name) label = st0.hwy.name;
-    else if (!st0.hwy && mc0) label = 'Loading carrier\u2026';
-    else label = mc0 ? 'MC ' + mc0 : '';
-    head.appendChild(el('span', 'ss-intel-head-name', label));
-    return head;
+  // Header: pause button first (top-left), then the Highway carrier name (hwy.name = legal_name || name).
+
+  var MINIMIZE_TIP = 'Pauses Carrier Vetting';
+  function pauseIconSvg() {
+    var svg = svgEl('svg', { viewBox: '0 0 12 12', width: '12', height: '12', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('circle', { cx: '6', cy: '6', r: '5.5', fill: '#FEF08A', stroke: '#CA8A04', 'stroke-width': '1' }));
+    svg.appendChild(svgEl('rect', { x: '3.9', y: '3.4', width: '1.5', height: '5.2', rx: '0.5', fill: '#713F12' }));
+    svg.appendChild(svgEl('rect', { x: '6.6', y: '3.4', width: '1.5', height: '5.2', rx: '0.5', fill: '#713F12' }));
+    return svg;
   }
-  var MINIMIZE_TIP = 'Minimize: pause Carrier Vetting (resume from the truck icon menu)';
   function minimizeBtn() {
-    var b = el('span', 'ss-intel-min');
+    var b = el('span', 'ss-intel-min ss-pause-btn');
+    b.appendChild(pauseIconSvg());
     b.setAttribute('role', 'button');
     b.setAttribute('tabindex', '0');
     b.setAttribute('aria-label', MINIMIZE_TIP);
@@ -5482,11 +6726,512 @@
     });
     return b;
   }
+  // "One summary bar" display mode: a single bar under the subject of the open thread.
+  var SUM_ROWS = 1;
+  var sumOpen = {};
+  function sumThreadKey(root) {
+    return (root && root.getAttribute && root.getAttribute('data-thread-perm-id')) || String(location.hash || '');
+  }
+  // Geometry comes from the thread's own scrolling pane (nearest scrollable ancestor, by computed
+  // style): right edge = pane's right edge (minus its scrollbar), top = just under whatever sits above
+  // the thread inside the pane (the toolbar row). Recomputed on resize, scroll, pane resize and repaint
+  // (rAF-batched; no polling).
+  var sumGeo = { root: null, subj: null, pane: null, dy: null, right: 0, contentTop: null, needFull: false, thread: '', raf: 0, wired: false, ro: null };
+  function sumFindPane(root, subj) {
+    var n = subj || root;
+    var de = document.documentElement;
+    while (n && n !== document.body && n !== de) {
+      var cs = null;
+      try {
+        cs = getComputedStyle(n);
+      } catch (eCs) {}
+      if (cs && /(auto|scroll|overlay)/.test(cs.overflowY) && n.clientHeight > 0 && n.scrollHeight > n.clientHeight + 1) return n;
+      n = n.parentElement;
+    }
+    return null;
+  }
+  // 1.10: the card is ONE compact line in the strip between the toolbar/pager row and the subject.
+  // "Is there Gmail content under this point?" (text, button, link, icon, image) is found generically
+  // from what is on screen (no Gmail class or ID names).
+  var SUM_CONTENT_TAGS = { A: 1, BUTTON: 1, INPUT: 1, SELECT: 1, TEXTAREA: 1, IMG: 1, CANVAS: 1, VIDEO: 1, IFRAME: 1, LABEL: 1 };
+  var SUM_CONTENT_ROLES = /^(button|link|tab|menuitem|menuitemcheckbox|menuitemradio|checkbox|switch|option|textbox|combobox|searchbox|menu|tablist|radio|slider)$/;
+  function sumPointHasContent(x, y) {
+    var e = document.elementFromPoint(x, y);
+    var depth = 0;
+    while (e && depth < 3) {
+      if (e === document.body || e === document.documentElement) return false;
+      var isSvg = !!e.ownerSVGElement || String(e.tagName).toLowerCase() === 'svg';
+      if (SUM_CONTENT_TAGS[e.tagName] && !isSvg) return true;
+      if (isSvg) {
+        var sr = e.getBoundingClientRect();
+        if (sr.width <= 260 && sr.height <= 90) return true;
+      }
+      if (SUM_CONTENT_ROLES.test(e.getAttribute('role') || '')) return true;
+      if (e.hasAttribute('tabindex') || e.hasAttribute('data-tooltip') || e.hasAttribute('aria-label') || e.hasAttribute('jsaction')) {
+        var er = e.getBoundingClientRect();
+        if (er.width <= 260 && er.height <= 90) return true;
+      }
+      var k = e.firstChild;
+      while (k) {
+        if (k.nodeType === 3 && /\S/.test(k.nodeValue)) {
+          try {
+            var rg = document.createRange();
+            rg.selectNodeContents(k);
+            var rl = rg.getClientRects();
+            for (var q = 0; q < rl.length; q++) {
+              if (x >= rl[q].left - 2 && x <= rl[q].right + 2 && y >= rl[q].top - 2 && y <= rl[q].bottom + 2) return true;
+            }
+          } catch (eRg) {}
+        }
+        k = k.nextSibling;
+      }
+      e = e.parentElement;
+      depth++;
+    }
+    return false;
+  }
+  // Scan upward from yFrom: the highest y with nothing in [x0, x1] on any row between it and yFrom.
+  function sumScanFreeTop(x0, x1, yFrom, yMin) {
+    var y;
+    var x;
+    var last = yFrom;
+    var vh = document.documentElement.clientHeight;
+    for (y = Math.min(yFrom, vh - 2); y >= Math.max(yMin, 1); y -= 3) {
+      for (x = x0; x <= x1; x += 22) {
+        if (sumPointHasContent(x, y)) return last;
+      }
+      last = y;
+    }
+    return last;
+  }
+  // Horizontal bounds of the reading column: the widest ancestor of the subject that starts at (or left of)
+  // the subject's left edge and stays inside the window. Does not depend on the element being scrollable.
+  function sumColumnBounds(subj, de, pane) {
+    var sr = subj.getBoundingClientRect();
+    if (pane) {
+      var p = pane.getBoundingClientRect();
+      var prr = Math.min(p.left + pane.clientWidth, de.clientWidth);
+      if (prr - p.left > 300 && p.left <= sr.left + 2) return { left: p.left, right: prr };
+    }
+    var cands = [];
+    var n = subj;
+    var guard = 0;
+    while (n && n !== document.body && n !== de && guard++ < 30) {
+      var r = n.getBoundingClientRect();
+      if (r.width > 240 && r.left <= sr.left + 2 && r.right >= sr.right - 2 && r.right <= de.clientWidth + 1) cands.push({ left: r.left, right: r.right });
+      n = n.parentElement;
+    }
+    var best = null;
+    var k;
+    // Prefer the widest column that does not start at the window edge (leaves out the left navigation).
+    for (k = 0; k < cands.length; k++) if (cands[k].left >= 60 && (!best || cands[k].right - cands[k].left > best.right - best.left)) best = cands[k];
+    if (!best) for (k = 0; k < cands.length; k++) if (!best || cands[k].right - cands[k].left > best.right - best.left) best = cands[k];
+    if (!best) best = { left: sr.left, right: Math.min(sr.right, de.clientWidth) };
+    return best;
+  }
+  function sumPagerTextBottom(yMax) {
+    var list = document.querySelectorAll('.Dj');
+    var best = null;
+    var i;
+    var re = /[\d,.]+\s*[\u2013\u2014-]\s*[\d,.]+\s+of\s+[\d,.]+/;
+    for (i = 0; i < list.length; i++) {
+      if (!re.test(list[i].textContent)) continue;
+      var tw = document.createTreeWalker(list[i], 4);
+      var n;
+      while ((n = tw.nextNode())) {
+        if (!/\S/.test(n.nodeValue)) continue;
+        var rg = document.createRange();
+        rg.selectNode(n);
+        var rl = rg.getClientRects();
+        var q;
+        for (q = 0; q < rl.length; q++) {
+          if (rl[q].height > 0 && rl[q].bottom <= yMax && (best == null || rl[q].bottom > best)) best = rl[q].bottom;
+        }
+      }
+    }
+    return best;
+  }
+  function placeSumBar(bar, root, full) {
+    if (!bar || !root || !root.isConnected) return;
+    var g = sumGeo;
+    var de = document.documentElement;
+    var subj = root.querySelector('h2.hP');
+    var tkey = sumThreadKey(root);
+    if (full || g.root !== root || g.subj !== subj || g.thread !== tkey || (g.pane && !g.pane.isConnected)) {
+      if (g.root !== root || g.thread !== tkey || (g.pane && !g.pane.isConnected)) g.contentTop = null;
+      full = true;
+      g.root = root;
+      g.subj = subj;
+      g.thread = tkey;
+      g.pane = sumFindPane(root, subj);
+      g.dy = null;
+      // Re-observe only when the observed elements changed: observe() always fires an initial callback,
+      // so re-observing on every full placement would loop forever.
+      if (typeof ResizeObserver === 'function' && (g.roPane !== g.pane || g.roRoot !== root || !g.ro)) {
+        try {
+          if (!g.ro) g.ro = new ResizeObserver(function () {
+            scheduleSumPlace(true);
+          });
+          g.ro.disconnect();
+          g.ro.observe(g.pane || root);
+          if (g.pane) g.ro.observe(root);
+          g.roPane = g.pane;
+          g.roRoot = root;
+        } catch (eRo) {}
+      }
+    }
+    var pane = g.pane;
+    var rr = root.getBoundingClientRect();
+    var pr;
+    if (pane) pr = pane.getBoundingClientRect();
+    else {
+      // No inner scroll pane (the page itself scrolls): pin to where the thread started at scroll 0.
+      if (full || g.npTop == null || g.npRoot !== root) { g.npTop = rr.top + (window.pageYOffset || 0); g.npRoot = root; }
+      pr = { top: g.npTop, left: rr.left, right: rr.right, width: rr.width, height: rr.height };
+    }
+    var col = sumColumnBounds(subj || root, de, pane);
+    var rightEdge = col.right;
+    var leftEdge = col.left;
+    // Stay inside the thread root as well (1.10 aligned to it).
+    if (rr.width > 300 && rr.right < rightEdge && rr.right > leftEdge + 300) rightEdge = rr.right;
+    var ok = pr.height > 40 && rightEdge - leftEdge > 120 && !document.hidden;
+    var first = bar.querySelector('.ss-intel-card');
+    if (full || g.dy == null) {
+      var moreEl = bar.querySelector('.ss-sum-more');
+      var moreW = moreEl ? moreEl.offsetWidth + 6 : 0;
+      var chipW = moreW;
+      if (moreEl && moreEl.hasAttribute('data-ss-chip')) {
+        var hadShort = bar.classList.contains('ss-short');
+        bar.classList.add('ss-short');
+        chipW = moreEl.offsetWidth + 3;
+        if (!hadShort) bar.classList.remove('ss-short');
+      }
+      var avail = Math.max(240, Math.round(rightEdge - leftEdge - 16));
+      // The subject (first content in the thread, measured at scroll 0) limits how far down the card may reach.
+      var contentTop = subj ? subj.getBoundingClientRect().top : rr.top;
+      var scrolled = pane ? pane.scrollTop > 1 : (window.pageYOffset || 0) > 1;
+      if (scrolled && g.contentTop != null) contentTop = g.contentTop;
+      else g.contentTop = contentTop;
+      var x1 = Math.round(rightEdge - 8);
+      // The vertical position is decided separately and never changes the level.
+      var x0s = Math.round(leftEdge + 8);
+      var levels = ['', 'ss-tight', 'ss-short', 'ss-min'];
+      var li;
+      var chosen = levels[levels.length - 1];
+      bar.style.setProperty('display', 'none', 'important');
+      bar.style.removeProperty('display');
+      for (li = 0; li < levels.length; li++) {
+        bar.classList.remove('ss-tight', 'ss-short', 'ss-tiny', 'ss-min', 'ss-thin');
+        if (levels[li]) bar.classList.add(levels[li]);
+        bar.style.maxWidth = 'none';
+        bar.style.setProperty('--ss-bw', 'none');
+        var need = 0;
+        var cds = bar.querySelectorAll('.ss-intel-card');
+        var ci;
+        var nameFloor = levels[li] === 'ss-short' ? 10 : 32;
+        for (ci = 0; ci < cds.length; ci++) {
+          var nmE = cds[ci].querySelector('.ss-intel-name');
+          need = Math.max(need, cds[ci].scrollWidth - Math.max(0, (nmE ? nmE.offsetWidth : 0) - nameFloor));
+        }
+        var lvlMoreW = levels[li] === 'ss-short' ? chipW : moreW;
+        if (need + lvlMoreW <= avail) {
+          chosen = levels[li];
+          break;
+        }
+      }
+      if (chosen === 'ss-min' && rightEdge - leftEdge >= 560) chosen = 'ss-short';
+      bar.classList.remove('ss-tight', 'ss-short', 'ss-tiny', 'ss-min', 'ss-thin');
+      if (chosen) bar.classList.add(chosen);
+      bar.style.maxWidth = avail + 'px';
+      bar.style.setProperty('--ss-bw', Math.max(160, avail - (chosen === 'ss-short' ? chipW : moreW)) + 'px');
+      var h = first ? first.getBoundingClientRect().height : 22;
+      if (!h) h = 22;
+      var padRoom = Math.max(0, Math.min(14, Math.round(contentTop - pr.top - 3)));
+      var w = Math.min(bar.offsetWidth || avail, avail);
+      var x0 = Math.round(Math.max(leftEdge + 8, x1 - w));
+      bar.style.setProperty('display', 'none', 'important');
+      var freeTop = sumScanFreeTop(x0, x1, Math.round(pr.top) - 1, Math.round(pr.top) - 70);
+      bar.style.removeProperty('display');
+      var placed = null;
+      var pi;
+      for (pi = 0; pi < 2 && !placed; pi++) {
+        var limit = pr.top + (pi ? padRoom : 0) - 1;
+        if (freeTop + 2 + h <= limit) placed = { top: freeTop + 2 };
+      }
+      if (!placed && chosen !== 'ss-min') bar.classList.add('ss-thin');
+      var pagerBottom = sumPagerTextBottom(contentTop);
+      var topAbs = pagerBottom != null ? pagerBottom + 1 : freeTop + 2;
+      g.dy = topAbs - pr.top;
+      g.right = Math.max(0, Math.round(de.clientWidth - rightEdge + 8));
+    }
+    bar.style.top = Math.round((pr.top + g.dy) / BAR_ZOOM[barSizeValue()]) + 'px';
+    bar.style.right = g.right + 'px';
+    // 2026.50.2.2: pinned bar. It used to step aside (hide) once the thread scrolled under it; now it
+    // stays visible at the same strip position for the whole scroll, like a frozen pane.
+    bar.style.visibility = ok ? '' : 'hidden';
+  }
+  function scheduleSumPlace(full) {
+    var g = sumGeo;
+    if (full === true) g.needFull = true;
+    if (g.raf) return;
+    var run = function () {
+      if (!g.raf) return;
+      g.raf = 0;
+      var f = !!g.needFull;
+      g.needFull = false;
+      var bar = document.getElementById('ss-intel-bar');
+      if (bar && g.root) placeSumBar(bar, g.root, f);
+    };
+    g.raf = 1;
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+    setTimeout(run, 64);
+  }
+  function wireSumBar() {
+    if (sumGeo.wired) return;
+    sumGeo.wired = true;
+    window.addEventListener(
+      'scroll',
+      function () {
+        scheduleSumPlace(false);
+      },
+      { capture: true, passive: true }
+    );
+    window.addEventListener(
+      'resize',
+      function () {
+        scheduleSumPlace(true);
+      },
+      { passive: true }
+    );
+  }
+  function paintSummaryBar(root, items, sumFrom) {
+    var bar = document.getElementById('ss-intel-bar');
+    if (!items.length) {
+      dropNode(bar);
+      return null;
+    }
+    // 1.8: the bar is the first child of the script's own thread root, right-aligned and
+    // position:sticky, so it sits under the toolbar row, above the subject, and stays in view while
+    // the thread scrolls. No Gmail class/ID anchors; the browser recomputes it on resize, split
+    // toggle and scroll (no JS geometry, no polling). Thread change repaints into the new root.
+    if (root.closest && root.closest('tr.zA')) return null;
+    if (!bar) {
+      bar = el('div', 'ss-intel-msg ss-sum-bar');
+      bar.id = 'ss-intel-bar';
+    }
+    var strays = document.querySelectorAll('.ss-sum-bar');
+    var sti;
+    for (sti = 0; sti < strays.length; sti++) if (strays[sti] !== bar) dropNode(strays[sti]);
+    if (bar.parentNode !== document.body) document.body.appendChild(bar);
+    wireSumBar();
+    var key = sumThreadKey(root);
+    var open = !!sumOpen[key];
+    var hi;
+    for (hi = 0; hi < items.length; hi++) hydrateFgFromCache(items[hi].mc);
+    var shown = open ? items : items.slice(0, SUM_ROWS);
+    var sig =
+      (open ? 'o' : 'c') +
+      items.length +
+      '\t' +
+      (sumFrom || '') +
+      '\n' +
+      shown
+        .map(function (it) {
+          return cardStateSig(it.mc, it.msg, it.rate);
+        })
+        .join('\n');
+    if (bar.getAttribute('data-ss-sig') === sig && bar.firstChild) {
+      placeSumBar(bar, root, false);
+      return bar;
+    }
+    if (fastTipAnchor && bar.contains(fastTipAnchor)) hideFastTip();
+    while (bar.firstChild) bar.removeChild(bar.firstChild);
+    if (items.length > SUM_ROWS) {
+      var more = el('button', 'ss-sum-more', open ? 'Show less \u25b4' : '+' + (items.length - SUM_ROWS) + ' more \u25be');
+      if (!open) more.setAttribute('data-ss-chip', '+' + (items.length - SUM_ROWS));
+      more.type = 'button';
+      more.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        sumOpen[key] = !open;
+        bar.removeAttribute('data-ss-sig');
+        schedulePaintBar();
+      });
+      bar.appendChild(more);
+    }
+    var list = el('div', 'ss-sum-list');
+    shown.forEach(function (it, idx) {
+      list.appendChild(buildMsgCard(it.msg, it.mc, it.rate, idx === 0, sumFrom || ''));
+    });
+    bar.appendChild(list);
+    Array.prototype.forEach.call(list.querySelectorAll('.ss-intel-card'), function (cd) {
+      cd.addEventListener('mouseenter', function () {
+        if (!bar.classList.contains('ss-min')) return;
+        var nm = cd.querySelector('.ss-intel-name');
+        var mcE = cd.querySelector('.ss-intel-mc');
+        var ph = cd.querySelector('.ss-intel-phone');
+        var pl = [];
+        Array.prototype.forEach.call(cd.querySelectorAll('.hwy-mc-pill'), function (pp) {
+          pl.push(pp.textContent.replace(/\s+/g, ' ').trim());
+        });
+        showConnTip(cd, (nm ? nm.textContent : '') + (mcE ? '  ' + mcE.textContent : '') + (ph ? '  ' + ph.textContent : '') + '\n' + pl.join(' \u00b7 '), true);
+      });
+      cd.addEventListener('mouseleave', hideConnTip);
+    });
+    // 1.11: no native browser tooltips on the summary card (light hover panels only).
+    var titled = bar.querySelectorAll('[title]');
+    var tti;
+    for (tti = 0; tti < titled.length; tti++) titled[tti].removeAttribute('title');
+    bar.setAttribute('data-ss-sig', sig);
+    bar._ssNav = { key: sumThreadKey(root), hash: String(location.hash || '') };
+    placeSumBar(bar, root, true);
+    return bar;
+  }
+
+  // 2026.50.2.5: the summary bar is an overlay on <body>, so Gmail leaving a thread (another email,
+  // back to the inbox) did not remove it until the next scan. Hide it at once on a URL change or a
+  // click on another inbox/list row; the normal scan repaints it for the new thread.
+  var sumNavHold = null; // { key, hash, t } of the thread whose bar was cleared by navigation
+  var SUM_NAV_HOLD_MS = 1500;
+  // 2026.50.2.7: DOM element of the thread that was open when navigation cleared the bar.
+  var sumNavClearedRoot = null;
+  function sumNavHashIsList(hash) {
+    return String(hash || '').replace(/^#/, '').indexOf('/') === -1;
+  }
+  // 2026.50.2.8: per-email bars shown in summary mode (multi-carrier thread) are cleared on navigation too.
+  function threadIntelBars() {
+    var out = [];
+    var all = document.querySelectorAll('.ss-intel-msg');
+    for (var i = 0; i < all.length; i++) if (all[i].id !== 'ss-intel-bar') out.push(all[i]);
+    return out;
+  }
+  function dropThreadIntelBars() {
+    var bars = threadIntelBars();
+    for (var i = 0; i < bars.length; i++) dropNode(bars[i]);
+    var hosts = document.querySelectorAll('tr.ss-intel-tr, .ss-intel-host');
+    for (var j = 0; j < hosts.length; j++) if (!hosts[j].querySelector('.ss-intel-msg')) dropNode(hosts[j]);
+  }
+  function clearSumBarForNav(fromClick) {
+    if (!summaryMode() || isPaused()) return;
+    var bar = document.getElementById('ss-intel-bar');
+    if (!bar) {
+      var tb = threadIntelBars();
+      if (!tb.length) return;
+      bar = tb[0];
+    }
+    // URL event for the same URL the bar was painted on: nothing changed.
+    if (fromClick !== true && bar._ssNav && String(location.hash || '') === bar._ssNav.hash) return;
+    // 2026.50.2.7: a row click can clear the bar, Gmail then swaps in the new thread (bar repaints for
+    // it) and only afterwards updates the URL. That late URL event is not a new navigation: the bar on
+    // screen belongs to the thread now open, so keep it and just remember the new URL.
+    if (fromClick !== true && sumNavClearedRoot) {
+      var curRoot = openThreadRoot();
+      if (
+        curRoot &&
+        curRoot !== sumNavClearedRoot &&
+        !sumNavHashIsList(location.hash) &&
+        bar._ssNav &&
+        bar._ssNav.key === sumThreadKey(curRoot)
+      ) {
+        bar._ssNav.hash = String(location.hash || '');
+        sumNavClearedRoot = null;
+        return;
+      }
+    }
+    var nav = bar._ssNav || { key: '', hash: String(location.hash || '') };
+    sumNavHold = { key: nav.key, hash: nav.hash, t: Date.now() };
+    try {
+      sumNavClearedRoot = openThreadRoot();
+    } catch (eRoot) {
+      sumNavClearedRoot = null;
+    }
+    dropNode(bar);
+    dropThreadIntelBars();
+  }
+  function sumNavBlocks(root) {
+    if (!sumNavHold) return false;
+    if (!root) {
+      // Inbox / no open thread: nothing to show. Next thread open paints normally.
+      sumNavHold = null;
+      return false;
+    }
+    var key = sumThreadKey(root);
+    if (key !== sumNavHold.key) {
+      // Gmail now shows a different thread.
+      sumNavHold = null;
+      return false;
+    }
+    // The old thread is still in the DOM. Keep the bar hidden while the URL points elsewhere
+    // (another thread, or the list).
+    var nowHash = String(location.hash || '');
+    if (nowHash !== sumNavHold.hash) return true;
+    // URL unchanged (row click before Gmail updates the URL, or a click that did not navigate):
+    // hold briefly, then let the normal scan repaint.
+    if (Date.now() - sumNavHold.t > SUM_NAV_HOLD_MS) {
+      sumNavHold = null;
+      return false;
+    }
+    return true;
+  }
+  function bindSumNavClear() {
+    if (window.__ssSumNavBound) return;
+    window.__ssSumNavBound = true;
+    window.addEventListener('hashchange', clearSumBarForNav, true);
+    window.addEventListener('popstate', clearSumBarForNav, true);
+    // Gmail can also change the URL with history.pushState / replaceState (no hashchange event).
+    try {
+      ['pushState', 'replaceState'].forEach(function (fn) {
+        var orig = history[fn];
+        if (typeof orig !== 'function' || orig._ssNav) return;
+        var wrapped = function () {
+          var before = String(location.href);
+          var r = orig.apply(this, arguments);
+          if (String(location.href) !== before) clearSumBarForNav();
+          return r;
+        };
+        wrapped._ssNav = true;
+        history[fn] = wrapped;
+      });
+    } catch (eHist) {}
+    document.addEventListener(
+      'click',
+      function (ev) {
+        try {
+          if (!summaryMode() || isPaused()) return;
+          var t = ev.target;
+          if (!t || !t.closest) return;
+          if (t.closest('#ss-intel-bar, #ss-hwy-c411-panel, #ss-ss-callout')) return;
+          var row = t.closest('tr.zA');
+          if (!row) return;
+          if (t.closest('[role="checkbox"], .oZ, .T-KT')) return; // selecting rows is not opening
+          var bar = document.getElementById('ss-intel-bar') || threadIntelBars()[0];
+          if (!bar) return;
+          var cur = (bar._ssNav && bar._ssNav.key) || '';
+          var rowKey = row.getAttribute('data-thread-perm-id') || '';
+          if (!rowKey) {
+            var inner = row.querySelector('[data-thread-perm-id], [data-legacy-thread-id]');
+            rowKey = inner ? inner.getAttribute('data-thread-perm-id') || '' : '';
+          }
+          if (rowKey && cur && rowKey === cur) return; // same thread
+          clearSumBarForNav(true);
+        } catch (eNav) {}
+      },
+      true
+    );
+  }
   function paintBar() {
+    syncModeClass();
     if (isPaused()) return;
-    dropNode(document.getElementById('ss-intel-bar'));
+    var sumMode = summaryMode();
+    if (!sumMode) dropNode(document.getElementById('ss-intel-bar'));
     var root = openThreadRoot();
-    if (uiMode() === 'inline' || !root) {
+    if (sumMode && sumNavBlocks(root)) {
+      dropNode(document.getElementById('ss-intel-bar'));
+      dropThreadIntelBars();
+      return;
+    }
+    if (!root) {
+      dropNode(document.getElementById('ss-intel-bar'));
       clearIntel(document);
       return;
     }
@@ -5505,13 +7250,38 @@
     var keep = [];
     var i;
     learnMcsFromThread(root);
+    unwrapCutSnippetBadges(root);
     var rateMap = senderRateMap(root);
     var subjMcs = mcsInMessage(root.querySelector('h2.hP'), true);
+    var sumItems = [];
+    var sumSeen = {};
+    var perMsgMcs = [];
     for (i = 0; i < msgs.length; i++) {
       var msg = msgs[i];
       var mcs = barMcsForMessage(msg);
       if (i === msgs.length - 1 && subjMcs.length && !mcs.length) {
         mcs = subjMcs.slice();
+      }
+      if (sumMode) {
+        // One bar for the thread: every MC once. Card data comes from the newest email that mentions
+        // it (scan list is newest first); the order key is the OLDEST email that mentions it.
+        var um = uniqMcs(mcs);
+        var si;
+        for (si = 0; si < um.length; si++) {
+          var seenIt = sumSeen[um[si]];
+          if (seenIt) {
+            if (seenIt.pos !== msg && msg.compareDocumentPosition(seenIt.pos) & 4) {
+              seenIt.pos = msg;
+              seenIt.pk = si;
+            }
+            continue;
+          }
+          seenIt = { mc: um[si], msg: msg, rate: rateForBarMessage(msg, rateMap), pos: msg, pk: si };
+          sumSeen[um[si]] = seenIt;
+          sumItems.push(seenIt);
+        }
+        perMsgMcs.push({ msg: msg, mcs: uniqMcs(mcs) });
+        continue;
       }
       var host = messageHeaderHost(msg);
       var bar = msg.querySelector('.ss-intel-msg');
@@ -5522,13 +7292,58 @@
         continue;
       }
       if (!bar) {
-        bar = el('div', 'ss-intel-msg');
+        bar = el('div', 'ss-intel-msg ss-v1-host');
         host.appendChild(bar);
       } else if (bar.parentNode !== host) {
         host.appendChild(bar);
       }
       fillMsgBar(bar, msg, mcs, rateForBarMessage(msg, rateMap));
       keep.push(bar);
+    }
+    if (sumMode) {
+      // Oldest mention first: order by the first email in the thread that mentions each MC,
+      // then by position inside that email.
+      sumItems.forEach(function (it, k) {
+        it.k = k;
+      });
+      sumItems.sort(function (a, b) {
+        if (a.pos === b.pos) return a.pk - b.pk || a.k - b.k;
+        return a.pos.compareDocumentPosition(b.pos) & 4 ? -1 : 1;
+      });
+      sumItems = sumItems.filter(function (it) {
+        return !threadCutSnippetMc(it.mc);
+      });
+      // 2026.50.2.8: 2+ distinct carrier MCs in this thread -> per-email bars (like "Per-email badges"),
+      // no summary bar. 0 or 1 -> the single summary bar as before.
+      var multiCarrier = sumItems.length >= 2;
+      if (multiCarrier) {
+        dropNode(document.getElementById('ss-intel-bar'));
+        for (var pm = 0; pm < perMsgMcs.length; pm++) {
+          var pmsg = perMsgMcs[pm].msg;
+          var pmcs = perMsgMcs[pm].mcs.filter(function (mc) {
+            return !threadCutSnippetMc(mc);
+          });
+          var phost = messageHeaderHost(pmsg);
+          var pbar = pmsg.querySelector('.ss-intel-msg');
+          if (pbar && pbar.id === 'ss-intel-bar') pbar = null;
+          if (!pmcs.length || !phost) {
+            if (pbar) dropNode(pbar);
+            continue;
+          }
+          if (!pbar) {
+            pbar = el('div', 'ss-intel-msg ss-v1-host');
+            phost.appendChild(pbar);
+          } else if (pbar.parentNode !== phost) {
+            phost.appendChild(pbar);
+          }
+          fillMsgBar(pbar, pmsg, pmcs, rateForBarMessage(pmsg, rateMap));
+          pbar._ssNav = { key: sumThreadKey(root), hash: String(location.hash || '') };
+          keep.push(pbar);
+        }
+      } else {
+        var sumBar = paintSummaryBar(root, sumItems, latestOutsideSender(root));
+        if (sumBar) keep.push(sumBar);
+      }
     }
     root.querySelectorAll('.ss-intel-msg').forEach(function (n) {
       if (keep.indexOf(n) < 0) dropNode(n);
@@ -5537,10 +7352,6 @@
       if (!n.querySelector('.ss-intel-msg')) dropNode(n);
     });
     wrapRatesInOpenThread();
-  }
-
-  function repaintAll() {
-    applyUiMode();
   }
 
   function isSkippable(node) {
@@ -5560,6 +7371,370 @@
   }
 
   var SKIP_WALK = /gmail_quote|gmail_extra|gmail_attr|(?:^|\s)adL(?:\s|$)/;
+  // ---- Joined inline text: read an MC like "MC: 123456" as one number even when the email's HTML splits it
+  // across <span>/<b> tags or puts nbsp / zero-width characters between digits (signature pills).
+  var SS_BLOCK_TAGS = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|BR|CENTER|DD|DIV|DL|DT|FIELDSET|FIGCAPTION|FIGURE|FOOTER|FORM|H[1-6]|HEADER|HR|LI|MAIN|OL|P|PRE|SECTION|TR|UL)$/;
+  var SS_ZW_CHARS = /[\u200b\u200c\u200d\u2060\ufeff]/;
+  // Separators allowed INSIDE one MC number: nbsp and zero-width only (a normal space still separates).
+  var MC_DSEP = '[\\u00a0\\u2007\\u202f\\u200b\\u200c\\u200d\\u2060\\ufeff]?';
+  var MC_DIGITS_JOINED = '[0-9](?:' + MC_DSEP + '[0-9]){3,7}';
+  var MC_RE_JOIN = new RegExp('\\bMC' + MC_GAP + MC_FILL + MC_GAP + '(' + MC_DIGITS_JOINED + ')(?!' + MC_DSEP + '[0-9])', 'gi');
+  var MC_AFTER_RE_JOIN = new RegExp('\\b(' + MC_DIGITS_JOINED + ')' + MC_GAP + 'MC\\b', 'gi');
+  var SS_OWN_UI = '.hwy-mc-wrap, .ss-rate-wrap, .ss-intel-msg, #ss-intel-bar, #ss-hwy-c411-panel, #ss-ss-callout, .ss-fast-tip, mark.ss-eq-hi';
+
+  function ssDigitsOf(raw) {
+    return String(raw || '').replace(/[^0-9]/g, '');
+  }
+  // One "line": consecutive text nodes separated only by inline tags. Breaks at <br>, block tags,
+  // table cells/rows and quoted-text boundaries. Our own UI and editable boxes are left out.
+  function inlineRuns(root) {
+    return mergeDigitRuns(inlineRunsRaw(root));
+  }
+  function inlineRunsRaw(root) {
+    var runs = [];
+    var cur = null;
+    function brk() {
+      cur = null;
+    }
+    function walk(node, isRoot) {
+      if (!node) return;
+      if (node.nodeType === 1) {
+        var cls = node.className ? String(node.className) : '';
+        if (!isRoot && SKIP_WALK.test(cls)) {
+          brk();
+          return;
+        }
+        var tag = node.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'INPUT') return;
+        if (node.isContentEditable) {
+          brk();
+          return;
+        }
+        if (!isRoot && node.matches && node.matches(SS_OWN_UI)) {
+          brk();
+          return;
+        }
+        var block = SS_BLOCK_TAGS.test(tag);
+        if (block) brk();
+        var kids = node.childNodes;
+        for (var i = 0; i < kids.length; i++) walk(kids[i], false);
+        if (block) brk();
+        return;
+      }
+      if (node.nodeType === 3 && node.nodeValue) {
+        if (isSkippable(node)) return;
+        if (!cur) {
+          cur = [];
+          runs.push(cur);
+        }
+        cur.push(node);
+      }
+    }
+    walk(root, true);
+    return runs;
+  }
+  // 2026.50.2.4: a line break (<br>, next <p>/<div>) or a plain space between the digits of one MC
+  // ("MC: 1234<br>56") split the number, and the first piece ("1234") was wrapped / shown in the bar.
+  // Join neighbouring runs when the left run ends in digits and the right run starts with digits and
+  // the digits together make 4-8 (one MC). 9+ digits together (MC then a rate) stay separate, as before.
+  var SS_TRAIL_DIGITS = /[0-9](?:[\u00a0\u2007\u202f ]?[0-9])*[\s\u00a0\u2007\u202f]*$/;
+  var SS_LEAD_DIGITS = /^[\s\u00a0\u2007\u202f]*[0-9](?:[\u00a0\u2007\u202f ]?[0-9])*/;
+  function mergeDigitRuns(runs) {
+    var out = [];
+    for (var i = 0; i < runs.length; i++) {
+      var run = runs[i];
+      if (out.length) {
+        var prev = out[out.length - 1];
+        var pt = joinRun(prev).text;
+        var nt = joinRun(run).text;
+        var a = pt.match(SS_TRAIL_DIGITS);
+        var b = nt.match(SS_LEAD_DIGITS);
+        if (a && b) {
+          var total = normMc(ssDigitsOf(a[0]) + ssDigitsOf(b[0]));
+          if (total.length >= 4 && total.length <= 8) {
+            out[out.length - 1] = prev.concat(run);
+            continue;
+          }
+        }
+      }
+      out.push(run);
+    }
+    return out;
+  }
+  // Joined text of one run + a map from joined index to {node, off}. Zero-width characters are dropped.
+  function joinRun(nodes) {
+    var text = '';
+    var map = [];
+    for (var k = 0; k < nodes.length; k++) {
+      var v = nodes[k].nodeValue || '';
+      for (var j = 0; j < v.length; j++) {
+        var ch = v.charAt(j);
+        if (SS_ZW_CHARS.test(ch)) continue;
+        text += ch;
+        map.push({ node: nodes[k], off: j });
+      }
+    }
+    return { text: text, map: map, nodes: nodes };
+  }
+  function joinedTextOf(root, max) {
+    var runs = inlineRuns(root);
+    var out = [];
+    var len = 0;
+    for (var i = 0; i < runs.length && len < (max || 16000); i++) {
+      var t = joinRun(runs[i]).text;
+      out.push(t);
+      len += t.length + 1;
+    }
+    return out.join('\n');
+  }
+  // Ignored-MC occurrences in a joined line: [{s, e, ig}] over the digit characters.
+  function ignoredOccurrences(text) {
+    var ign = loadIgnoreList().slice();
+    var out = [];
+    if (!ign.length) return out;
+    var rx = /[0-9](?:[\u00a0\u2007\u202f]?[0-9])*/g;
+    var m;
+    while ((m = rx.exec(text))) {
+      var n = normMc(ssDigitsOf(m[0]));
+      var e = m.index + m[0].length;
+      var cont = mcContinuationEnd(text, e, m[0]);
+      if (cont > e) {
+        var n2 = normMc(ssDigitsOf(text.slice(m.index, cont)));
+        if (ign.indexOf(n2) >= 0) {
+          out.push({ s: m.index, e: cont, ig: n2 });
+          rx.lastIndex = cont;
+          continue;
+        }
+      }
+      if (ign.indexOf(n) < 0) continue;
+      out.push({ s: m.index, e: e, ig: n });
+    }
+    return out;
+  }
+  // Fragment rule: a candidate that is only a piece of an ignored MC written on the same line
+  // (for example "1234" read out of "MC: 1234|56"). Exact equality is handled by shouldIgnore.
+  var SS_INSEP = /^[\u00a0\u2007\u202f]$/;
+  function isDigitCh(c) {
+    return c >= '0' && c <= '9';
+  }
+  // Does the number matched at [digitStart, digitEnd) continue (after inline separators) in a
+  // neighbouring text node of the same line? Then this match is only a piece of a longer number.
+  function continuesAcrossNodes(jr, digitStart, digitEnd) {
+    var map = jr.map;
+    var last = map[digitEnd - 1];
+    var first = map[digitStart];
+    if (!last || !first) return false;
+    var k;
+    // forward
+    var pos = last.off + 1;
+    var v = last.node.nodeValue || '';
+    while (pos < v.length && SS_INSEP.test(v.charAt(pos))) pos++;
+    if (pos < v.length) {
+      if (isDigitCh(v.charAt(pos))) return true;
+    } else {
+      for (k = digitEnd; k < map.length; k++) {
+        var c = jr.text.charAt(k);
+        if (SS_INSEP.test(c)) continue;
+        if (isDigitCh(c) && map[k].node !== last.node) return true;
+        break;
+      }
+    }
+    // backward
+    pos = first.off - 1;
+    v = first.node.nodeValue || '';
+    while (pos >= 0 && SS_INSEP.test(v.charAt(pos))) pos--;
+    if (pos >= 0) {
+      if (isDigitCh(v.charAt(pos))) return true;
+    } else {
+      for (k = digitStart - 1; k >= 0; k--) {
+        var c2 = jr.text.charAt(k);
+        if (SS_INSEP.test(c2)) continue;
+        if (isDigitCh(c2) && map[k].node !== first.node) return true;
+        break;
+      }
+    }
+    return false;
+  }
+  function isIgnoredFragment(text, digitStart, digitEnd, mc) {
+    var occ = ignoredOccurrences(text);
+    for (var i = 0; i < occ.length; i++) {
+      if (occ[i].ig === mc) continue;
+      if (digitStart >= occ[i].s && digitEnd <= occ[i].e) return true;
+    }
+    return false;
+  }
+  // The number this piece belongs to (joined across inline tags) is itself MC-sized (4-8 digits),
+  // or contains an ignored MC: then the joined pass owns it. A longer run (9+ digits, e.g. an MC
+  // followed by a rate in the next <span>) is not one MC, so the piece keeps its badge as before.
+  function joinedPieceIsPartOfMc(text, ds, de) {
+    var a = ds;
+    var b = de;
+    while (a > 0 && (isDigitCh(text.charAt(a - 1)) || (SS_INSEP.test(text.charAt(a - 1)) && a > 1 && isDigitCh(text.charAt(a - 2))))) a--;
+    while (b < text.length && (isDigitCh(text.charAt(b)) || (SS_INSEP.test(text.charAt(b)) && isDigitCh(text.charAt(b + 1))))) b++;
+    var digits = ssDigitsOf(text.slice(a, b));
+    var n = normMc(digits);
+    if (n.length >= 4 && n.length <= 8) return true;
+    var ign = loadIgnoreList().slice();
+    for (var i = 0; i < ign.length; i++) if (ign[i] && digits.indexOf(ign[i]) >= 0) return true;
+    return false;
+  }
+  function nodeFragmentIgnored(node, mc) {
+    if (!node || !node.parentNode) return false;
+    // 2026.50.2.4: look at the whole message body so a number split by <br> / next <p> is seen whole.
+    var qRoot = node.parentElement && node.parentElement.closest('.gmail_quote, .gmail_extra, blockquote.gmail_quote');
+    var runs = inlineRuns(
+      qRoot ||
+        node.parentNode.closest('div.a3s, div.ii.gt') ||
+        node.parentNode.closest('p, li, td, th, blockquote, div') ||
+        node.parentNode
+    );
+    for (var r = 0; r < runs.length; r++) {
+      if (runs[r].indexOf(node) < 0) continue;
+      var jr = joinRun(runs[r]);
+      var hits = findMcMatchesJoined(jr.text);
+      // candidate appears as a full MC on this line -> not a fragment
+      for (var h = 0; h < hits.length; h++) if (hits[h].mc === mc) return false;
+      var rx = new RegExp('(^|[^0-9])0*' + mc, 'g');
+      var m;
+      while ((m = rx.exec(jr.text))) {
+        var ds = m.index + m[1].length;
+        var de = ds + mc.length;
+        if (isIgnoredFragment(jr.text, ds, de, mc)) return true;
+        if (continuesAcrossNodes(jr, ds, de) && joinedPieceIsPartOfMc(jr.text, ds, de)) return true;
+      }
+      return false;
+    }
+    return false;
+  }
+  // Digits right after [digitEnd] separated only by spaces / line breaks (from joinedTextOf '\n').
+  // Returns the new end index if piece + continuation together is 4-8 digits, else -1.
+  var SS_CONT_RE = /^[\s\u00a0\u2007\u202f]+([0-9](?:[\u00a0\u2007\u202f]?[0-9])*)(?![0-9])/;
+  function mcContinuationEnd(text, digitEnd, pieceDigits) {
+    var m = SS_CONT_RE.exec(String(text || '').slice(digitEnd));
+    if (!m) return -1;
+    var total = normMc(ssDigitsOf(pieceDigits) + ssDigitsOf(m[1]));
+    if (total.length < 4 || total.length > 8) return -1;
+    return digitEnd + m[0].length;
+  }
+  // "MC: 13<br>7469": the piece before the break is too short (1-3 digits) for the MC regex. When the
+  // digits after the space / line break complete one MC (4-8 digits), read the whole number.
+  var MC_RE_SHORT = new RegExp('\\bMC' + MC_GAP + MC_FILL + MC_GAP + '([0-9]{1,3})(?![0-9])', 'gi');
+  function findMcMatchesJoined(text) {
+    var s = String(text || '');
+    var out = [];
+    function addShortPrefix() {
+      MC_RE_SHORT.lastIndex = 0;
+      var m;
+      while ((m = MC_RE_SHORT.exec(s))) {
+        var raw = m[1];
+        var digitStart = m.index + m[0].lastIndexOf(raw);
+        var digitEnd = digitStart + raw.length;
+        var cont = mcContinuationEnd(s, digitEnd, raw);
+        if (cont <= digitEnd) continue;
+        var piece = ssDigitsOf(raw) + ssDigitsOf(s.slice(digitEnd, cont));
+        var mc = normMc(piece);
+        if (!mc || mc.length < 4 || shouldIgnore(mc)) continue;
+        if (isFalseMcNumber(s, digitStart, cont, piece)) continue;
+        var start = m.index;
+        var end = m.index + m[0].length + (cont - digitEnd);
+        var overlap = false;
+        for (var i = 0; i < out.length; i++) {
+          if (!(end <= out[i].start || start >= out[i].end)) {
+            overlap = true;
+            break;
+          }
+        }
+        if (overlap) continue;
+        out.push({ start: start, end: end, digitStart: digitStart, digitEnd: cont, mc: mc, full: s.slice(start, end) });
+      }
+    }
+    function add(rx) {
+      rx.lastIndex = 0;
+      var m;
+      while ((m = rx.exec(s))) {
+        var raw = m[1];
+        var g = m[0].lastIndexOf(raw);
+        var digitStart = m.index + g;
+        var digitEnd = digitStart + raw.length;
+        var end = m.index + m[0].length;
+        var piece = ssDigitsOf(raw);
+        var cont = mcContinuationEnd(s, digitEnd, piece);
+        if (cont > digitEnd) {
+          piece = piece + ssDigitsOf(s.slice(digitEnd, cont));
+          end += cont - digitEnd;
+          digitEnd = cont;
+        }
+        var mc = normMc(piece);
+        if (!mc || shouldIgnore(mc)) continue;
+        if (isFalseMcNumber(s, digitStart, digitEnd, piece)) continue;
+        if (isIgnoredFragment(s, digitStart, digitEnd, mc)) continue;
+        var overlap = false;
+        for (var i = 0; i < out.length; i++) {
+          if (!(m.index + m[0].length <= out[i].start || m.index >= out[i].end)) {
+            overlap = true;
+            break;
+          }
+        }
+        if (overlap) continue;
+        out.push({ start: m.index, end: end, digitStart: digitStart, digitEnd: digitEnd, mc: mc, full: s.slice(m.index, end) });
+      }
+    }
+    add(MC_RE_JOIN);
+    add(MC_AFTER_RE_JOIN);
+    addShortPrefix();
+    out.sort(function (a, b) {
+      return a.start - b.start;
+    });
+    return out;
+  }
+  function rangeInsideWrap(range) {
+    var n = range.commonAncestorContainer;
+    var eln = n && n.nodeType === 1 ? n : n && n.parentElement;
+    return !!(eln && eln.closest && eln.closest('.hwy-mc-wrap'));
+  }
+  // Wrap a joined-text range [start, end) that may span several text nodes, keeping inline styling.
+  function wrapJoinedRange(map, start, end, mc, quoted) {
+    var a = map[start];
+    var b = map[end - 1];
+    if (!a || !b || !a.node.parentNode || !b.node.parentNode) return null;
+    try {
+      var range = document.createRange();
+      range.setStart(a.node, a.off);
+      range.setEnd(b.node, b.off + 1);
+      if (rangeInsideWrap(range)) return null;
+      var wrap = makeWrap('', mc, { quoted: quoted });
+      var link = wrap.querySelector('.hwy-mc-link');
+      var frag = range.extractContents();
+      link.appendChild(frag);
+      range.insertNode(wrap);
+      return wrap;
+    } catch (eW) {
+      return null;
+    }
+  }
+  function processJoinedRuns(root, quotedRoot, scopeText) {
+    var runs = inlineRuns(root);
+    for (var r = 0; r < runs.length; r++) {
+      var nodes = runs[r].filter(function (n) {
+        return n.parentNode && !(n.parentElement && n.parentElement.closest('.hwy-mc-wrap'));
+      });
+      var jr = joinRun(nodes);
+      var rawLen = 0;
+      for (var q = 0; q < nodes.length; q++) rawLen += (nodes[q].nodeValue || '').length;
+      // Single plain text node with no zero-width characters: the older per-node pass handles it,
+      // unless a plain space splits the digits ("MC: 1234 56"): then this joined pass reads it whole.
+      if (nodes.length < 2 && rawLen === jr.text.length && !/[0-9] +[0-9]/.test(jr.text)) continue;
+      if (!/MC/i.test(jr.text)) continue;
+      var jsb = root.closest && root.closest('.iA.g6');
+      var hits = findMcMatchesJoined(jr.text).filter(function (h) {
+        return !dotTwinIn(h.mc, scopeText) && !(jsb && snippetIsCutOff(jsb, h.mc));
+      });
+      // Right to left so earlier map positions stay valid.
+      for (var h = hits.length - 1; h >= 0; h--) {
+        wrapJoinedRange(jr.map, hits[h].start, hits[h].end, hits[h].mc, quotedRoot || inQuoted(nodes[0]));
+      }
+    }
+  }
   function collectTextNodes(root) {
     var all = [];
     function walk(node, isRoot) {
@@ -5599,18 +7774,52 @@
     parent.replaceChild(frag, textNode);
   }
 
+  function wrapBetween(root, a, b) {
+    var wraps = root.querySelectorAll ? root.querySelectorAll('.hwy-mc-wrap') : [];
+    var k;
+    for (k = 0; k < wraps.length; k++) {
+      var w = wraps[k];
+      if (a.compareDocumentPosition(w) & 4 && w.compareDocumentPosition(b) & 4) return true;
+    }
+    return false;
+  }
+  var scanMemo = {};
+  var scanMemoKeys = [];
+  function scanMemoKey(root) {
+    var host = root.closest ? root.closest('[data-message-id],[data-legacy-message-id]') : null;
+    var id = host && (host.getAttribute('data-message-id') || host.getAttribute('data-legacy-message-id'));
+    if (!id) return '';
+    var len = 0;
+    try {
+      len = String(root.textContent || '').length;
+    } catch (eLen) {}
+    return id + '|' + len;
+  }
   function processScope(root) {
     if (!root) return;
     var hasWrap = root.querySelector && root.querySelector('.hwy-mc-wrap');
     if (hasWrap && root.getAttribute && root.getAttribute('data-ss-scanned') === '1') return;
+    var memoKey = hasWrap ? '' : scanMemoKey(root);
+    if (memoKey && scanMemo[memoKey]) {
+      if (root.setAttribute) root.setAttribute('data-ss-scanned', '1');
+      return;
+    }
     var quotedRoot = inQuoted(root);
+    var scopeText = '';
+    try {
+      scopeText = String(root.textContent || '').slice(0, 20000);
+    } catch (eScope) {}
+    processJoinedRuns(root, quotedRoot, scopeText);
     var all = collectTextNodes(root);
     var i;
     for (i = 0; i < all.length; i++) {
       var n = all[i];
       if (!n.nodeValue) continue;
+      if (n.parentElement && n.parentElement.closest('.hwy-mc-wrap')) continue;
       if (!MC_TEST.test(n.nodeValue) && !MC_AFTER_TEST.test(n.nodeValue)) continue;
-      var hits = findMcMatches(n.nodeValue);
+      var hits = findMcMatches(n.nodeValue).filter(function (h) {
+        return !dotTwinIn(h.mc, scopeText) && !nodeFragmentIgnored(n, h.mc) && !(n.parentElement && n.parentElement.closest('.iA.g6') && snippetIsCutOff(n.parentElement.closest('.iA.g6'), h.mc));
+      });
       if (!hits.length) continue;
       wrapHits(n, hits, quotedRoot || inQuoted(n));
     }
@@ -5630,15 +7839,19 @@
       var nm = String(b.nodeValue || '').match(MC_NEXT);
       if (!nm) continue;
       var mc2 = normMc(nm[1]);
-      if (!mc2 || shouldIgnore(mc2)) continue;
+      if (!mc2 || shouldIgnore(mc2) || dotTwinIn(mc2, scopeText) || nodeFragmentIgnored(b, mc2)) continue;
       if (b.parentElement && b.parentElement.closest('.hwy-mc-wrap')) continue;
+      if (wrapBetween(root, a, b)) continue;
       var ctx2 = String(a.nodeValue || '') + String(b.nodeValue || '');
-      var d2 = ctx2.search(/[0-9]{4,8}/);
+      var d2 = String(a.nodeValue || '').length + (nm[0].length - nm[1].length);
       if (d2 >= 0 && isFalseMcNumber(ctx2, d2, d2 + nm[1].length, nm[1])) continue;
+      if (b.parentElement && b.parentElement.closest('.iA.g6') && snippetIsCutOff(b.parentElement.closest('.iA.g6'), mc2)) continue;
       var parentB = b.parentNode;
       if (!parentB) continue;
       var after = b.nodeValue.slice(nm[0].length);
       var frag2 = document.createDocumentFragment();
+      var lead2 = nm[0].slice(0, nm[0].length - nm[1].length);
+      if (lead2) frag2.appendChild(document.createTextNode(lead2));
       frag2.appendChild(makeWrap(nm[1], mc2, { quoted: quotedRoot || inQuoted(b) }));
       if (after) frag2.appendChild(document.createTextNode(after));
       parentB.replaceChild(frag2, b);
@@ -5656,8 +7869,11 @@
         break;
       }
       if (!nb || !MC_ONLY.test(nb.nodeValue || '')) continue;
+      // That "MC" already belongs to another wrapped number ("12345 MC 67890").
+      if (nb.parentElement && nb.parentElement.closest('.hwy-mc-wrap')) continue;
+      if (wrapBetween(root, na, nb)) continue;
       var mc3 = normMc(numM[1]);
-      if (!mc3 || shouldIgnore(mc3)) continue;
+      if (!mc3 || shouldIgnore(mc3) || dotTwinIn(mc3, scopeText) || nodeFragmentIgnored(na, mc3)) continue;
       if (na.parentElement && na.parentElement.closest('.hwy-mc-wrap')) continue;
       var ctx3 =
         (i > 0 ? String(all[i - 1].nodeValue || '') : '') +
@@ -5665,12 +7881,16 @@
         String(nb.nodeValue || '');
       var d3 = ctx3.lastIndexOf(numM[1]);
       if (d3 >= 0 && isFalseMcNumber(ctx3, d3, d3 + numM[1].length, numM[1])) continue;
+      if (na.parentElement && na.parentElement.closest('.iA.g6') && snippetIsCutOff(na.parentElement.closest('.iA.g6'), mc3)) continue;
       var parentA = na.parentNode;
       if (!parentA) continue;
       var before = na.nodeValue.slice(0, numM.index);
       var frag3 = document.createDocumentFragment();
       if (before) frag3.appendChild(document.createTextNode(before));
-      frag3.appendChild(makeWrap(numM[1] + ' MC', mc3, { quoted: quotedRoot || inQuoted(na) }));
+      // Wrap only the number; the email's own "MC" text stays where it is.
+      frag3.appendChild(makeWrap(numM[1], mc3, { quoted: quotedRoot || inQuoted(na) }));
+      var gap3 = numM[0].slice(numM[1].length);
+      if (gap3) frag3.appendChild(document.createTextNode(gap3));
       parentA.replaceChild(frag3, na);
     }
     maybeWrapBareMcReply(root);
@@ -5682,6 +7902,11 @@
     if (blob.length > 8000) blob = blob.slice(0, 8000);
     var maybeMc = MC_TEST.test(blob) || MC_AFTER_TEST.test(blob);
     if (root.setAttribute && (wrapped || !maybeMc)) root.setAttribute('data-ss-scanned', '1');
+    if (memoKey && !wrapped && !maybeMc && !scanMemo[memoKey]) {
+      scanMemo[memoKey] = 1;
+      scanMemoKeys.push(memoKey);
+      if (scanMemoKeys.length > 400) delete scanMemo[scanMemoKeys.shift()];
+    }
   }
   function parseRateNum(raw, isK) {
     var n = Number(String(raw || '').replace(/,/g, ''));
@@ -5833,6 +8058,9 @@
     var msg = messageRoot(root);
     var card = msg && msg.querySelector && msg.querySelector('.ss-intel-card[data-ss-mc]');
     if (card) return card.getAttribute('data-ss-mc') || '';
+    // Inside an email with no MC of its own: only borrow from emails by the same sender.
+    var from = msg ? normEmail(messageFromAddr(msg)) : '';
+    if (msg && !from) return '';
     // Outside a single message (for example the subject line), only use the open thread's cards,
     // and only when they all name the same MC.
     var thread = openThreadRoot();
@@ -5843,6 +8071,7 @@
     for (i = 0; i < cards.length; i++) {
       var one = cards[i].getAttribute('data-ss-mc') || '';
       if (!one) continue;
+      if (from && normEmail(messageFromAddr(messageRoot(cards[i]))) !== from) continue;
       if (only && one !== only) return '';
       only = one;
     }
@@ -5987,21 +8216,8 @@
   }
   function unquotedMessageText(a3s) {
     if (!a3s) return '';
-    var t = '';
-    function walk(node) {
-      if (!node || t.length > 16000) return;
-      if (node.nodeType === 1) {
-        var cls = node.className ? String(node.className) : '';
-        if (SKIP_WALK.test(cls) || /(hwy-mc-wrap|ss-rate-wrap|ss-intel-msg)/.test(cls)) return;
-        var kids = node.childNodes;
-        var i;
-        for (i = 0; i < kids.length; i++) walk(kids[i]);
-        return;
-      }
-      if (node.nodeType === 3 && node.nodeValue) t += node.nodeValue + ' ';
-    }
-    walk(a3s);
-    return t;
+    // Joined inline text (no space inserted between <span> pieces of one number), quoted text skipped.
+    return joinedTextOf(a3s, 16000);
   }
   function nearbyAskedMc(a3s) {
     var quoted = a3s.querySelector && a3s.querySelector('.gmail_quote, .gmail_extra');
@@ -6129,6 +8345,9 @@
     });
   }
   function applyPausedState() {
+    try {
+      syncModeClass();
+    } catch (eMode) {}
     syncMcBadge();
     var btn = document.getElementById('ss-hwy-c411-set-btn');
     if (btn) {
@@ -6180,7 +8399,7 @@
       var msg = msgs[i];
       if (msg.querySelector && msg.querySelector('.hwy-mc-wrap, .ss-intel-msg')) continue;
       var t = unquotedMessageText(messageBodyBox(msg));
-      if (findMcMatches(t).length) return true;
+      if (findMcMatchesJoined(t).length) return true;
     }
     return false;
   }
@@ -6358,9 +8577,17 @@
     if (!panelEl) return;
     var inp = panelEl.querySelector('.ss-org-mc');
     if (!inp) return;
-    var n = normMc(inp.value);
-    if (n) saveOrgMc(n);
-    else setOrgMcNeeded(true);
+    var typed = parseMcList(inp.value);
+    if (typed.length) {
+      // Typed list: first = your company MC, the rest = extra ignored MCs.
+      var before = loadIgnoreList().join(',');
+      saveOrgTyped(typed);
+      setOrgMcNeeded(false);
+      for (var t = 0; t < typed.length; t++) dropOrgMcWraps(typed[t]);
+      if (before !== typed.join(',')) rescanAfterIgnoreChange();
+    } else if (!String(inp.value || '').trim()) {
+      setOrgMcNeeded(true);
+    }
     syncMcBadge();
   }
   function closePanel() {
@@ -6388,6 +8615,67 @@
     box.textContent = on ? '✓' : '';
     box.style.background = on ? '#1a73e8' : '#fff';
     box.style.borderColor = on ? '#1a73e8' : '#5f6368';
+  }
+  function srcSwitch(which) {
+    var w = el('span', 'ss-src-sw');
+    w.setAttribute('data-ss-src', which);
+    w.setAttribute('role', 'switch');
+    w.appendChild(el('span', 'ss-src-lab', ''));
+    var track = el('span', 'ss-src-track');
+    track.appendChild(el('span', 'ss-src-knob'));
+    w.appendChild(track);
+    w.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var s = loadSettings();
+      s.src = s.src || { hwy: true, c411: true };
+      s.src[which] = !srcOn(which);
+      saveSettings(s);
+      paintSrcSections();
+      syncMcBadge();
+      paintLoginNotes();
+      if (s.src[which]) probeSessions(true);
+      kickScan();
+      schedulePaintBar();
+    });
+    return w;
+  }
+  function paintSrcSections() {
+    if (!panelEl) return;
+    ['hwy', 'c411'].forEach(function (which) {
+      var on = srcOn(which);
+      var sw = panelEl.querySelector('.ss-src-sw[data-ss-src="' + which + '"]');
+      if (sw) {
+        sw.classList.toggle('ss-src-off', !on);
+        sw.setAttribute('aria-checked', on ? 'true' : 'false');
+        sw.querySelector('.ss-src-lab').textContent = on ? 'On' : 'Off';
+        sw.title = on ? 'Turn off if you do not use this site' : 'Turn back on';
+      }
+      var list = panelEl.querySelector('#ss-set-' + which);
+      if (!list) return;
+      list.style.display = on ? '' : 'none';
+      var sec = list.parentElement;
+      var note = sec.querySelector('.ss-src-note');
+      if (on) {
+        if (note) note.parentNode.removeChild(note);
+      } else if (!note) {
+        var site = which === 'hwy' ? 'Highway' : 'Carrier411';
+        sec.appendChild(el('p', 'ss-set-hint ss-src-note', site + ' is off. No ' + site + ' lookups, chips or sign-in notices.'));
+      }
+    });
+  }
+  function segSwitch(opts, cur, pick) {
+    var g = el('span', 'cs-seg');
+    opts.forEach(function (o) {
+      var b = el('span', String(o[0]) === String(cur) ? 'cs-opt cs-on' : 'cs-opt', o[1]);
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        pick(o[0]);
+      });
+      g.appendChild(b);
+    });
+    return g;
   }
   function renderPanelLists(query) {
     if (!panelEl) return;
@@ -6553,53 +8841,49 @@
     }
     fill('hwy', HWY_FIELD_META, panelEl._hwyList || panelEl.querySelector('#ss-set-hwy'));
     fill('c411', C411_FIELD_META, panelEl._c411List || panelEl.querySelector('#ss-set-c411'));
-    var runHost = panelEl._runList || panelEl.querySelector('#ss-set-run');
-    var runSec = runHost && runHost.parentElement;
-    if (runSec) {
-      if (s.paused) runSec.classList.add('ss-set-sec-off');
-      else runSec.classList.remove('ss-set-sec-off');
-    }
-    if (runHost) {
-      while (runHost.firstChild) runHost.removeChild(runHost.firstChild);
-      [
-        { paused: false, lab: 'On  -  scan emails and show carrier info' },
-        { paused: true, lab: 'Paused  -  hide badges and stop scanning' }
-      ].forEach(function (opt) {
-        var row = el('div', 'ss-set-row');
-        var box = el('span', 'ss-set-check');
-        box.setAttribute('role', 'radio');
-        setCheckLook(box, !!s.paused === opt.paused);
-        row.appendChild(box);
-        row.appendChild(el('span', 'ss-set-lab', opt.lab));
-        row.addEventListener('click', function (ev) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setRunPaused(opt.paused);
-        });
-        runHost.appendChild(row);
+    paintSrcSections();
+    var quickSec = panelEl.querySelector('#ss-set-quick');
+    if (quickSec) {
+      while (quickSec.firstChild) quickSec.removeChild(quickSec.firstChild);
+      quickSec.classList.toggle('ss-set-sec-off', !!s.paused);
+      var run = el('button', s.paused ? 'cs-run cs-paused' : 'cs-run');
+      run.type = 'button';
+      run.title = 'Pause turns off scanning and removes carrier info from Gmail until you turn it back on. No page refresh needed.';
+      var ico = svgEl('svg', { viewBox: '0 0 12 12', width: '11', height: '11', 'aria-hidden': 'true' });
+      if (s.paused) {
+        ico.appendChild(svgEl('path', { d: 'M3 1.6v8.8c0 .6.7 1 1.2.7l7-4.4c.5-.3.5-1.1 0-1.4l-7-4.4C3.7.6 3 1 3 1.6z', fill: 'currentColor' }));
+      } else {
+        ico.appendChild(svgEl('rect', { x: '2', y: '1.5', width: '3', height: '9', rx: '0.8', fill: 'currentColor' }));
+        ico.appendChild(svgEl('rect', { x: '7', y: '1.5', width: '3', height: '9', rx: '0.8', fill: 'currentColor' }));
+      }
+      run.appendChild(ico);
+      run.appendChild(el('span', '', s.paused ? 'Resume' : 'Pause'));
+      run.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        setRunPaused(!isPaused());
       });
+      var r1 = el('div', 'cs-r');
+      r1.appendChild(run);
+      r1.appendChild(
+        segSwitch(
+          [['summary', 'Summary bar'], ['email', 'Per email']],
+          s.display === 'summary' ? 'summary' : 'email',
+          setDisplayMode
+        )
+      );
+      quickSec.appendChild(r1);
+      quickSec.appendChild(
+        el('div', 'cs-note', 'Per email: splits results by email when a thread has MCs from different senders.')
+      );
+      var r2 = el('div', 'cs-r cs-r2');
+      r2.appendChild(el('span', 'cs-lbl', 'Bar size'));
+      r2.appendChild(segSwitch([[1, 'S'], [2, 'M'], [3, 'L']], barSizeValue(), setBarSize));
+      quickSec.appendChild(r2);
     }
     var uiHost = panelEl._uiList || panelEl.querySelector('#ss-set-ui');
     if (uiHost) {
       while (uiHost.firstChild) uiHost.removeChild(uiHost.firstChild);
-      [
-        { id: 'bar', lab: 'Bar only' },
-        { id: 'inline', lab: 'Next to MC' }
-      ].forEach(function (opt) {
-        var row = el('div', 'ss-set-row');
-        var box = el('span', 'ss-set-check');
-        box.setAttribute('role', 'radio');
-        setCheckLook(box, s.ui === opt.id || (!s.ui && opt.id === 'bar'));
-        row.appendChild(box);
-        row.appendChild(el('span', 'ss-set-lab', opt.lab));
-        row.addEventListener('click', function (ev) {
-          ev.preventDefault();
-          s.ui = opt.id;
-          saveSettings(s);
-          renderPanelLists(q);
-        });
-        uiHost.appendChild(row);
-      });
       var depthRow = el('div', 'ss-set-depth');
       depthRow.appendChild(document.createTextNode('Newest messages'));
       var depthNum = el('span', '', String(clampMsgDepth(s.msgDepth)));
@@ -6699,21 +8983,11 @@
     panelEl.appendChild(search);
 
     var body = el('div', 'ss-set-body');
-    var runSec = el('div', 'ss-set-sec');
-    runSec.appendChild(el('h3', '', 'This script'));
-    var runList = el('div', '');
-    runList.id = 'ss-set-run';
-    runSec.appendChild(runList);
-    runSec.appendChild(
-      el(
-        'p',
-        'ss-set-hint',
-        'Pause turns off scanning and removes carrier info from Gmail until you turn it back on. No page refresh needed.'
-      )
-    );
-    body.appendChild(runSec);
+    var quickSec = el('div', 'ss-set-sec');
+    quickSec.id = 'ss-set-quick';
+    body.appendChild(quickSec);
     var uiSec = el('div', 'ss-set-sec');
-    uiSec.appendChild(el('h3', '', 'Where to show'));
+    uiSec.appendChild(el('h3', '', 'Emails to check'));
     var uiList = el('div', '');
     uiList.id = 'ss-set-ui';
     uiSec.appendChild(uiList);
@@ -6723,6 +8997,7 @@
     var hwyH = el('h3', '');
     hwyH.appendChild(logoImg(HWY_LOGO, ''));
     hwyH.appendChild(document.createTextNode('Highway'));
+    hwyH.appendChild(srcSwitch('hwy'));
     hwySec.appendChild(hwyH);
     var hwyList = el('div', '');
     hwyList.id = 'ss-set-hwy';
@@ -6733,6 +9008,7 @@
     var cH = el('h3', '');
     cH.appendChild(logoImg(C411_LOGO, ''));
     cH.appendChild(document.createTextNode('Carrier411'));
+    cH.appendChild(srcSwitch('c411'));
     cSec.appendChild(cH);
     var cList = el('div', '');
     cList.id = 'ss-set-c411';
@@ -6747,8 +9023,8 @@
         'p',
         '',
         orgNeed
-          ? 'Enter your company MC. This is important. Digits only  -  no "MC".'
-          : 'Your company\'s MC. We never show Highway/Carrier411 results for this number, so your own authority is not treated as a carrier you are vetting. Digits only  -  no "MC".'
+          ? 'Enter your company MC. This is important. Digits only  -  no "MC". You can add more MCs to ignore after it, separated by commas.'
+          : 'Ignored MCs. The first is your company\'s MC. We never show Highway/Carrier411 results for these numbers, in any email: your own sent mail, teammates, signatures and quoted replies. Separate several MCs with commas.'
       )
     );
     var orgRow = el('div', 'ss-org-row');
@@ -6757,8 +9033,9 @@
     orgInp.type = 'text';
     orgInp.inputMode = 'numeric';
     orgInp.className = 'ss-org-mc';
-    orgInp.maxLength = 8;
-    orgInp.value = orgNeed ? '' : orgLast;
+    orgInp.maxLength = 120;
+    orgInp.style.width = '220px';
+    orgInp.value = orgNeed ? '' : loadOrgTyped().join(', ');
     if (orgNeed && orgLast) orgInp.placeholder = orgLast;
     orgInp.setAttribute('aria-label', 'Your company MC number');
     orgRow.appendChild(orgInp);
@@ -6771,21 +9048,31 @@
     orgInp.addEventListener('input', function (ev) {
       ev.stopPropagation();
       var raw = orgInp.value.replace(/\s+/g, '');
-      if (raw && /[^\d]/.test(raw)) {
+      if (raw && /[^\d,;]/.test(raw)) {
         orgMsg.className = 'ss-org-err';
-        orgMsg.textContent = 'Numbers only.';
+        orgMsg.textContent = 'Numbers and commas only.';
         return;
       }
       orgMsg.className = '';
       orgMsg.textContent = '';
     });
+    var ignList = el('div', 'ss-ign-list');
+    ignList.id = 'ss-ign-list';
+    orgBox.appendChild(ignList);
+    renderIgnoreList(ignList);
+    orgBox.appendChild(
+      el(
+        'p',
+        'ss-set-hint ss-signout-note',
+        'Seeing "Retry" or "Sign in to Carrier411" on the bars? That means this browser is signed out of Highway or Carrier411 (or the site showed its security check). Sign in on that site and the results come back by themselves.'
+      )
+    );
     if (orgNeed) body.insertBefore(orgBox, uiSec);
     else body.appendChild(orgBox);
     panelEl.appendChild(body);
     panelEl._hwyList = hwyList;
     panelEl._c411List = cList;
     panelEl._uiList = uiList;
-    panelEl._runList = runList;
 
     var host = panelHost();
     host.appendChild(shadeEl);
@@ -6997,6 +9284,9 @@
       x.addEventListener('click', function (ev) {
         ev.preventDefault();
         window.__ssSetupSnooze = true;
+        try {
+          GM_setValue(ORG_MC_SNOOZE_KEY, Date.now());
+        } catch (eSnooze) {}
         setOrgMcNeeded(true);
         syncMcBadge();
         hideSsCallout();
@@ -7091,6 +9381,16 @@
     }
     return false;
   }
+  var ORG_MC_SNOOZE_KEY = 'ss_org_mc_snooze';
+  var ORG_MC_SNOOZE_MS = 12 * 60 * 60 * 1000;
+  function setupSnoozed() {
+    if (window.__ssSetupSnooze) return true;
+    var t = 0;
+    try {
+      t = Number(GM_getValue(ORG_MC_SNOOZE_KEY, 0)) || 0;
+    } catch (e) {}
+    return !!(t && Date.now() >= t && Date.now() - t < ORG_MC_SNOOZE_MS);
+  }
   var notesShowTimer = 0;
   function maybeShowCallout() {
     if (isPaused()) return;
@@ -7100,7 +9400,7 @@
     }
     if (!document.getElementById('ss-hwy-c411-set-btn')) return;
     if (!loadOrgMc()) {
-      if (window.__ssSetupSnooze) {
+      if (setupSnoozed()) {
         setOrgMcNeeded(true);
         syncMcBadge();
         return;
@@ -7159,7 +9459,19 @@
     btn.setAttribute('role', 'button');
     btn.setAttribute('aria-label', 'Highway and Carrier411 badge settings');
     btn.tabIndex = 0;
-    bindHoverTip(btn, isPaused() ? 'Paused  -  open settings to resume' : 'Carrier check settings');
+    btn.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      try {
+        togglePanel();
+      } catch (e) {}
+    });
+    // The hover tip says what the red number is for, e.g. "Sign in to Highway.com · Sign in to Carrier411".
+    bindHoverTip(btn, function () {
+      if (isPaused()) return 'Paused  -  open settings to resume';
+      var why = noticeReasons();
+      return why.length ? why.join(' \u00b7 ') : 'Carrier check settings';
+    });
     var logo = document.createElement('img');
     logo.className = 'ss-set-icon';
     logo.src = SET_LOGO;
@@ -7176,12 +9488,12 @@
   }
 
   function startHwyCopy() {
-    if (!/^\/broker\/carriers\/\d+/.test(location.pathname)) return;
+    if (!/^\/broker\//.test(location.pathname)) return;
     GM_addStyle(
       '.ss-hwy-mc{color:#93c5fd!important;text-decoration:underline;cursor:pointer;font-weight:700;}'
     );
     var bound = null;
-    var clip = { name: '', mc: '', dot: '' };
+    var clip = { name: '', mcs: [], dot: '' };
     function oneLine(s) {
       return String(s || '').replace(/\s+/g, ' ').trim();
     }
@@ -7202,22 +9514,25 @@
       }
       if (!name || !row) return;
       var mcEl = null;
-      var mcTxt = '';
+      var mcLines = [];
       var dotTxt = '';
       for (i = 0; i < row.children.length; i++) {
         var label = oneLine(row.children[i].textContent);
-        if (/^MC\s+\d+$/i.test(label)) {
-          mcEl = row.children[i];
-          mcTxt = label;
+        if (/^MC\b/i.test(label)) {
+          // A carrier can have more than one MC; copy each on its own line.
+          (label.match(/\d+/g) || []).forEach(function (d) {
+            if (mcLines.indexOf('MC ' + d) < 0) mcLines.push('MC ' + d);
+          });
+          if (!mcEl) mcEl = row.children[i];
         } else if (/^DOT\s+\d+$/i.test(label)) {
           dotTxt = label;
         }
       }
-      if (!mcEl || !mcTxt) return;
+      if (!mcEl || !mcLines.length) return;
       var leftover = row.parentElement && row.parentElement.querySelector('.ss-hwy-copy');
       if (leftover) leftover.parentNode.removeChild(leftover);
       clip.name = name;
-      clip.mc = mcTxt;
+      clip.mcs = mcLines;
       clip.dot = dotTxt;
       mcEl.classList.add('ss-hwy-mc');
       mcEl.removeAttribute('title');
@@ -7227,13 +9542,13 @@
       mcEl.addEventListener('click', function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
-        clipText(clip.name + '\n' + clip.mc + (clip.dot ? '\n' + clip.dot : ''));
+        clipText([clip.name].concat(clip.mcs, clip.dot ? [clip.dot] : []).join('\n'));
         flashCopied(mcEl, 'Copy carrier info to clipboard');
       });
     }
     var wait = null;
     function scheduleHwy() {
-      if (wait) return;
+      if (wait || document.hidden) return;
       wait = setTimeout(function () {
         wait = null;
         apply();
@@ -7242,14 +9557,23 @@
     if (document.body) {
       new MutationObserver(scheduleHwy).observe(document.body, { childList: true, subtree: true });
     }
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) scheduleHwy();
+    });
     apply();
   }
 
   // The settings menu On / Paused choice. The minimize button on the carrier bar calls this too.
   function setRunPaused(paused) {
+    var wasPaused = isPaused();
     var s = loadSettings();
     s.paused = !!paused;
     saveSettings(s);
+    if (wasPaused && !s.paused) {
+      try {
+        applyPausedState();
+      } catch (e) {}
+    }
     refreshPanel();
   }
   function refreshPanel() {
@@ -7317,6 +9641,7 @@
       var m = muts[i];
       var tgt = m.target;
       if (tgt && tgt.nodeType === 3) tgt = tgt.parentElement;
+      if (tgt && tgt.isContentEditable) continue;
       if (tgt && tgt.closest && tgt.closest('.hwy-mc-wrap, .ss-rate-wrap, .ss-intel-msg, .ss-intel-host, tr.ss-intel-tr, #ss-intel-bar, #ss-hwy-c411-panel, #ss-hwy-c411-set-wrap, #ss-ss-callout, .ss-fast-tip, mark.ss-eq-hi')) {
         continue;
       }
@@ -7349,11 +9674,13 @@
           }
           if (nodeMightHaveMc(n)) {
             var scanRoot = openThreadRoot();
+            var hostEl = n.nodeType === 1 ? n : n.parentElement;
             var hostMsg =
-              n.nodeType === 1 &&
-              n.closest &&
-              (n.closest('.h7') || n.closest('div.kv') || n.closest('.adn'));
+              hostEl &&
+              hostEl.closest &&
+              (hostEl.closest('.h7') || hostEl.closest('div.kv') || hostEl.closest('.adn'));
             if (scanRoot && hostMsg && !nodeInScanMessages(hostMsg, hotMessages(scanRoot))) {
+              if (hostMsg.removeAttribute) hostMsg.removeAttribute('data-ss-scanned');
               enqueueIdleMsg(hostMsg);
               continue;
             }
@@ -7463,6 +9790,9 @@
       );
     }
     bindCopyFilter();
+    try {
+      bindSumNavClear();
+    } catch (eNavBind) {}
     resetHwyCacheOnUpdate();
     try {
       if (String(GM_getValue(SESSION_C411_KEY, '')) === '1') sessionC411 = true;
@@ -7515,15 +9845,24 @@
       armObserver();
       scheduleIdleDrain();
       kickScan();
-      probeSessions();
+      probeSessions(true);
       refreshC411WrapsFromCache();
       armC411PaintWatch();
       retryClickedC411();
-      if (c411LoginRefreshPending && sessionC411 === true) refreshOpenC411AfterLogin();
+      if (c411BackedOff()) {
+        c411LoginRefreshPending = false;
+        retryAfterC411Backoff();
+      }
+      if (c411LoginRefreshPending && sessionC411 !== false) refreshOpenC411AfterLogin();
+      if (hwyLoginRefreshPending && sessionHwy === true) refreshOpenHwyAfterLogin();
     });
+    setInterval(function () {
+      if (document.hidden || isPaused()) return;
+      if ((sessionHwy === false && srcOn('hwy')) || (sessionC411 === false && srcOn('c411'))) probeSessions();
+    }, PROBE_FAST_MS + 1000);
     window.addEventListener('focus', function () {
       if (isPaused()) return;
-      probeSessions();
+      probeSessions(true);
     });
   }
   start();
