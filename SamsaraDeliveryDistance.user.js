@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Samsara delivery distance
 // @namespace    shipsierra.samsara.delivery
-// @version      1.14.4
+// @version      1.14.5
 // @description  Pin a confirmed delivery on a Samsara live viewer map and open driving directions from the truck GPS.
 // @author       Ivan Karpenko
 // @homepageURL  https://github.com/PjSkip/TamperMonkeyScripts
@@ -272,20 +272,65 @@
     };
   }
 
-  function formatClock(date) {
+  var tzCache = {};
+  var tzPending = {};
+
+  function formatClock(date, timeZone) {
+    var opts = { hour: "numeric", minute: "2-digit" };
+    if (timeZone) {
+      opts.timeZone = timeZone;
+      opts.timeZoneName = "short";
+    }
     try {
-      return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      return date.toLocaleTimeString("en-US", opts);
     } catch (e) {
-      return "";
+      try {
+        return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      } catch (e2) {
+        return "";
+      }
     }
   }
 
-  function formatWhen(ms) {
+  function formatWhen(ms, timeZone) {
+    var opts = { hour: "numeric", minute: "2-digit", month: "numeric", day: "numeric", timeZoneName: "short" };
+    if (timeZone) opts.timeZone = timeZone;
     try {
-      return new Date(ms).toLocaleString(undefined, { hour: "numeric", minute: "2-digit", month: "numeric", day: "numeric", timeZoneName: "short" });
+      return new Date(ms).toLocaleString("en-US", opts);
     } catch (e) {
       return String(ms);
     }
+  }
+
+  function zoneFor(lat, lng, done) {
+    if (typeof lat !== "number" || typeof lng !== "number") {
+      done(null);
+      return;
+    }
+    var key = lat.toFixed(2) + "," + lng.toFixed(2);
+    if (tzCache[key]) {
+      done(tzCache[key]);
+      return;
+    }
+    if (tzPending[key]) {
+      tzPending[key].push(done);
+      return;
+    }
+    tzPending[key] = [done];
+    var url = "https://timeapi.io/api/TimeZone/coordinate?latitude=" + encodeURIComponent(lat) + "&longitude=" + encodeURIComponent(lng);
+    fetch(url).then(function (res) {
+      return res.json();
+    }).then(function (data) {
+      var id = data && data.timeZone;
+      if (id) tzCache[key] = id;
+      var waiters = tzPending[key] || [];
+      delete tzPending[key];
+      waiters.forEach(function (fn) { fn(id || null); });
+    }).catch(function () {
+      var waiters = tzPending[key] || [];
+      delete tzPending[key];
+      waiters.forEach(function (fn) { fn(null); });
+    });
   }
 
   function milesBetween(a, b) {
@@ -439,7 +484,14 @@
     } else if (delivery.drive) {
       tile("Distance", delivery.drive.distance);
       tile("Drive time", delivery.drive.duration);
-      tile("ETA", formatClock(new Date(delivery.drive.etaAt)));
+      tile("ETA", formatClock(new Date(delivery.drive.etaAt), delivery.timeZone || ""));
+      if (!delivery.timeZone) {
+        zoneFor(delivery.lat, delivery.lng, function (id) {
+          if (!id || state.delivery !== delivery) return;
+          delivery.timeZone = id;
+          renderResults();
+        });
+      }
     } else if (delivery.straight != null) {
       tile("Direct", delivery.straight.toFixed(1) + " mi");
       tile("Drive time", "None");
@@ -450,7 +502,14 @@
       tile("ETA", "...");
     }
     box.appendChild(tiles);
-    var note = stale ? "GPS " + formatWhen(origin.time) + ", stale" : "GPS " + formatWhen(origin.time);
+    var note = stale ? "GPS " + formatWhen(origin.time, origin.timeZone) + ", stale" : "GPS " + formatWhen(origin.time, origin.timeZone);
+    if (!origin.timeZone) {
+      zoneFor(origin.lat, origin.lng, function (id) {
+        if (!id || state.origin !== origin) return;
+        origin.timeZone = id;
+        renderResults();
+      });
+    }
     if (delivery.drive) note += delivery.drive.traffic ? " · Live traffic" : " · No live traffic";
     box.appendChild(el("div", { style: "color:#667085;font-size:12px;margin-top:8px;white-space:nowrap" }, note));
   }
@@ -798,7 +857,7 @@
 
     var panel = el("section", {
       id: PANEL_ID,
-      "data-ss-version": "1.14.4",
+      "data-ss-version": "1.14.5",
       style: "box-sizing:border-box;height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin:12px 0 12px 12px;padding:16px;border:0;border-radius:18px;background:#fff;font:13px/1.45 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#101828;box-shadow:0 10px 30px rgba(16,24,40,.08)"
     });
     var pin = el("div", { "data-ss": "pin", style: "flex:0 0 auto" });
