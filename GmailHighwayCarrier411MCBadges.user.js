@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.16.1
+// @version      2026.50.17.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.16.1';
+  var SCRIPT_VERSION = '2026.50.17.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -5452,8 +5452,24 @@
       el.closest('.gmail_quote, .gmail_extra, .gmail_attr, blockquote.gmail_quote, .adL')
     );
   }
+  function inOpenThreadMail(el) {
+    if (!el || !el.closest) return false;
+    if (
+      el.closest(
+        'tr.zA, [contenteditable="true"], [g_editable="true"], [role="dialog"], #compose-dialog, #reply-editor, form[role="search"], [role="search"]'
+      )
+    ) {
+      return false;
+    }
+    return !!el.closest(
+      'h2.hP, h2[data-thread-perm-id], h2[data-legacy-thread-id], .h7, div.kv, .adn, .gs, [data-legacy-message-id], [data-message-id], div.a3s, div.ii.gt, .iA.g6, .nH.a98, .nH.ao8'
+    );
+  }
   function isOffTargetSurface(el) {
     if (!el || !el.closest) return false;
+    // Gmail mounts the open conversation inside .nH.bkK. That pane is the reading
+    // surface, so thread messages there stay scannable. Compose, search, and nav stay excluded.
+    if (inOpenThreadMail(el)) return false;
     return !!el.closest(
       'form[role="search"], [role="search"], input[name="q"], textarea, ' +
         '[contenteditable="true"], [g_editable="true"], div.Am.Al, div.editable, ' +
@@ -7956,6 +7972,7 @@
     window.addEventListener(
       'scroll',
       function () {
+        noteScroll();
         scheduleSumPlace(false);
       },
       { capture: true, passive: true }
@@ -8228,7 +8245,14 @@
     else {
       var bodies = root.querySelectorAll ? root.querySelectorAll('div.a3s, div.ii.gt, .iA.g6, blockquote, .gmail_quote') : [];
       var i;
-      for (i = 0; i < bodies.length && chunks.join('\n').length < 30000; i++) addText(bodies[i]);
+      var harvestedLen = 0;
+      // Newest messages first so a long thread still reaches the carrier MC
+      // before the harvest budget is spent on older quoted history.
+      for (i = bodies.length - 1; i >= 0 && harvestedLen < 60000; i--) {
+        var before = chunks.length;
+        addText(bodies[i]);
+        if (chunks.length > before) harvestedLen += chunks[chunks.length - 1].length;
+      }
       if (!chunks.length) addText(root);
     }
     try {
@@ -9525,6 +9549,10 @@
     schedIdle = false;
     scheduled = false;
   }
+  var lastScrollAt = 0;
+  function noteScroll() {
+    lastScrollAt = Date.now();
+  }
   function schedule() {
     if (isPaused()) {
       injectSettingsBtn();
@@ -9535,6 +9563,10 @@
     var kick = function () {
       scheduled = false;
       schedHandle = 0;
+      if (Date.now() - lastScrollAt < 220) {
+        schedule();
+        return;
+      }
       scanNow();
     };
     if (typeof requestIdleCallback === 'function') {
@@ -10529,6 +10561,22 @@
     var co = document.getElementById('ss-ss-callout');
     if (co) placeSsCallout(co);
   }
+  var settingsBtnRetry = 0;
+  var settingsBtnTries = 0;
+  function scheduleSettingsBtnRetry() {
+    if (settingsBtnRetry || settingsBtnTries >= 24) return;
+    if (document.getElementById('ss-hwy-c411-set-btn') && document.getElementById('ss-mc-lookup-btn')) return;
+    settingsBtnRetry = setTimeout(function () {
+      settingsBtnRetry = 0;
+      settingsBtnTries += 1;
+      try {
+        injectSettingsBtn();
+      } catch (eSet) {}
+      if (!(document.getElementById('ss-hwy-c411-set-btn') && document.getElementById('ss-mc-lookup-btn'))) {
+        scheduleSettingsBtnRetry();
+      }
+    }, 350);
+  }
   function injectSettingsBtn() {
     bindSettingsClicks();
     var existing = document.getElementById('ss-hwy-c411-set-wrap');
@@ -10543,7 +10591,10 @@
       return true;
     }
     var slot = findSettingsSlot();
-    if (!slot || !slot.parent || !slot.before) return false;
+    if (!slot || !slot.parent || !slot.before) {
+      scheduleSettingsBtnRetry();
+      return false;
+    }
     var wrap = document.getElementById('ss-hwy-c411-set-wrap');
     if (
       wrap &&
@@ -10893,6 +10944,8 @@
     if (thread) {
       obs.observe(thread, threadOpts);
       if (main && main !== thread) obs.observe(main, { childList: true, subtree: false });
+      var banner = document.querySelector('header[role="banner"], #gb, header');
+      if (banner) obs.observe(banner, { childList: true, subtree: true });
       return;
     }
     if (main) obs.observe(main, { childList: true, subtree: true });
@@ -10987,6 +11040,14 @@
       scanNow();
       armObserver();
     }
+    scheduleSettingsBtnRetry();
+    window.addEventListener(
+      'scroll',
+      function () {
+        noteScroll();
+      },
+      { capture: true, passive: true }
+    );
     window.addEventListener('hashchange', kickScan);
     window.addEventListener('popstate', kickScan);
     document.addEventListener(
