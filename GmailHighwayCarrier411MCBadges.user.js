@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.18.1
+// @version      2026.50.19.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.18.1';
+  var SCRIPT_VERSION = '2026.50.19.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -5503,6 +5503,10 @@
     );
   }
   function sweepStrayUi() {
+    if (scrollBusy()) {
+      scrollScanNeeded = true;
+      return;
+    }
     var sel = '.hwy-mc-wrap, .ss-rate-wrap, .ss-intel-msg, .ss-intel-card, mark.ss-eq-hi, tr.ss-intel-tr, .ss-intel-host';
     var nodes = document.querySelectorAll(sel);
     var i;
@@ -5796,6 +5800,10 @@
     if (isPaused()) return;
     // Background tab: skip. kickScan repaints when the tab is shown again.
     if (document.hidden) return;
+    if (scrollBusy()) {
+      scrollScanNeeded = true;
+      return;
+    }
     if (barPaintQueued) return;
     barPaintQueued = true;
     var done = false;
@@ -6338,6 +6346,10 @@
   }
   function scheduleIdleDrain() {
     if (isPaused() || idleHandle || !idleQueue.length || document.hidden) return;
+    if (scrollBusy()) {
+      scrollScanNeeded = true;
+      return;
+    }
     idleHandle = setTimeout(function () {
       idleHandle = 0;
       drainIdleScan();
@@ -6351,6 +6363,10 @@
       return;
     }
     if (document.hidden) return;
+    if (scrollBusy()) {
+      scrollScanNeeded = true;
+      return;
+    }
     if (scanning) {
       scheduleIdleDrain();
       return;
@@ -8408,9 +8424,6 @@
     });
     wrapRatesInOpenThread();
     try {
-      sweepStrayUi();
-    } catch (eSweep) {}
-    try {
       reflowIntelToPane();
     } catch (eReflow) {}
   }
@@ -9532,8 +9545,28 @@
     scheduled = false;
   }
   var lastScrollAt = 0;
+  var scrollFlush = 0;
+  var scrollScanNeeded = false;
+  var SCROLL_QUIET_MS = 640;
+  function scrollBusy() {
+    return Date.now() - lastScrollAt < SCROLL_QUIET_MS;
+  }
   function noteScroll() {
     lastScrollAt = Date.now();
+    scrollScanNeeded = true;
+    if (scrollFlush) return;
+    scrollFlush = setTimeout(function flushScroll() {
+      scrollFlush = 0;
+      if (scrollBusy()) {
+        scrollFlush = setTimeout(flushScroll, SCROLL_QUIET_MS - (Date.now() - lastScrollAt) + 20);
+        return;
+      }
+      if (!scrollScanNeeded || isPaused() || document.hidden) return;
+      scrollScanNeeded = false;
+      schedule();
+      scheduleIdleDrain();
+      schedulePaintBar();
+    }, SCROLL_QUIET_MS + 20);
   }
   function schedule() {
     if (isPaused()) {
@@ -9545,8 +9578,8 @@
     var kick = function () {
       scheduled = false;
       schedHandle = 0;
-      if (Date.now() - lastScrollAt < 220) {
-        schedule();
+      if (scrollBusy()) {
+        scrollScanNeeded = true;
         return;
       }
       scanNow();
@@ -10790,6 +10823,10 @@
         continue;
       }
       if (tgt && isOffTargetSurface(tgt)) continue;
+      if (scrollBusy()) {
+        scrollScanNeeded = true;
+        return;
+      }
       if (m.type === 'attributes') {
         if (m.attributeName === 'class' && classExpandChanged(m.oldValue, tgt && tgt.className)) {
           kickExpandScan();
@@ -10926,8 +10963,6 @@
     if (thread) {
       obs.observe(thread, threadOpts);
       if (main && main !== thread) obs.observe(main, { childList: true, subtree: false });
-      var banner = document.querySelector('header[role="banner"], #gb, header');
-      if (banner) obs.observe(banner, { childList: true, subtree: true });
       return;
     }
     if (main) obs.observe(main, { childList: true, subtree: true });
