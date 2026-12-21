@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.24.1
+// @version      2026.50.25.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.24.1';
+  var SCRIPT_VERSION = '2026.50.25.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -276,7 +276,7 @@
       '.ss-intel-msg{zoom:var(--ss-bar-zoom,1);}' +
       // 1.9: the bar is our own overlay on <body> (never inside Gmail's tree), pinned by script geometry.
       '#ss-intel-bar.ss-sum-bar{display:flex !important;flex-direction:column;align-items:flex-end;width:max-content;max-width:min(calc(100vw - 16px), var(--ss-bw, calc(100vw - 16px)));box-sizing:border-box;' +
-      'position:fixed !important;top:0;right:8px;left:auto !important;z-index:4;float:none !important;' +
+      'position:fixed !important;top:auto;right:8px;left:auto !important;z-index:4;float:none !important;visibility:hidden;' +
       'margin:0 !important;padding:0;border:0;background:transparent;overflow:visible;pointer-events:none;}' +
       '#ss-intel-bar .ss-intel-card,#ss-intel-bar .ss-sum-more{pointer-events:auto;}' +
       '#ss-intel-bar .ss-intel-card{max-width:var(--ss-bw,calc(100vw - 16px));}' +
@@ -5596,16 +5596,47 @@
       if (isShown(list[i])) return list[i];
       if (!hidden) hidden = list[i];
     }
-    if (hidden) return hidden;
     var main = document.querySelector('[role="main"]');
     if (!main) return null;
     var heads = main.querySelectorAll('h2');
     for (i = 0; i < heads.length; i++) {
       if (inInboxList(heads[i])) continue;
       if (heads[i].closest && heads[i].closest('tr.zA, [role="dialog"], [contenteditable="true"]')) continue;
-      if (isShown(heads[i]) || !hidden) return heads[i];
+      if (isShown(heads[i])) return heads[i];
     }
     return null;
+  }
+  function paneHasNoConversation() {
+    var main = document.querySelector('[role="main"]');
+    if (!main || !main.querySelectorAll) return false;
+    var nodes = main.querySelectorAll('div, span, td');
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (!n || n.children.length) continue;
+      if (!/^\s*No conversations selected\.?\s*$/i.test(n.textContent || '')) continue;
+      if (isShown(n)) return true;
+    }
+    return false;
+  }
+  function threadAnchorGone(root) {
+    if (paneHasNoConversation()) return true;
+    if (!root || !root.isConnected) return true;
+    if (root.hidden || (root.closest && root.closest('[hidden], [aria-hidden="true"]'))) return true;
+    if (!root.getBoundingClientRect) return true;
+    var r = root.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return true;
+    return false;
+  }
+  function dropClosedThreadBars() {
+    dropNode(document.getElementById('ss-intel-bar'));
+    dropThreadIntelBars();
+    if (sumGeo) {
+      sumGeo.root = null;
+      sumGeo.subj = null;
+      sumGeo.pane = null;
+      sumGeo.dy = null;
+    }
   }
   function threadHasMessages(n) {
     return !!(
@@ -5653,6 +5684,7 @@
       }
     }
     if (root && isOffTargetSurface(root) && !threadHasMessages(root)) return null;
+    if (threadAnchorGone(root)) return null;
     return root || null;
   }
   function isFullMessageView() {
@@ -8024,7 +8056,11 @@
     return level === 'ss-short' || level === 'ss-min' ? 18 : 36;
   }
   function placeSumBar(bar, root, full) {
-    if (!bar || !root || !root.isConnected) return;
+    if (!bar) return;
+    if (threadAnchorGone(root)) {
+      dropClosedThreadBars();
+      return;
+    }
     var g = sumGeo;
     var de = document.documentElement;
     var subj = threadSubjectIn(root);
@@ -8151,14 +8187,18 @@
       g.dy = topAbs - pr.top;
       g.right = Math.max(0, Math.round(de.clientWidth - rightEdge + 8));
     }
-    bar.style.top = Math.round((pr.top + g.dy) / BAR_ZOOM[barSizeValue()]) + 'px';
+    var topPx = Math.round((pr.top + g.dy) / BAR_ZOOM[barSizeValue()]);
+    if (!ok || topPx <= 0) {
+      dropClosedThreadBars();
+      return;
+    }
+    bar.style.top = topPx + 'px';
     bar.style.right = Math.round(g.right / BAR_ZOOM[barSizeValue()]) + 'px';
     if (rightEdge - leftEdge > 80) {
       var clampW = Math.max(120, Math.round(rightEdge - leftEdge - 16));
       bar.style.maxWidth = clampW + 'px';
     }
-    if (bar.querySelector('.ss-intel-card')) bar.style.visibility = '';
-    else bar.style.visibility = ok ? '' : 'hidden';
+    bar.style.visibility = bar.querySelector('.ss-intel-card') ? 'visible' : 'hidden';
   }
   function scheduleSumPlace(full) {
     var g = sumGeo;
@@ -8170,7 +8210,12 @@
       var f = !!g.needFull;
       g.needFull = false;
       var bar = document.getElementById('ss-intel-bar');
-      if (bar && g.root) placeSumBar(bar, g.root, f);
+      if (!bar) return;
+      if (threadAnchorGone(g.root)) {
+        dropClosedThreadBars();
+        return;
+      }
+      placeSumBar(bar, g.root, f);
     };
     g.raf = 1;
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
@@ -8307,7 +8352,7 @@
     for (var j = 0; j < hosts.length; j++) if (!hosts[j].querySelector('.ss-intel-msg')) dropNode(hosts[j]);
   }
   function clearSumBarForNav(fromClick) {
-    if (!summaryMode() || isPaused()) return;
+    if (isPaused()) return;
     var bar = document.getElementById('ss-intel-bar');
     if (!bar) {
       var tb = threadIntelBars();
@@ -8340,8 +8385,7 @@
     } catch (eRoot) {
       sumNavClearedRoot = null;
     }
-    dropNode(bar);
-    dropThreadIntelBars();
+    dropClosedThreadBars();
   }
   function sumNavBlocks(root) {
     if (!sumNavHold) return false;
@@ -8402,7 +8446,7 @@
       'click',
       function (ev) {
         try {
-          if (!summaryMode() || isPaused()) return;
+          if (isPaused()) return;
           var t = ev.target;
           if (!t || !t.closest) return;
           if (t.closest('#ss-intel-bar, #ss-hwy-c411-panel, #ss-ss-callout')) return;
@@ -8549,8 +8593,8 @@
       dropThreadIntelBars();
       return;
     }
-    if (!root) {
-      dropNode(document.getElementById('ss-intel-bar'));
+    if (!root || threadAnchorGone(root)) {
+      dropClosedThreadBars();
       clearIntel(document);
       if (lookupMcNum) paintMcLookupBar();
       return;
@@ -9779,12 +9823,12 @@
         return;
       }
       var root = openThreadRoot();
-      if (root) {
+      if (root && !threadAnchorGone(root)) {
         processRoot(root);
         applyUiMode();
         pruneIdleMc(root);
       } else {
-        dropNode(document.getElementById('ss-intel-bar'));
+        dropClosedThreadBars();
         clearIntel(document);
         pruneIdleMc(null);
         if (lookupMcNum) paintMcLookupBar();
