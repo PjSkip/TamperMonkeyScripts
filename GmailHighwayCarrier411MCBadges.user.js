@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.11.1
+// @version      2026.50.12.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -1128,17 +1128,27 @@
     if (!n) return false;
     var own = loadIgnoreList();
     if (own.indexOf(n) >= 0) return true;
+    var memo = typeof memoTask === 'function' ? memoTask() : null;
+    if (memo) {
+      if (!memo.ign) memo.ign = new Map();
+      if (memo.ign.has(n)) return memo.ign.get(n);
+    }
+    var hit = false;
     for (var i = 0; i < own.length; i++) {
       if (own[i].length <= n.length || own[i].indexOf(n) !== 0) continue;
       var host = typeof openThreadRoot === 'function' ? openThreadRoot() : null;
       var sn = (host || document).querySelectorAll('.iA.g6, .y2');
       for (var k = 0; k < sn.length; k++) {
         var t = String(sn[k].textContent || '').replace(/[\s\u2026.]+$/, '');
-        if (t.slice(-n.length) === n && !/\d$/.test(t.slice(0, -n.length))) return true;
+        if (t.slice(-n.length) === n && !/\d$/.test(t.slice(0, -n.length))) {
+          hit = true;
+          break;
+        }
       }
       break;
     }
-    return false;
+    if (memo && memo.ign) memo.ign.set(n, hit);
+    return hit;
   }
   function copyMcText(mc) {
     var n = normMc(mc);
@@ -5448,6 +5458,8 @@
         '[contenteditable="true"], [g_editable="true"], div.Am.Al, div.editable, ' +
         '[aria-label="Message Body"], [aria-label="Message body"], ' +
         '[role="dialog"], [role="navigation"], nav, aside, ' +
+        '[role="textbox"][g_editable="true"], [role="textbox"][aria-label="Message Body"], ' +
+        '[role="textbox"][aria-label="Message body"], .nH.Hd, ' +
         '.nH.oy8, .aeN, .bkK, .dw, .nH.PS, #compose-dialog, #reply-editor, #chat-box'
     );
   }
@@ -5464,6 +5476,8 @@
         el.closest('.h7') ||
         el.closest('div.kv') ||
         el.closest('.adn') ||
+        el.closest('.gs') ||
+        el.closest('[data-legacy-message-id]') ||
         el.closest('.ii.gt') ||
         el.closest('div.a3s') ||
         el.closest('.iA.g6'))
@@ -5517,7 +5531,7 @@
   var taskMemo = null;
   function memoTask() {
     if (!taskMemo) {
-      taskMemo = { root: undefined, tids: new Map(), shown: new Map() };
+      taskMemo = { root: undefined, tids: new Map(), shown: new Map(), ign: new Map(), msgs: new Map() };
       var clear = function () {
         taskMemo = null;
       };
@@ -5551,7 +5565,8 @@
         n.querySelector &&
         (n.querySelector('.h7') ||
           n.querySelector('.adn.ads') ||
-          n.querySelector('div.kv .iA.g6'));
+          n.querySelector('div.kv .iA.g6') ||
+          n.querySelector('.gs div.a3s, .gs .iA.g6, [data-legacy-message-id] div.a3s'));
       if (hasMsg) best = n;
       var listRows = n.querySelectorAll && n.querySelectorAll('tr.zA');
       if (listRows && listRows.length > 1) break;
@@ -5764,7 +5779,8 @@
       node.closest('div.kv') ||
       node.closest('.adn') ||
       node.closest('.adf') ||
-      node.closest('.gs')
+      node.closest('.gs') ||
+      node.closest('[data-legacy-message-id]')
     );
   }
   function inInboxList(el) {
@@ -6033,23 +6049,49 @@
     if (msg.classList && (msg.classList.contains('kv') || msg.classList.contains('kQ'))) return false;
     return false;
   }
+  var MSG_NODE_SEL = '.h7, div.kv, .adn.ads, .gs, [data-legacy-message-id], [data-message-id]';
+  function isThreadMessageEl(el) {
+    if (!el || !el.matches || inInboxList(el)) return false;
+    if (el.matches('.h7, div.kv, .adn.ads')) return true;
+    if (!el.matches('.gs, [data-legacy-message-id], [data-message-id]')) return false;
+    return !!(
+      el.querySelector &&
+      el.querySelector('div.a3s, div.ii.gt, .iA.g6, span.gD, [email], tr.acZ')
+    );
+  }
+  function collectThreadMessages(root) {
+    if (!root || !root.querySelectorAll) return [];
+    var memo = memoTask();
+    if (memo.msgs && memo.msgs.has(root)) return memo.msgs.get(root).slice();
+    var raw = root.querySelectorAll(MSG_NODE_SEL);
+    var out = [];
+    var i;
+    for (i = 0; i < raw.length; i++) {
+      var eln = raw[i];
+      if (!isThreadMessageEl(eln)) continue;
+      var nested = false;
+      var p = eln.parentElement;
+      while (p && p !== root) {
+        if (isThreadMessageEl(p)) {
+          nested = true;
+          break;
+        }
+        p = p.parentElement;
+      }
+      if (!nested) out.push(eln);
+    }
+    if (memo.msgs) memo.msgs.set(root, out);
+    return out.slice();
+  }
   function expandedMessages(root) {
     if (!root || !root.querySelectorAll) return [];
     var out = [];
-    var list = root.querySelectorAll('.h7, div.kv');
+    var list = collectThreadMessages(root);
     var i;
     for (i = 0; i < list.length; i++) {
       if (isExpandedMsg(list[i])) out.push(list[i]);
     }
     if (out.length) return out;
-    list = root.querySelectorAll('.adn.ads');
-    for (i = 0; i < list.length; i++) {
-      if (isShown(list[i])) out.push(list[i]);
-    }
-    if (out.length) return out;
-    list = root.querySelectorAll('.h7');
-    if (list.length) return [list[list.length - 1]];
-    list = root.querySelectorAll('.adn.ads');
     if (list.length) return [list[list.length - 1]];
     return out;
   }
@@ -6066,7 +6108,7 @@
   }
   function threadMessageNodes(root) {
     if (!root || !root.querySelectorAll) return [];
-    var list = root.querySelectorAll('.h7, div.kv');
+    var list = collectThreadMessages(root);
     var n = list.length;
     var depth = messageWindowDepth();
     var start = n > depth ? n - depth : 0;
@@ -7160,8 +7202,21 @@
     if (!hit || hit.login || hit.error) return;
     st.fg = hit;
   }
-  function fillMsgBar(bar, msg, mcs, rateAmt) {
-    mcs = uniqMcs(mcs);
+  function fillMsgBar(bar, msg, mcs, rateAmt, keepIgnored) {
+    if (keepIgnored) {
+      var kept = [];
+      var seenK = {};
+      var ki;
+      for (ki = 0; ki < (mcs || []).length; ki++) {
+        var km = normMc(mcs[ki]);
+        if (!km || seenK[km]) continue;
+        seenK[km] = true;
+        kept.push(km);
+      }
+      mcs = kept;
+    } else {
+      mcs = uniqMcs(mcs);
+    }
     var hi;
     for (hi = 0; hi < mcs.length; hi++) hydrateFgFromCache(mcs[hi]);
     var sig = mcs
@@ -7300,7 +7355,20 @@
         rate = rateForBarMessage(msg, senderRateMap(openThreadRoot()));
       }
     } catch (eRate) {}
-    fillMsgBar(bar, msg, [lookupMcNum], rate);
+    fillMsgBar(bar, msg, [lookupMcNum], rate, true);
+    var err = lookupPop.querySelector('.ss-lu-err');
+    var card = bar.querySelector('.ss-intel-card');
+    if (err) {
+      if (!card) err.textContent = 'Lookup did not return a carrier card.';
+      else {
+        var st = mcStore[lookupMcNum] || {};
+        var hwy = st.hwy || {};
+        var fg = st.fg || {};
+        if (hwy.login || fg.login) err.textContent = 'Sign in to finish this lookup.';
+        else if (hwy.error || fg.error) err.textContent = 'Lookup failed. Try again.';
+        else err.textContent = '';
+      }
+    }
     fitLookupPop();
   }
   function submitMcLookup(raw) {
@@ -7472,7 +7540,7 @@
   // style): right edge = pane's right edge (minus its scrollbar), top = just under whatever sits above
   // the thread inside the pane (the toolbar row). Recomputed on resize, scroll, pane resize and repaint
   // (rAF-batched; no polling).
-  var sumGeo = { root: null, subj: null, pane: null, dy: null, right: 0, contentTop: null, needFull: false, thread: '', raf: 0, wired: false, ro: null };
+  var sumGeo = { root: null, subj: null, pane: null, dy: null, right: 0, contentTop: null, needFull: false, thread: '', raf: 0, wired: false, ro: null, freeKey: '', freeTop: null };
   function sumFindPane(root, subj) {
     var n = subj || root;
     var de = document.documentElement;
@@ -7528,16 +7596,35 @@
   }
   // Scan upward from yFrom: the highest y with nothing in [x0, x1] on any row between it and yFrom.
   function sumScanFreeTop(x0, x1, yFrom, yMin) {
+    var key =
+      Math.round(x0) +
+      ':' +
+      Math.round(x1) +
+      ':' +
+      Math.round(yFrom) +
+      ':' +
+      Math.round(yMin) +
+      ':' +
+      String(location.hash || '');
+    if (sumGeo.freeKey === key && sumGeo.freeTop != null) return sumGeo.freeTop;
     var y;
     var x;
     var last = yFrom;
     var vh = document.documentElement.clientHeight;
-    for (y = Math.min(yFrom, vh - 2); y >= Math.max(yMin, 1); y -= 3) {
-      for (x = x0; x <= x1; x += 22) {
-        if (sumPointHasContent(x, y)) return last;
+    // Coarser steps than the old 3px/22px grid: same placement band, far fewer layout hits
+    // on long threads and multi-tab Gmail.
+    for (y = Math.min(yFrom, vh - 2); y >= Math.max(yMin, 1); y -= 8) {
+      for (x = x0; x <= x1; x += 36) {
+        if (sumPointHasContent(x, y)) {
+          sumGeo.freeKey = key;
+          sumGeo.freeTop = last;
+          return last;
+        }
       }
       last = y;
     }
+    sumGeo.freeKey = key;
+    sumGeo.freeTop = last;
     return last;
   }
   // Horizontal bounds of the reading column: the widest ancestor of the subject that starts at (or left of)
@@ -7594,7 +7681,11 @@
     var subj = root.querySelector('h2.hP');
     var tkey = sumThreadKey(root);
     if (full || g.root !== root || g.subj !== subj || g.thread !== tkey || (g.pane && !g.pane.isConnected)) {
-      if (g.root !== root || g.thread !== tkey || (g.pane && !g.pane.isConnected)) g.contentTop = null;
+      if (g.root !== root || g.thread !== tkey || (g.pane && !g.pane.isConnected)) {
+        g.contentTop = null;
+        g.freeKey = '';
+        g.freeTop = null;
+      }
       full = true;
       g.root = root;
       g.subj = subj;
@@ -10429,8 +10520,8 @@
     if (n.closest && n.closest('tr.zA')) return false;
     if (n.nodeType === 1 && isOffTargetSurface(n)) return false;
     if (n.nodeType === 1 && (n.id === 'ss-dat-rates' || n.id === 'ss-dat-rates-btn' || (n.closest && n.closest('#ss-dat-rates, #ss-dat-rates-btn')))) return false;
-    if (n.matches && n.matches('.h7, .adn, div.kv, div.a3s, h2.hP')) return true;
-    if (n.querySelector && n.querySelector('.h7, .adn, div.kv, div.a3s, h2.hP')) return true;
+    if (n.matches && n.matches('.h7, .adn, .gs, div.kv, div.a3s, h2.hP, [data-legacy-message-id]')) return true;
+    if (n.querySelector && n.querySelector('.h7, .adn, .gs, div.kv, div.a3s, h2.hP, [data-legacy-message-id]')) return true;
     if (n.childElementCount > 12) return true;
     var s = textCap(n, 500);
     return /MC/i.test(s) || /\$\s*\d/.test(s) || /\d(?:\.\d{1,2})?\s*[kK]\b/.test(s);
@@ -10498,7 +10589,7 @@
           if (
             n.nodeType === 1 &&
             n.matches &&
-            n.matches('.h7, .adn, div.a3s, div.ii.gt, div.kv, .kQ')
+            n.matches('.h7, .adn, .gs, div.a3s, div.ii.gt, div.kv, .kQ, [data-legacy-message-id]')
           ) {
             kickExpandScan();
             return;
@@ -10509,7 +10600,11 @@
             var hostMsg =
               hostEl &&
               hostEl.closest &&
-              (hostEl.closest('.h7') || hostEl.closest('div.kv') || hostEl.closest('.adn'));
+              (hostEl.closest('.h7') ||
+                hostEl.closest('div.kv') ||
+                hostEl.closest('.adn') ||
+                hostEl.closest('.gs') ||
+                hostEl.closest('[data-legacy-message-id]'));
             if (scanRoot && hostMsg && !nodeInScanMessages(hostMsg, hotMessages(scanRoot))) {
               if (hostMsg.removeAttribute) hostMsg.removeAttribute('data-ss-scanned');
               enqueueIdleMsg(hostMsg);
