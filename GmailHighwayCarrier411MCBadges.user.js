@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.14.1
+// @version      2026.50.15.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.14.1';
+  var SCRIPT_VERSION = '2026.50.15.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -5610,6 +5610,7 @@
     return best;
   }
   function findOpenThreadRoot() {
+    if (isFullMessageView()) return document.body || document.documentElement;
     var h2 = threadSubjectEl();
     var root = null;
     if (h2) {
@@ -5626,12 +5627,7 @@
       }
     }
     if (root && isOffTargetSurface(root) && !threadHasMessages(root)) return null;
-    if (root) return root;
-    if (isFullMessageView()) {
-      var full = document.querySelector('div.a3s, div.ii.gt, table.message') || document.body;
-      if (full && !inInboxList(full)) return full;
-    }
-    return null;
+    return root || null;
   }
   function isFullMessageView() {
     var q = String(location.search || '');
@@ -7925,7 +7921,8 @@
       var clampW = Math.max(120, Math.round(rightEdge - leftEdge - 16));
       bar.style.maxWidth = clampW + 'px';
     }
-    bar.style.visibility = ok ? '' : 'hidden';
+    if (bar.querySelector('.ss-intel-card')) bar.style.visibility = '';
+    else bar.style.visibility = ok ? '' : 'hidden';
   }
   function scheduleSumPlace(full) {
     var g = sumGeo;
@@ -8206,6 +8203,45 @@
     var sum = document.getElementById('ss-intel-bar');
     if (sum) scheduleSumPlace(true);
   }
+  function mcsFromRootText(root) {
+    var chunks = [];
+    function addText(node) {
+      if (!node || inInboxList(node) || isOffTargetSurface(node)) return;
+      var t = '';
+      try {
+        t = String(node.innerText || node.textContent || '');
+      } catch (eT) {}
+      if (t) chunks.push(t.slice(0, 8000));
+    }
+    if (!root) return [];
+    if (isFullMessageView()) addText(document.body);
+    else {
+      var bodies = root.querySelectorAll ? root.querySelectorAll('div.a3s, div.ii.gt, .iA.g6, blockquote, .gmail_quote') : [];
+      var i;
+      for (i = 0; i < bodies.length && chunks.join('\n').length < 30000; i++) addText(bodies[i]);
+      if (!chunks.length) addText(root);
+    }
+    try {
+      var frames = document.querySelectorAll('iframe');
+      for (var f = 0; f < frames.length; f++) {
+        var doc = null;
+        try {
+          doc = frames[f].contentDocument;
+        } catch (eF) {}
+        if (doc && doc.body) addText(doc.body);
+      }
+    } catch (eFr) {}
+    var hits = findMcMatchesJoined(chunks.join('\n'));
+    var out = [];
+    var seen = {};
+    for (var h = 0; h < hits.length; h++) {
+      var mc = hits[h] && hits[h].mc;
+      if (!mc || seen[mc] || shouldIgnore(mc)) continue;
+      seen[mc] = true;
+      out.push(mc);
+    }
+    return out;
+  }
   function paintBar() {
     syncModeClass();
     if (isPaused()) return;
@@ -8300,11 +8336,25 @@
       sumItems = sumItems.filter(function (it) {
         return !threadCutSnippetMc(it.mc);
       });
+      if (!sumItems.length) {
+        var harvested = mcsFromRootText(root);
+        var hi;
+        for (hi = 0; hi < harvested.length; hi++) {
+          sumItems.push({
+            mc: harvested[hi],
+            msg: msgs[msgs.length - 1] || root,
+            rate: null,
+            pos: msgs[msgs.length - 1] || root,
+            pk: hi
+          });
+        }
+      }
       // 2026.50.2.8: 2+ distinct carrier MCs in this thread -> per-email bars (like "Per-email badges"),
       // no summary bar. 0 or 1 -> the single summary bar as before.
       var multiCarrier = sumItems.length >= 2;
       if (multiCarrier) {
         dropNode(document.getElementById('ss-intel-bar'));
+        var paintedMulti = 0;
         for (var pm = 0; pm < perMsgMcs.length; pm++) {
           var pmsg = perMsgMcs[pm].msg;
           var pmcs = perMsgMcs[pm].mcs.filter(function (mc) {
@@ -8326,6 +8376,11 @@
           fillMsgBar(pbar, pmsg, pmcs, rateForBarMessage(pmsg, rateMap));
           pbar._ssNav = { key: sumThreadKey(root), hash: String(location.hash || '') };
           keep.push(pbar);
+          paintedMulti++;
+        }
+        if (!paintedMulti) {
+          var fallbackBar = paintSummaryBar(root, sumItems, latestOutsideSender(root));
+          if (fallbackBar) keep.push(fallbackBar);
         }
       } else {
         var sumBar = paintSummaryBar(root, sumItems, latestOutsideSender(root));
@@ -10701,8 +10756,15 @@
           return;
         }
         if (m.attributeName === 'aria-hidden') {
-          schedule();
-          return;
+          if (
+            tgt &&
+            tgt.closest &&
+            tgt.closest('.adn, .gs, .h7, div.kv, [data-legacy-message-id], div.a3s')
+          ) {
+            schedule();
+            return;
+          }
+          continue;
         }
         continue;
       }
