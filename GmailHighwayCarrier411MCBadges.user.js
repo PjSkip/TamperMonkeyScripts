@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.28.1
+// @version      2026.50.29.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -35,10 +35,10 @@
 (function () {
   'use strict';
   var CACHE_KEY = 'hwy_mc_cache_v10';
-  var C411_CACHE_KEY = 'c411_fg_cache_v4';
+  var C411_CACHE_KEY = 'c411_fg_cache_v5';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.28.1';
+  var SCRIPT_VERSION = '2026.50.29.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -425,6 +425,17 @@
       'white-space:pre-wrap;pointer-events:none;' +
       'box-shadow:0 1px 2px rgba(60,64,67,.16),0 8px 20px rgba(60,64,67,.18);}' +
       '.ss-fast-tip .ss-tip-hwy{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:4px;background:#fbf0da;color:#202124;font-weight:600;}' +
+      '.ss-auth-card{position:fixed;z-index:2147483646;pointer-events:none;background:#ffffff;color:#1f2328;border:1px solid #dadce0;border-radius:10px;padding:11px 14px;font:400 11.5px/1.5 Roboto,Arial,sans-serif;box-shadow:0 6px 18px rgba(60,64,67,.18);max-width:470px;white-space:normal;text-align:left;box-sizing:border-box;}' +
+      '.ss-auth-card .ss-auth-head{font-weight:700;margin:0 0 4px;font-size:12px;line-height:1.4;}' +
+      '.ss-auth-card .ss-auth-head.ss-auth-bad{color:#b91c1c;}' +
+      '.ss-auth-card .ss-auth-head.ss-auth-ok{color:#1a6d38;}' +
+      '.ss-auth-card .ss-auth-line{color:#1f2328;}' +
+      '.ss-auth-card .ss-auth-line b{font-weight:700;}' +
+      '.ss-auth-card .ss-auth-foot{color:#5f6368;margin-top:6px;font-size:11px;border-top:1px solid #e5e7eb;padding-top:5px;}' +
+      '.ss-auth-card .ss-auth-url{color:#1a73e8;font-weight:600;}' +
+      '.ss-auth-card .ss-auth-caret{position:absolute;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;}' +
+      '.ss-auth-card.ss-auth-below .ss-auth-caret{top:-6px;border-bottom:6px solid #ffffff;}' +
+      '.ss-auth-card.ss-auth-above .ss-auth-caret{bottom:-6px;border-top:6px solid #ffffff;}' +
       '#ss-hwy-c411-panel .ss-lu-row{display:flex;gap:6px;align-items:center;margin-top:10px;}' +
       '#ss-hwy-c411-panel .ss-lu-row input{flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid #c5ced6;border-radius:6px;font:12px inherit;}' +
       '#ss-hwy-c411-panel .ss-lu-row button{height:28px;padding:0 10px;border:0;border-radius:6px;background:#1a73e8;color:#fff;font:700 12px inherit;cursor:pointer;}' +
@@ -3055,44 +3066,58 @@
     var m = String(html || '').match(/MAINTAINED[\s\S]{0,80}?\d+\s+YEARS?(?:\s+\d+\s+MONTHS?)?\s*\(([A-Za-z]+\s+\d{1,2},\s+\d{4})\)/i) ||
       String(plain || '').match(/MAINTAINED[\s\S]{0,80}?\d+\s+YEARS?(?:\s+\d+\s+MONTHS?)?\s*\(([A-Za-z]+\s+\d{1,2},\s+\d{4})\)/i);
     if (m) maintained.since = m[1].replace(/\s+/g, ' ').trim();
+    if (maintained && !maintained.since) {
+      var ai = String(html || '').search(/class\s*=\s*["'][^"']*\binsauth\b|Operating Authority/i);
+      var slice = ai >= 0 ? String(html || '').slice(ai, ai + 2500) : '';
+      var sm = slice.match(/(?:COMMON\s+)?ACTIVE\s+SINCE[\s\S]{0,180}?((?:JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s+\d{1,2},?\s+\d{4})/i);
+      if (sm) maintained.since = sm[1].replace(/\s+/g, ' ').trim();
+    }
     return maintained;
+  }
+  function c411SnapLines(tdHtml) {
+    var parts = String(tdHtml || '').split(/<br\s*\/?>/i);
+    var lines = [];
+    var i;
+    for (i = 0; i < parts.length; i++) {
+      var t = stripHtml(parts[i]).replace(/\s+/g, ' ').trim();
+      if (!t || /^STREET VIEW$/i.test(t) || /^(BUSINESS|MAIL)\s+ADDRESS$/i.test(t)) continue;
+      lines.push(t);
+    }
+    if (!lines.length) return null;
+    var phone = '';
+    var addr = [];
+    for (i = 1; i < lines.length; i++) {
+      if (/^PHONE\b/i.test(lines[i])) phone = lines[i].replace(/^PHONE\s*/i, '').trim();
+      else addr.push(lines[i]);
+    }
+    return { name: lines[0], address: addr.join(', '), phone: phone };
   }
   function c411ContactSnaps(html) {
     var src = String(html || '');
-    var i = src.search(/name=["']contactchangealert["']|Contact Change History/i);
-    if (i < 0) return [];
-    var slice = src.slice(i, i + 24000);
-    var end = slice.slice(24).search(/<a\s+name=/i);
-    if (end >= 0) slice = slice.slice(0, end + 24);
-    var text = slice.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(?:p|div|tr|h\d|li)>/gi, '\n').replace(/<[^>]+>/g, ' ');
-    var lines = text.split(/\n+/).map(function (ln) {
-      return ln.replace(/\s+/g, ' ').trim();
-    }).filter(Boolean);
+    var mark = src.match(/<a\b[^>]*\bname=["']?contactchangealert["']?[^>]*>/i);
+    if (!mark) mark = src.match(/<h2[^>]*>\s*FMCSA Authority Data Contact Change History\s*<\/h2>/i);
+    if (!mark || mark.index < 0) return [];
+    var slice = src.slice(mark.index, mark.index + 60000);
+    var tail = slice.slice(mark[0].length);
+    var end = tail.search(/<a\b[^>]*\bname=/i);
+    if (end >= 0) slice = slice.slice(0, mark[0].length + end);
+    var hits = [];
+    var re = /<strong[^>]*>\s*(\d+)\.\s*([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4})\s*<\/strong>/gi;
+    var hit;
+    while ((hit = re.exec(slice))) hits.push({ date: hit[2].replace(/\s+/g, ' ').trim(), at: hit.index + hit[0].length });
     var snaps = [];
-    var cur = null;
     var n;
-    for (n = 0; n < lines.length; n++) {
-      var dm = lines[n].match(/^(\d{1,2})\.\s*([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\s*(.*)$/);
-      if (dm) {
-        if (cur) snaps.push(cur);
-        cur = { date: dm[2].replace(/\s+/g, ' ').trim(), name: String(dm[3] || '').trim(), address: '', phone: '', lines: [] };
-        continue;
-      }
-      if (!cur) continue;
-      if (/^(NO )?RECENT CONTACT CHANGES\b|^Safety Rating\b|^Operating Authority\b/i.test(lines[n])) {
-        snaps.push(cur);
-        cur = null;
-        break;
-      }
-      if (/^PHONE\b/i.test(lines[n])) cur.phone = lines[n].replace(/^PHONE\s*/i, '').trim();
-      else if (!cur.name) cur.name = lines[n];
-      else cur.lines.push(lines[n]);
+    for (n = 0; n < hits.length; n++) {
+      var block = slice.slice(hits[n].at, n + 1 < hits.length ? hits[n + 1].at : slice.length);
+      var biz = block.search(/<strong[^>]*>\s*BUSINESS\s+ADDRESS\s*<\/strong>/i);
+      var rest = biz >= 0 ? block.slice(biz) : block;
+      var rowEnd = rest.search(/<\/tr>/i);
+      if (rowEnd >= 0) rest = rest.slice(rowEnd + 5);
+      var td = rest.match(/<td\b[^>]*\bvalign\s*=\s*["']?top["']?[^>]*>([\s\S]*?)<\/td>/i);
+      var parsed = td ? c411SnapLines(td[1]) : null;
+      if (!parsed) continue;
+      snaps.push({ date: hits[n].date, name: parsed.name, address: parsed.address, phone: parsed.phone });
     }
-    if (cur) snaps.push(cur);
-    snaps.forEach(function (s) {
-      s.address = s.lines.join(', ');
-      delete s.lines;
-    });
     snaps.sort(function (a, b) {
       var da = parseAuthDate(a.date);
       var db = parseAuthDate(b.date);
@@ -5055,6 +5080,84 @@
     },
     true
   );
+  var authAgeCard = null;
+  function hideAuthAgeCard() {
+    if (authAgeCard && authAgeCard.parentNode) authAgeCard.parentNode.removeChild(authAgeCard);
+    authAgeCard = null;
+  }
+  function authBoldLine(label, rest) {
+    var row = el('div', 'ss-auth-line');
+    row.appendChild(el('b', '', label));
+    row.appendChild(document.createTextNode(rest));
+    return row;
+  }
+  function showAuthAgeCard(anchor, fg, mc) {
+    if (!anchor || !fg) return;
+    hideFastTip();
+    hideAuthAgeCard();
+    var card = el('div', 'ss-auth-card');
+    var underYears = Number(loadThresh().authAgeYears);
+    if (!isFinite(underYears) || underYears < 0) underYears = 1;
+    var months = fg.effectiveMonths != null && fg.effectiveMonths !== '' ? Number(fg.effectiveMonths) : Number(fg.authMonths);
+    var underAge = months != null && !isNaN(months) && months < underYears * 12;
+    var head = el('div', 'ss-auth-head ' + (fg.majorChange5y || underAge ? 'ss-auth-bad' : 'ss-auth-ok'));
+    if (fg.majorChange5y) head.textContent = '\u26a0 Major change within 5 years';
+    else if (underAge) {
+      var yr = String(underYears);
+      head.textContent = '\u26a0 Authority under ' + yr + ' year' + (Number(underYears) === 1 ? '' : 's');
+    } else head.textContent = '\u2713 Clean authority (no major changes in 5 years)';
+    card.appendChild(head);
+    var ch = fg.nameChange;
+    if (ch && ch.date) {
+      card.appendChild(authBoldLine('Renamed ', authDateShort(ch.date) + ': ' + ch.fromName + ' \u2192 ' + ch.toName));
+    }
+    var dates = el('div', 'ss-auth-line');
+    var wrote = false;
+    if (fg.startedDate) {
+      dates.appendChild(el('b', '', 'DOT started: '));
+      dates.appendChild(document.createTextNode(authDateShort(fg.startedDate)));
+      wrote = true;
+    }
+    if (fg.authSince) {
+      if (wrote) dates.appendChild(document.createTextNode(' \u00b7 '));
+      dates.appendChild(el('b', '', 'MC active since: '));
+      var age = authAgeShort(fg.authMonths);
+      dates.appendChild(document.createTextNode(authDateShort(fg.authSince) + (age ? ' (' + age + ')' : '')));
+      wrote = true;
+    }
+    if (wrote) card.appendChild(dates);
+    if ((fg.addrChanges || 0) > 0 || (fg.phoneChanges || 0) > 0) {
+      var ac = fg.addrChanges || 0;
+      var pc = fg.phoneChanges || 0;
+      card.appendChild(authBoldLine('Authority history: ', ac + ' address change' + (ac === 1 ? '' : 's') + ', ' + pc + ' phone change' + (pc === 1 ? '' : 's')));
+    }
+    var dirty = !!(fg.majorChange5y || fg.nameChange || fg.addrChanges || fg.phoneChanges);
+    var hash = dirty ? '#contactchangealert' : '#authority';
+    var foot = el('div', 'ss-auth-foot');
+    foot.appendChild(document.createTextNode('Click pill \u2192 opens '));
+    foot.appendChild(el('span', 'ss-auth-url', 'carrier411.com/manager/companydetail.cfm?docket=' + docketFromMc(mc) + hash));
+    card.appendChild(foot);
+    var caret = el('span', 'ss-auth-caret');
+    card.appendChild(caret);
+    (document.body || document.documentElement).appendChild(card);
+    var r = anchor.getBoundingClientRect();
+    var cardW = card.offsetWidth || 280;
+    var cardH = card.offsetHeight || 80;
+    var below = r.bottom + 10 + cardH <= window.innerHeight - 8 || r.top < cardH + 16;
+    card.classList.add(below ? 'ss-auth-below' : 'ss-auth-above');
+    var top = below ? r.bottom + 10 : Math.max(8, r.top - cardH - 10);
+    if (top + cardH > window.innerHeight - 8) top = Math.max(8, window.innerHeight - cardH - 8);
+    var left = r.left;
+    if (left + cardW > window.innerWidth - 8) left = Math.max(8, window.innerWidth - cardW - 8);
+    if (left < 8) left = 8;
+    card.style.left = Math.round(left) + 'px';
+    card.style.top = Math.round(top) + 'px';
+    var caretLeft = r.left + r.width / 2 - left - 6;
+    if (caretLeft < 12) caretLeft = 12;
+    if (caretLeft > cardW - 20) caretLeft = cardW - 20;
+    caret.style.left = Math.round(caretLeft) + 'px';
+    authAgeCard = card;
+  }
   function bindHoverTip(el, text) {
     if (!el) return el;
     el._ssTip = text || '';
@@ -5073,6 +5176,7 @@
     'scroll',
     function () {
       if (connTipAnchor) hideConnTip();
+      hideAuthAgeCard();
       if (tipAnchorStillHot()) return;
       hideFastTip();
     },
@@ -5772,7 +5876,7 @@
       var redUnder = Number(loadThresh().authAgeYears);
       if (!isFinite(redUnder) || redUnder < 0) redUnder = 1;
       var ageCls = (months != null && months !== '' && Number(months) < redUnder * 12) || state.fg.majorChange5y ? 'hwy-mc-fail' : 'hwy-mc-pass';
-      var agePill = addPill(c411Hit, ageCls, ageTxt, authAgeTip(state.fg));
+      var agePill = addPill(c411Hit, ageCls, ageTxt);
       var dirty = !!(state.fg.majorChange5y || state.fg.nameChange || state.fg.addrChanges || state.fg.phoneChanges);
       var ageLink = document.createElement('a');
       ageLink.className = agePill.className;
@@ -5782,7 +5886,10 @@
       ageLink.target = '_blank';
       ageLink.rel = 'noopener noreferrer';
       ageLink.setAttribute('data-ss-auth-age', '1');
-      bindHoverTip(ageLink, authAgeTip(state.fg));
+      ageLink.addEventListener('mouseenter', function () {
+        showAuthAgeCard(ageLink, state.fg, mc);
+      });
+      ageLink.addEventListener('mouseleave', hideAuthAgeCard);
       ageLink.addEventListener('click', function (ev) {
         ev.stopPropagation();
       });
