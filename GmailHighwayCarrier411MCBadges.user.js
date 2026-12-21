@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.12.1
+// @version      2026.50.13.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.11.1';
+  var SCRIPT_VERSION = '2026.50.13.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -1884,7 +1884,7 @@
   function findGmailThreadId(node) {
     var start = node;
     if (node && node.querySelector) {
-      var h2s = node.querySelectorAll('h2.hP');
+      var h2s = node.querySelectorAll('h2.hP, h2[data-thread-perm-id], h2[data-legacy-thread-id]');
       var i;
       for (i = 0; i < h2s.length; i++) {
         if (isShown(h2s[i])) {
@@ -5460,7 +5460,7 @@
         '[role="dialog"], [role="navigation"], nav, aside, ' +
         '[role="textbox"][g_editable="true"], [role="textbox"][aria-label="Message Body"], ' +
         '[role="textbox"][aria-label="Message body"], .nH.Hd, ' +
-        '.nH.oy8, .aeN, .bkK, .dw, .nH.PS, #compose-dialog, #reply-editor, #chat-box'
+        '.nH.oy8, .aeN, .bkK, .dw, #compose-dialog, #reply-editor, #chat-box'
     );
   }
   function isIntendedMailSurface(el) {
@@ -5472,7 +5472,7 @@
     if (el.closest && el.closest('tr.zA')) return false;
     return !!(
       el.closest &&
-      (el.closest('h2.hP') ||
+      (el.closest('h2.hP, h2[data-thread-perm-id], h2[data-legacy-thread-id]') ||
         el.closest('.h7') ||
         el.closest('div.kv') ||
         el.closest('.adn') ||
@@ -5490,7 +5490,16 @@
     for (i = 0; i < nodes.length; i++) {
       var n = nodes[i];
       if (!n || n.id === 'ss-intel-bar' || (n.closest && n.closest('#ss-intel-bar, #ss-mc-lookup-pop'))) continue;
-      if (isIntendedMailSurface(n)) continue;
+      if (
+        isIntendedMailSurface(n) &&
+        !(
+          n.closest &&
+          n.closest('[contenteditable="true"], [g_editable="true"], #compose-dialog, #reply-editor') &&
+          !(n.closest('#ss-mc-lookup-pop, #ss-hwy-c411-panel, #ss-intel-bar'))
+        )
+      ) {
+        continue;
+      }
       try {
         if (n.classList && n.classList.contains('hwy-mc-wrap')) {
           try {
@@ -5545,38 +5554,77 @@
     if (memo.root === undefined || (memo.root && !memo.root.isConnected)) memo.root = findOpenThreadRoot();
     return memo.root;
   }
-  function findOpenThreadRoot() {
-    var h2s = document.querySelectorAll('h2.hP');
+  var THREAD_SUBJ_SEL = 'h2.hP, h2[data-thread-perm-id], h2[data-legacy-thread-id]';
+  function threadSubjectIn(root) {
+    if (!root || !root.querySelector) return null;
+    return root.querySelector(THREAD_SUBJ_SEL);
+  }
+  function threadSubjectEl() {
+    var list = document.querySelectorAll(THREAD_SUBJ_SEL);
     var i;
-    var h2 = null;
-    for (i = 0; i < h2s.length; i++) {
-      if (isShown(h2s[i])) {
-        h2 = h2s[i];
-        break;
-      }
+    var hidden = null;
+    for (i = 0; i < list.length; i++) {
+      if (inInboxList(list[i])) continue;
+      if (isShown(list[i])) return list[i];
+      if (!hidden) hidden = list[i];
     }
-    if (!h2) return null;
-    var n = h2.parentElement;
+    if (hidden) return hidden;
+    var main = document.querySelector('[role="main"]');
+    if (!main) return null;
+    var heads = main.querySelectorAll('h2');
+    for (i = 0; i < heads.length; i++) {
+      if (inInboxList(heads[i])) continue;
+      if (heads[i].closest && heads[i].closest('tr.zA, [role="dialog"], [contenteditable="true"]')) continue;
+      if (isShown(heads[i]) || !hidden) return heads[i];
+    }
+    return null;
+  }
+  function threadHasMessages(n) {
+    return !!(
+      n &&
+      n.querySelector &&
+      (n.querySelector('.h7') ||
+        n.querySelector('.adn') ||
+        n.querySelector('div.kv .iA.g6') ||
+        n.querySelector('.gs div.a3s, .gs .iA.g6, [data-legacy-message-id] div.a3s, [data-message-id] div.a3s, div.a3s'))
+    );
+  }
+  function climbThreadRoot(start) {
+    var n = start;
     var best = null;
     while (n && n !== document.body) {
-      if (n.getAttribute && n.getAttribute('role') === 'main') break;
-      if (isOffTargetSurface(n) && n !== h2.parentElement) break;
-      var hasMsg =
-        n.querySelector &&
-        (n.querySelector('.h7') ||
-          n.querySelector('.adn.ads') ||
-          n.querySelector('div.kv .iA.g6') ||
-          n.querySelector('.gs div.a3s, .gs .iA.g6, [data-legacy-message-id] div.a3s'));
-      if (hasMsg) best = n;
+      if (n.getAttribute && n.getAttribute('role') === 'main') {
+        if (!best && threadHasMessages(n)) best = n;
+        break;
+      }
+      if (isOffTargetSurface(n) && n !== start) break;
+      if (threadHasMessages(n)) best = n;
       var listRows = n.querySelectorAll && n.querySelectorAll('tr.zA');
       if (listRows && listRows.length > 1) break;
-      var other = n.querySelectorAll && n.querySelectorAll('h2.hP');
+      var other = n.querySelectorAll && n.querySelectorAll(THREAD_SUBJ_SEL);
       if (other && other.length > 1) break;
       n = n.parentElement;
     }
-    var root = best || h2.closest('.nH.a98') || h2.closest('.nH.ao8') || h2.parentElement;
-    if (root && isOffTargetSurface(root)) return null;
-    return root;
+    return best;
+  }
+  function findOpenThreadRoot() {
+    var h2 = threadSubjectEl();
+    var root = null;
+    if (h2) {
+      root = climbThreadRoot(h2.parentElement) || h2.closest('.nH.a98') || h2.closest('.nH.ao8') || h2.parentElement;
+    }
+    if (!root || !threadHasMessages(root)) {
+      var main = document.querySelector('[role="main"]') || document.body;
+      var bodies = main.querySelectorAll('div.a3s, div.ii.gt');
+      var i;
+      for (i = 0; i < bodies.length; i++) {
+        if (inInboxList(bodies[i]) || isOffTargetSurface(bodies[i]) || !isShown(bodies[i])) continue;
+        root = climbThreadRoot(bodies[i]) || bodies[i].parentElement;
+        break;
+      }
+    }
+    if (root && isOffTargetSurface(root) && !threadHasMessages(root)) return null;
+    return root || null;
   }
   function hwyPageUrl(mc) {
     var st = mcStore[mc];
@@ -5895,7 +5943,7 @@
       }
     }
     if (!root) return out;
-    addAll(root.querySelector('h2.hP'));
+    addAll(threadSubjectIn(root));
     var msgs = expandedMessages(root);
     var j;
     for (j = 0; j < msgs.length; j++) addAll(msgs[j]);
@@ -6079,6 +6127,23 @@
         p = p.parentElement;
       }
       if (!nested) out.push(eln);
+    }
+    if (!out.length) {
+      var bodies = root.querySelectorAll('div.a3s');
+      for (i = 0; i < bodies.length; i++) {
+        var body = bodies[i];
+        if (inInboxList(body) || isOffTargetSurface(body)) continue;
+        var host =
+          (body.closest &&
+            (body.closest('[data-legacy-message-id]') ||
+              body.closest('[data-message-id]') ||
+              body.closest('.adn') ||
+              body.closest('.gs') ||
+              body.closest('.h7') ||
+              body.closest('div.kv'))) ||
+          body.parentElement;
+        if (host && out.indexOf(host) < 0) out.push(host);
+      }
     }
     if (memo.msgs) memo.msgs.set(root, out);
     return out.slice();
@@ -6965,6 +7030,7 @@
       ev.stopPropagation();
       markC411Clicked(mc);
       var fgSt = mcStore[mc];
+      var challenged = !!(fgSt && fgSt.fg && (fgSt.fg.challenge || fgSt.fg.error));
       if (fgSt && (!fgSt.fg || fgSt.fg.login || fgSt.fg.error)) {
         fgSt._gotFg = false;
         fgSt.fg = null;
@@ -6973,7 +7039,7 @@
         } catch (eLoad) {}
         ensureMc(mc);
       }
-      window.open(C411_URL + encodeURIComponent(docketFromMc(mc)), '_blank', 'noopener,noreferrer');
+      if (!challenged) window.open(C411_URL + encodeURIComponent(docketFromMc(mc)), '_blank', 'noopener,noreferrer');
     });
     paintC411Pills(c411Hit, st, mc, false);
     if (srcOn('c411')) pills.appendChild(c411Hit);
@@ -7364,8 +7430,9 @@
         var st = mcStore[lookupMcNum] || {};
         var hwy = st.hwy || {};
         var fg = st.fg || {};
-        if (hwy.login || fg.login) err.textContent = 'Sign in to finish this lookup.';
-        else if (hwy.error || fg.error) err.textContent = 'Lookup failed. Try again.';
+        var hwyOk = !!(hwy && (hwy.name || hwy.assessment || hwy.id) && !hwy.error && !hwy.login);
+        if (hwy.login || (fg.login && !hwyOk)) err.textContent = 'Sign in to finish this lookup.';
+        else if (hwy.error && !hwyOk) err.textContent = 'Lookup failed. Try again.';
         else err.textContent = '';
       }
     }
@@ -7678,7 +7745,7 @@
     if (!bar || !root || !root.isConnected) return;
     var g = sumGeo;
     var de = document.documentElement;
-    var subj = root.querySelector('h2.hP');
+    var subj = threadSubjectIn(root);
     var tkey = sumThreadKey(root);
     if (full || g.root !== root || g.subj !== subj || g.thread !== tkey || (g.pane && !g.pane.isConnected)) {
       if (g.root !== root || g.thread !== tkey || (g.pane && !g.pane.isConnected)) {
@@ -8108,7 +8175,7 @@
     learnMcsFromThread(root);
     unwrapCutSnippetBadges(root);
     var rateMap = senderRateMap(root);
-    var subjMcs = mcsInMessage(root.querySelector('h2.hP'), true);
+    var subjMcs = mcsInMessage(threadSubjectIn(root), true);
     var sumItems = [];
     var sumSeen = {};
     var perMsgMcs = [];
@@ -8994,7 +9061,7 @@
     if (!root || !root.querySelectorAll) return;
     var msgs = threadScanMessages(root);
     if (!msgs.length) msgs = hotMessages(root);
-    var nodes = root.querySelectorAll('div.a3s, div.ii.gt, h2.hP, .iA.g6');
+    var nodes = root.querySelectorAll('div.a3s, div.ii.gt, h2.hP, h2[data-thread-perm-id], .iA.g6');
     var i;
     var n = nodes.length;
     for (i = 0; i < n; i++) {
@@ -9054,7 +9121,7 @@
     return map;
   }
   function subjectRateAmount() {
-    var h = document.querySelector('h2.hP');
+    var h = threadSubjectEl();
     if (!h) return null;
     var hits = findRateMatches(h.textContent || '');
     return hits.length ? hits[0].n : null;
@@ -9132,7 +9199,7 @@
   function processRoot(root) {
     if (isPaused()) return;
     if (!root || !root.querySelectorAll) return;
-    var subj = root.querySelector('h2.hP');
+    var subj = threadSubjectIn(root);
     if (subj && !skipScanNode(subj)) {
       processScope(subj);
       wrapRatesInScope(subj);
