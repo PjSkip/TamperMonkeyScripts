@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.10.1
+// @version      2026.50.11.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.10.1';
+  var SCRIPT_VERSION = '2026.50.11.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -438,9 +438,11 @@
       '#ss-mc-lookup-pop .ss-lu-body{padding:0 10px 12px;}' +
       '#ss-mc-lookup-pop .ss-intel-msg{align-items:stretch;max-width:100%;overflow:visible;}' +
       '#ss-mc-lookup-pop .ss-intel-card{max-width:none !important;width:max-content;}' +
-      '#ss-mc-lookup-pop.ss-lu-wide .ss-intel-card,#ss-mc-lookup-pop.ss-lu-wide .ss-intel-row,' +
-      '#ss-mc-lookup-pop.ss-lu-wide .ss-intel-pills,#ss-mc-lookup-pop.ss-lu-wide .hwy-mc-hit,' +
-      '#ss-mc-lookup-pop.ss-lu-wide .hwy-c411-hit{flex-wrap:nowrap !important;}' +
+      '#ss-mc-lookup-pop.ss-lu-wide .ss-intel-msg,#ss-mc-lookup-pop.ss-lu-wide .ss-intel-card{max-width:none !important;width:max-content;}' +
+      '#ss-mc-lookup-pop.ss-lu-wide .ss-intel-card{flex-direction:row !important;flex-wrap:nowrap !important;align-items:center !important;gap:7px;}' +
+      '#ss-mc-lookup-pop.ss-lu-wide .ss-intel-row,#ss-mc-lookup-pop.ss-lu-wide .ss-intel-pills,' +
+      '#ss-mc-lookup-pop.ss-lu-wide .hwy-mc-hit,#ss-mc-lookup-pop.ss-lu-wide .hwy-c411-hit{flex-wrap:nowrap !important;}' +
+      '#ss-mc-lookup-pop.ss-lu-wide .ss-intel-row{flex:none;}' +
       '#ss-mc-lookup-pop.ss-lu-wrap .ss-intel-card{max-width:100% !important;width:auto;}' +
       '#ss-mc-lookup-pop.ss-lu-wrap .hwy-mc-hit + .hwy-c411-hit{border-left:0;padding-left:0;margin-left:0;}' +
       '#ss-hwy-c411-panel .ss-lu-row{display:flex;gap:6px;align-items:center;margin-top:8px;}' +
@@ -1137,15 +1139,6 @@
       break;
     }
     return false;
-  }
-  // Why an MC is ignored, for the settings list. '' when it is not ignored.
-  function ignoreReason(mc) {
-    var n = normMc(mc);
-    if (!n) return '';
-    var org = loadOrgTyped();
-    if (org.length && org[0] === n) return 'Your company MC';
-    if (loadIgnoreList().indexOf(n) >= 0) return 'Added by you';
-    return '';
   }
   function copyMcText(mc) {
     var n = normMc(mc);
@@ -6970,7 +6963,7 @@
     if (srcOn('hwy')) {
       lines.push('Highway: ' + (hwy.assessment || (hwy.login ? 'Sign in' : 'Pending')));
       if (hwy.fleet != null && hwy.fleet !== '') lines.push('Units: ' + hwy.fleet);
-      if (hwy.safety != null && hwy.safety !== '') lines.push('Safety: ' + hwy.safety);
+      lines.push('Safety: ' + (hwy.safety == null || hwy.safety === '' ? '?' : formatSafety(hwy.safety)));
       lines.push('Connection: ' + (connKind(hwy.connStatus) === 'connected' ? 'Connected' : 'Not connected'));
       var db = domainBadgeFor(fromAddr || '', hwy);
       if (db && db.text) lines.push('Domain: ' + db.text);
@@ -7055,7 +7048,7 @@
           stNow.hwy && stNow.hwy.dot,
           stNow.hwy && stNow.hwy.mcList
         );
-        window.__ssLastSnapshot = { mc: mc, size: blob.size, type: blob.type, text: plain, dataUrl: canvas.toDataURL('image/png') };
+        window.__ssLastSnapshot = { mc: mc, size: blob.size, type: blob.type, text: plain, lines: snapshotLines(mc, msg, fromAddr), dataUrl: canvas.toDataURL('image/png') };
         if (save || !navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof ClipboardItem !== 'function') {
           downloadSnapshot(blob, mc);
           showShareToast(b, 'Saved image');
@@ -7242,16 +7235,31 @@
         if (desktop) {
           lookupPop.style.width = 'max-content';
           var card = lookupPop.querySelector('.ss-intel-card');
-          var need = card ? Math.ceil(card.scrollWidth + 36) : 760;
+          var need = card ? Math.ceil(card.scrollWidth + 48) : 760;
           var w = Math.min(maxW, Math.max(Math.min(760, maxW), need));
           lookupPop.style.width = w + 'px';
         } else {
           lookupPop.style.width = maxW + 'px';
         }
       }
+      var nameEl = lookupPop.querySelector('.ss-intel-name');
+      var pillEl = lookupPop.querySelector('.hwy-mc-pill');
       var hwy = lookupPop.querySelector('.hwy-mc-hit');
       var c411 = lookupPop.querySelector('.hwy-c411-hit');
-      var wrapped = !!(hwy && c411 && c411.getBoundingClientRect().top > hwy.getBoundingClientRect().top + 4);
+      var wrapped = !!(
+        (nameEl && pillEl && pillEl.getBoundingClientRect().top > nameEl.getBoundingClientRect().top + 4) ||
+        (hwy && c411 && c411.getBoundingClientRect().top > hwy.getBoundingClientRect().top + 4)
+      );
+      if (desktop && wrapped && resetWidth !== false) {
+        lookupPop.classList.add('ss-lu-wide');
+        lookupPop.classList.remove('ss-lu-wrap');
+        var card2 = lookupPop.querySelector('.ss-intel-card');
+        var need2 = card2 ? Math.ceil(card2.scrollWidth + 48) : maxW;
+        lookupPop.style.width = Math.min(maxW, Math.max(need2, lookupPop.getBoundingClientRect().width)) + 'px';
+        wrapped = !!(
+          nameEl && pillEl && pillEl.getBoundingClientRect().top > nameEl.getBoundingClientRect().top + 4
+        );
+      }
       if (!desktop || wrapped) {
         lookupPop.classList.add('ss-lu-wrap');
         lookupPop.classList.remove('ss-lu-wide');
@@ -9726,7 +9734,7 @@
         el(
           'p',
           'ss-set-hint',
-          'Checks this many of the newest messages. 10 to 80. A message you open further up the thread is still checked.'
+          'Checks this many of the newest messages. 10 to 90. A message you open further up the thread is still checked.'
         )
       );
     }
