@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.52.1.2
+// @version      2026.52.1.3
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v9';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.52.1.2';
+  var SCRIPT_VERSION = '2026.52.1.3';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -6307,11 +6307,16 @@
     }
   }
   function isFullMessageView() {
-    if (!/mail\.google\.com/i.test(location.hostname)) return false;
+    var host = String(location.hostname || '');
+    var mailHost = /mail\.google\.com/i.test(host);
+    // view=lg can render the message in a sandboxed srcdoc/about:blank frame.
+    // That frame has no hostname, the parent cannot read it, and the frame must paint itself.
+    var framedBlank = window !== window.top && !host;
+    if (!mailHost && !framedBlank) return false;
     // A same-origin parent harvests this frame and paints the bar. Painting here too
     // would duplicate it. A sandboxed frame cannot be read by the parent, so it paints itself.
     if (parentMailWindowReadable()) return false;
-    if (mailSearchHasFullMessage(location.search)) return true;
+    if (mailHost && mailSearchHasFullMessage(location.search)) return true;
     if (window === window.top) return false;
     try {
       if (mailSearchHasFullMessage(window.top.location.search)) return true;
