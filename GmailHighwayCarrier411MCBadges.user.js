@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.21.1
+// @version      2026.50.22.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.21.1';
+  var SCRIPT_VERSION = '2026.50.22.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -452,8 +452,21 @@
       '#ss-hwy-c411-panel .ss-lu-err{margin:6px 0 0;color:#b91c1c;font-size:12px;}' +
       '#ss-hwy-c411-panel .ss-lu-err:empty{display:none;}' +
       '#ss-hwy-c411-panel .ss-lu-result{margin-top:8px;max-width:100%;overflow:visible;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-msg{display:inline-flex !important;width:fit-content !important;max-width:100% !important;align-items:stretch;overflow:visible;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-card{width:fit-content !important;max-width:100% !important;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-msg{display:flex !important;flex-direction:column !important;align-items:stretch !important;width:100% !important;max-width:100% !important;overflow:visible;padding:0 !important;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-card{display:flex !important;flex-direction:column !important;align-items:stretch !important;width:100% !important;max-width:100% !important;min-width:0;box-sizing:border-box;padding:6px 8px 7px;gap:4px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-row{display:flex !important;flex-wrap:nowrap !important;align-items:center;gap:4px;max-width:100%;min-width:0;overflow:visible;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-name{flex:1 1 auto;min-width:0;max-width:none !important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-mc,#ss-hwy-c411-panel .ss-lu-result .ss-intel-phone,#ss-hwy-c411-panel .ss-lu-result .ss-intel-sep,#ss-hwy-c411-panel .ss-lu-result .ss-intel-min{flex:none;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-phone{font-size:11px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-copy-btn,#ss-hwy-c411-panel .ss-lu-result .ss-share-btn{display:none !important;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-pills,#ss-hwy-c411-panel .ss-lu-result .hwy-mc-hit,#ss-hwy-c411-panel .ss-lu-result .hwy-c411-hit{display:flex !important;flex-wrap:nowrap !important;align-items:center;gap:3px;max-width:100%;min-width:0;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-pills{width:max-content;max-width:none;overflow:visible;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-hit + .hwy-c411-hit{border-left:1px solid #dadce0;padding-left:6px;margin-left:2px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-logo{width:14px;height:14px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill{height:18px;font-size:10px;line-height:16px;padding:0 5px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill.ss-verdict,#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill.ss-fgbad{height:20px;font-size:10px;line-height:18px;padding:0 6px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill[data-ss-short]{font-size:0 !important;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill[data-ss-short]::after{content:attr(data-ss-short);font-size:10px;font-weight:700;}' +
       '#ss-hwy-c411-panel .ss-lu-clear{margin-top:6px;height:24px;padding:0 8px;border:1px solid #c5ced6;border-radius:6px;background:#fff;color:#3c4043;font:600 11px inherit;cursor:pointer;}' +
       '.ss-intel-msg,.ss-intel-msg .ss-intel-card,#ss-intel-bar.ss-sum-bar,#ss-intel-bar .ss-intel-card{width:fit-content !important;max-width:100% !important;}' +
       '.ss-intel-msg{display:inline-flex !important;}' +
@@ -6104,11 +6117,11 @@
   function clearIntel(root) {
     var host = root && root.querySelectorAll ? root : document;
     host.querySelectorAll('.ss-intel-msg').forEach(function (n) {
-      if (n.closest && n.closest('#ss-mc-lookup-pop')) return;
+      if (n.closest && n.closest('#ss-mc-lookup-pop, #ss-hwy-c411-panel')) return;
       dropNode(n);
     });
     host.querySelectorAll('tr.ss-intel-tr, .ss-intel-host').forEach(function (n) {
-      if (n.closest && n.closest('#ss-mc-lookup-pop')) return;
+      if (n.closest && n.closest('#ss-mc-lookup-pop, #ss-hwy-c411-panel')) return;
       dropNode(n);
     });
   }
@@ -7757,6 +7770,21 @@
       if (err0) err0.textContent = '';
     }
   }
+  function fitLookupResult(card) {
+    if (!card || !card.querySelector) return;
+    var pills = card.querySelector('.ss-intel-pills');
+    var row = card.querySelector('.ss-intel-row');
+    if (pills) pills.style.zoom = '1';
+    if (row) row.style.zoom = '1';
+    var avail = card.clientWidth - 16;
+    if (avail < 80) return;
+    if (row && row.scrollWidth > avail + 1) {
+      row.style.zoom = String(Math.max(0.78, avail / row.scrollWidth));
+    }
+    if (pills && pills.scrollWidth > avail + 1) {
+      pills.style.zoom = String(Math.max(0.7, avail / pills.scrollWidth));
+    }
+  }
   function paintMcLookupBar() {
     if (!lookupMcNum) return;
     var body = lookupResultHost();
@@ -7774,6 +7802,8 @@
       }
     } catch (eRate) {}
     fillMsgBar(bar, msg, [lookupMcNum], rate, true);
+    fitLookupResult(bar.querySelector('.ss-intel-card'));
+    if (body.firstChild !== bar) body.insertBefore(bar, body.firstChild);
     var err = lookupPanel() && lookupPanel().querySelector('.ss-lu-err');
     var card = bar.querySelector('.ss-intel-card');
     if (err) {
@@ -7788,7 +7818,7 @@
         else err.textContent = '';
       }
     }
-    if (!body.querySelector('.ss-lu-clear')) {
+    if (card && !body.querySelector('.ss-lu-clear')) {
       var clear = el('button', 'ss-lu-clear', 'Clear');
       clear.type = 'button';
       clear.addEventListener('click', function (ev) {
@@ -7797,6 +7827,9 @@
         closeMcLookup();
       });
       body.appendChild(clear);
+    } else if (card) {
+      var clearNow = body.querySelector('.ss-lu-clear');
+      if (clearNow && clearNow.previousSibling !== bar) body.appendChild(clearNow);
     }
   }
   function submitMcLookup(raw) {
@@ -8396,7 +8429,11 @@
   function threadIntelBars() {
     var out = [];
     var all = document.querySelectorAll('.ss-intel-msg');
-    for (var i = 0; i < all.length; i++) if (all[i].id !== 'ss-intel-bar') out.push(all[i]);
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].id === 'ss-intel-bar') continue;
+      if (all[i].closest && all[i].closest('#ss-hwy-c411-panel, #ss-mc-lookup-pop')) continue;
+      out.push(all[i]);
+    }
     return out;
   }
   function dropThreadIntelBars() {
@@ -8650,6 +8687,7 @@
     if (!root) {
       dropNode(document.getElementById('ss-intel-bar'));
       clearIntel(document);
+      if (lookupMcNum) paintMcLookupBar();
       return;
     }
     var msgs = threadScanMessages(root);
@@ -9757,7 +9795,7 @@
       });
     } catch (eKeep) {}
     Object.keys(mcStore).forEach(function (mc) {
-      if (keep[mc] || inflight[mc] || c411Inflight[mc] || hwyExtrasInflight[mc]) return;
+      if (keep[mc] || inflight[mc] || c411Inflight[mc] || hwyExtrasInflight[mc] || mc === lookupMcNum) return;
       delete mcStore[mc];
     });
   }
@@ -9883,6 +9921,7 @@
         dropNode(document.getElementById('ss-intel-bar'));
         clearIntel(document);
         pruneIdleMc(null);
+        if (lookupMcNum) paintMcLookupBar();
       }
       injectSettingsBtn();
       maybeShowCallout();
