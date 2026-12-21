@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.30.2
+// @version      2026.50.31.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -35,10 +35,10 @@
 (function () {
   'use strict';
   var CACHE_KEY = 'hwy_mc_cache_v10';
-  var C411_CACHE_KEY = 'c411_fg_cache_v5';
+  var C411_CACHE_KEY = 'c411_fg_cache_v6';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.30.2';
+  var SCRIPT_VERSION = '2026.50.31.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -2921,6 +2921,7 @@
     while ((m = pref.exec(src))) tables.push(m[1]);
     if (!tables.length) while ((m = any.exec(src))) tables.push(m[1]);
     var t;
+    var pick = null;
     for (t = 0; t < tables.length; t++) {
       var rows = c411TableRows(tables[t]);
       function colOf(kind) {
@@ -2949,11 +2950,49 @@
         }
         return { kind: kind.toLowerCase(), months: months, since: since };
       }
-      if (colOf('COMMON') || colOf('CONTRACT')) {
-        return { matched: true, pick: c411PickMaintained(one('COMMON'), one('CONTRACT')) };
+      if (!pick && (colOf('COMMON') || colOf('CONTRACT'))) {
+        pick = c411PickMaintained(one('COMMON'), one('CONTRACT'));
       }
     }
-    return { matched: false, pick: null };
+    if (pick && !pick.since) {
+      for (t = 0; t < tables.length; t++) {
+        var since = c411ActiveSinceInRows(c411TableRows(tables[t]), pick.kind);
+        if (since) {
+          pick.since = since;
+          break;
+        }
+      }
+    }
+    return { matched: !!pick, pick: pick };
+  }
+  function c411ActiveSinceInRows(rows, kind) {
+    var dateRe = /((?:JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/i;
+    var kindRe = new RegExp('\\b' + kind + '\\s+ACTIVE\\s+SINCE\\b', 'i');
+    var r;
+    var c;
+    var hr;
+    for (r = 0; r < rows.length; r++) {
+      for (c = 0; c < rows[r].length; c++) {
+        var cell = rows[r][c];
+        var named = kindRe.test(cell);
+        var generic = /\bACTIVE\s+SINCE\b/i.test(cell) && !/\b(?:COMMON|CONTRACT|BROKER)\s+ACTIVE\s+SINCE\b/i.test(cell);
+        if (!named && !generic) continue;
+        if (generic) {
+          var headerOk = false;
+          for (hr = 0; hr < r; hr++) {
+            if (rows[hr][c] && new RegExp('\\b' + kind + '\\b', 'i').test(rows[hr][c])) headerOk = true;
+          }
+          if (!headerOk) continue;
+        }
+        var dm = String(cell).match(dateRe);
+        if (dm) return dm[1].replace(/\s+/g, ' ').trim();
+        if (rows[r + 1] && rows[r + 1][c] && !/^n\/?a\b/i.test(rows[r + 1][c])) {
+          dm = String(rows[r + 1][c]).match(dateRe);
+          if (dm) return dm[1].replace(/\s+/g, ' ').trim();
+        }
+      }
+    }
+    return '';
   }
   function c411Maintained(html, plain) {
     var table = c411MaintainedTable(html);
@@ -3067,9 +3106,8 @@
       String(plain || '').match(/MAINTAINED[\s\S]{0,80}?\d+\s+YEARS?(?:\s+\d+\s+MONTHS?)?\s*\(([A-Za-z]+\s+\d{1,2},\s+\d{4})\)/i);
     if (m) maintained.since = m[1].replace(/\s+/g, ' ').trim();
     if (maintained && !maintained.since) {
-      var ai = String(html || '').search(/class\s*=\s*["'][^"']*\binsauth\b|Operating Authority/i);
-      var slice = ai >= 0 ? String(html || '').slice(ai, ai + 2500) : '';
-      var sm = slice.match(/(?:COMMON\s+)?ACTIVE\s+SINCE[\s\S]{0,180}?((?:JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s+\d{1,2},?\s+\d{4})/i);
+      var kindWord = maintained.kind === 'contract' ? 'CONTRACT' : 'COMMON';
+      var sm = String(html || '').match(new RegExp(kindWord + '\\s+ACTIVE\\s+SINCE[\\s\\S]{0,240}?((?:JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\\.?\\s+\\d{1,2},?\\s+\\d{4})', 'i'));
       if (sm) maintained.since = sm[1].replace(/\s+/g, ' ').trim();
     }
     return maintained;
@@ -8694,13 +8732,14 @@
       g.dy = topAbs - pr.top;
       g.right = Math.max(0, Math.round(de.clientWidth - rightEdge + 8));
     }
-    var topPx = Math.round((pr.top + g.dy) / BAR_ZOOM[barSizeValue()]);
+    // Sizes already include --ss-z. Dividing by the old CSS zoom pushed the bar down and left.
+    var topPx = Math.round(pr.top + g.dy);
     if (!ok || topPx <= 0) {
       dropClosedThreadBars();
       return;
     }
     bar.style.top = topPx + 'px';
-    bar.style.right = Math.round(g.right / BAR_ZOOM[barSizeValue()]) + 'px';
+    bar.style.right = Math.round(g.right) + 'px';
     if (rightEdge - leftEdge > 80) {
       var clampW = Math.max(120, Math.round(rightEdge - leftEdge - 16));
       bar.style.maxWidth = clampW + 'px';
