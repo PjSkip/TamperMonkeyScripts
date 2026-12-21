@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.13.1
+// @version      2026.50.14.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.13.1';
+  var SCRIPT_VERSION = '2026.50.14.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -287,9 +287,10 @@
       '#ss-intel-bar .ss-sum-more{align-self:flex-start;margin:3px 0 0;padding:0;border:0;background:transparent;color:#1a73e8;font:11px/16px Roboto,Arial,sans-serif;white-space:nowrap;flex:none;cursor:pointer;}' +
       '#ss-intel-bar .ss-sum-more:hover{text-decoration:underline;}' +
       '#ss-intel-bar .ss-intel-card{flex-direction:row !important;flex-wrap:nowrap;align-items:center !important;gap:7px;padding:1px 9px 1px 6px;border-radius:12px;box-sizing:border-box;max-width:var(--ss-bw,calc(100vw - 16px));min-width:0;font-size:12px;line-height:16px;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-row{display:flex;flex-wrap:nowrap;flex:0 1 auto;min-width:0;min-height:0;gap:2px;}' +
+      '#ss-intel-bar.ss-sum-wrap .ss-intel-card{flex-wrap:wrap !important;align-items:flex-start !important;row-gap:3px;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-row{display:flex;flex-wrap:nowrap;flex:0 0 auto;min-width:0;min-height:0;gap:2px;}' +
       '#ss-intel-bar .ss-intel-card .ss-intel-row > *{flex:none;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-row > .ss-intel-name{flex:0 1 auto;min-width:12ch;max-width:36ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-row > .ss-intel-name{flex:0 0 auto;min-width:0;max-width:36ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
       '#ss-intel-bar .ss-intel-card .ss-intel-name,#ss-intel-bar .ss-intel-card .ss-intel-mc,#ss-intel-bar .ss-intel-card .ss-intel-rate{font-size:12px;font-weight:600;}' +
       '#ss-intel-bar .ss-intel-card .ss-intel-phone{font-size:12px;font-weight:400;}' +
       '#ss-intel-bar .ss-intel-card .ss-intel-phone:hover{text-decoration:underline;}' +
@@ -5456,6 +5457,7 @@
     return !!el.closest(
       'form[role="search"], [role="search"], input[name="q"], textarea, ' +
         '[contenteditable="true"], [g_editable="true"], div.Am.Al, div.editable, ' +
+        '[aria-label="New Message"], [aria-label^="Message Body"], [aria-label^="Message body"], ' +
         '[aria-label="Message Body"], [aria-label="Message body"], ' +
         '[role="dialog"], [role="navigation"], nav, aside, ' +
         '[role="textbox"][g_editable="true"], [role="textbox"][aria-label="Message Body"], ' +
@@ -5624,7 +5626,35 @@
       }
     }
     if (root && isOffTargetSurface(root) && !threadHasMessages(root)) return null;
-    return root || null;
+    if (root) return root;
+    if (isFullMessageView()) {
+      var full = document.querySelector('div.a3s, div.ii.gt, table.message') || document.body;
+      if (full && !inInboxList(full)) return full;
+    }
+    return null;
+  }
+  function isFullMessageView() {
+    var q = String(location.search || '');
+    return /(?:^|[?&])view=lg(?:&|$)/.test(q) || /(?:^|[?&])permmsgid=/.test(q);
+  }
+  function unwrapComposeUi() {
+    var roots = document.querySelectorAll(
+      '[contenteditable="true"], [g_editable="true"], [aria-label="New Message"], [aria-label="Message Body"], [aria-label="Message body"], #compose-dialog, #reply-editor'
+    );
+    var i;
+    for (i = 0; i < roots.length; i++) {
+      var root = roots[i];
+      if (!root || !root.querySelectorAll) continue;
+      if (root.closest && root.closest('#ss-mc-lookup-pop, #ss-hwy-c411-panel, #ss-intel-bar')) continue;
+      root.querySelectorAll('.hwy-mc-wrap, .ss-rate-wrap, mark.ss-eq-hi').forEach(function (n) {
+        try {
+          unwrapToText(n);
+        } catch (eUn) {}
+      });
+      root.querySelectorAll('.ss-intel-msg, .ss-intel-card, tr.ss-intel-tr, .ss-intel-host').forEach(function (n) {
+        dropNode(n);
+      });
+    }
   }
   function hwyPageUrl(mc) {
     var st = mcStore[mc];
@@ -6128,6 +6158,9 @@
       }
       if (!nested) out.push(eln);
     }
+    if (!out.length && (root === document.body || isFullMessageView())) {
+      out.push(root);
+    }
     if (!out.length) {
       var bodies = root.querySelectorAll('div.a3s');
       for (i = 0; i < bodies.length; i++) {
@@ -6362,6 +6395,12 @@
       if (scopes.indexOf(node) >= 0) return;
       scopes.push(node);
     }
+    if (isFullMessageView() && (msg === document.body || !msg.querySelector('div.a3s, div.ii.gt, .iA.g6'))) {
+      processScope(msg);
+      wrapRatesInScope(msg);
+      if (msg.setAttribute) msg.setAttribute('data-ss-scanned', '1');
+      return;
+    }
     if (msg.querySelectorAll) {
       var bodies = msg.querySelectorAll('div.a3s, div.ii.gt');
       var b;
@@ -6373,6 +6412,14 @@
         var snip = collapsedSnippetBox(msg);
         if (snip) add(snip);
       }
+    }
+    if (!scopes.length) {
+      var probe = messageBodyBox(msg) || msg;
+      var probeText = '';
+      try {
+        probeText = unquotedMessageText(probe);
+      } catch (eProbe) {}
+      if (MC_TEST.test(probeText) || MC_AFTER_TEST.test(probeText)) add(probe);
     }
     var i;
     for (i = 0; i < scopes.length; i++) processScope(scopes[i]);
@@ -7741,6 +7788,9 @@
     }
     return best;
   }
+  function nmSafeFloor(level) {
+    return level === 'ss-short' || level === 'ss-min' ? 18 : 36;
+  }
   function placeSumBar(bar, root, full) {
     if (!bar || !root || !root.isConnected) return;
     var g = sumGeo;
@@ -7828,7 +7878,7 @@
         var need = 0;
         var cds = bar.querySelectorAll('.ss-intel-card');
         var ci;
-        var nameFloor = levels[li] === 'ss-short' ? 10 : 32;
+        var nameFloor = nmSafeFloor(levels[li]);
         for (ci = 0; ci < cds.length; ci++) {
           var nmE = cds[ci].querySelector('.ss-intel-name');
           need = Math.max(need, cds[ci].scrollWidth - Math.max(0, (nmE ? nmE.offsetWidth : 0) - nameFloor));
@@ -7840,8 +7890,13 @@
         }
       }
       if (chosen === 'ss-min' && rightEdge - leftEdge >= 560) chosen = 'ss-short';
-      bar.classList.remove('ss-tight', 'ss-short', 'ss-tiny', 'ss-min', 'ss-thin');
+      bar.classList.remove('ss-tight', 'ss-short', 'ss-tiny', 'ss-min', 'ss-thin', 'ss-sum-wrap');
       if (chosen) bar.classList.add(chosen);
+      var oneLineNeed = 0;
+      var oneCards = bar.querySelectorAll('.ss-intel-card');
+      var oc;
+      for (oc = 0; oc < oneCards.length; oc++) oneLineNeed = Math.max(oneLineNeed, oneCards[oc].scrollWidth);
+      if (oneLineNeed > avail && rightEdge - leftEdge < 900) bar.classList.add('ss-sum-wrap');
       bar.style.maxWidth = avail + 'px';
       bar.style.setProperty('--ss-bw', Math.max(160, avail - (chosen === 'ss-short' ? chipW : moreW)) + 'px');
       var h = first ? first.getBoundingClientRect().height : 22;
@@ -8066,7 +8121,16 @@
     // The old thread is still in the DOM. Keep the bar hidden while the URL points elsewhere
     // (another thread, or the list).
     var nowHash = String(location.hash || '');
-    if (nowHash !== sumNavHold.hash) return true;
+    if (nowHash !== sumNavHold.hash) {
+      // A reused thread pane can keep the same key after the URL changes. Do not
+      // hide the bar forever: release the hold once the navigation window ends.
+      if (Date.now() - sumNavHold.t > SUM_NAV_HOLD_MS) {
+        sumNavHold = null;
+        return false;
+      }
+      setTimeout(schedulePaintBar, SUM_NAV_HOLD_MS - (Date.now() - sumNavHold.t) + 50);
+      return true;
+    }
     setTimeout(schedulePaintBar, SUM_NAV_HOLD_MS - (Date.now() - sumNavHold.t) + 50);
     // URL unchanged (row click before Gmail updates the URL, or a click that did not navigate):
     // hold briefly, then let the normal scan repaint.
@@ -9353,6 +9417,9 @@
         clearIntel(document);
         pruneIdleMc(null);
       }
+      try {
+        unwrapComposeUi();
+      } catch (eComp) {}
       injectSettingsBtn();
       maybeShowCallout();
       try {
@@ -10589,7 +10656,6 @@
     if (n.nodeType === 1 && (n.id === 'ss-dat-rates' || n.id === 'ss-dat-rates-btn' || (n.closest && n.closest('#ss-dat-rates, #ss-dat-rates-btn')))) return false;
     if (n.matches && n.matches('.h7, .adn, .gs, div.kv, div.a3s, h2.hP, [data-legacy-message-id]')) return true;
     if (n.querySelector && n.querySelector('.h7, .adn, .gs, div.kv, div.a3s, h2.hP, [data-legacy-message-id]')) return true;
-    if (n.childElementCount > 12) return true;
     var s = textCap(n, 500);
     return /MC/i.test(s) || /\$\s*\d/.test(s) || /\d(?:\.\d{1,2})?\s*[kK]\b/.test(s);
   }
