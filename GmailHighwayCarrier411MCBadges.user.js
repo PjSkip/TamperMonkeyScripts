@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.23.1
+// @version      2026.50.24.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.23.1';
+  var SCRIPT_VERSION = '2026.50.24.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -220,7 +220,6 @@
       '.ss-intel-msg:not(#ss-intel-bar) .ss-intel-row,.ss-intel-msg:not(#ss-intel-bar) .ss-intel-pills,' +
       '.ss-intel-msg:not(#ss-intel-bar) .hwy-mc-hit,.ss-intel-msg:not(#ss-intel-bar) .hwy-c411-hit{max-width:100%;flex-wrap:wrap;}' +
       '.ss-intel-msg:not(#ss-intel-bar) .ss-intel-name{max-width:36ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
-      '#ss-mc-lookup-pop .ss-intel-name{max-width:36ch !important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
       'tr.ss-intel-tr td,.ss-intel-host{max-width:100% !important;overflow:hidden !important;}' +
       '.ss-intel-msg .ss-intel-min{display:block;position:relative;align-self:flex-start;flex:none;width:12px;height:12px;min-width:12px;' +
       'margin:0 0 2px 0;padding:0;border:0 !important;border-radius:50%;background:transparent;box-sizing:border-box;' +
@@ -422,30 +421,6 @@
       'white-space:pre-wrap;pointer-events:none;' +
       'box-shadow:0 1px 2px rgba(60,64,67,.16),0 8px 20px rgba(60,64,67,.18);}' +
       '.ss-fast-tip .ss-tip-hwy{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:4px;background:#fbf0da;color:#202124;font-weight:600;}' +
-      '#ss-mc-lookup-btn{display:inline-flex;align-items:center;justify-content:center;height:28px;min-width:36px;margin:0 6px 0 0;padding:0 8px;' +
-      'border:1px solid #c5ced6;border-radius:14px;background:#fff;color:#0b57d0;font:700 11px/26px Roboto,Arial,sans-serif;cursor:pointer;}' +
-      '#ss-mc-lookup-btn:hover{background:#e8f0fe;}' +
-      '#ss-mc-lookup-pop{position:fixed;z-index:2147483646;width:max-content;min-width:min(760px,calc(100vw - 16px));max-width:calc(100vw - 16px);' +
-      'max-height:calc(100vh - 16px);overflow:auto;resize:horizontal;background:#fff;color:#202124;border:1px solid #c5ced6;border-radius:12px;' +
-      'box-shadow:0 10px 28px rgba(15,23,42,.22);font:13px/1.35 Roboto,Arial,sans-serif;box-sizing:border-box;}' +
-      '#ss-mc-lookup-pop .ss-lu-head{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#eef3fb;border-bottom:1px solid #d5dbe3;cursor:move;user-select:none;}' +
-      '#ss-mc-lookup-pop .ss-lu-title{flex:1;font-weight:800;font-size:13px;}' +
-      '#ss-mc-lookup-pop .ss-lu-x{width:28px;height:28px;border:0;border-radius:50%;background:#dbe4f0;color:#202124;font-size:18px;line-height:28px;cursor:pointer;}' +
-      '#ss-mc-lookup-pop .ss-lu-x:hover{background:#c9d6ea;}' +
-      '#ss-mc-lookup-pop .ss-lu-form{display:flex;gap:6px;padding:10px;}' +
-      '#ss-mc-lookup-pop .ss-lu-in{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid #c5ced6;border-radius:8px;font:13px inherit;}' +
-      '#ss-mc-lookup-pop .ss-lu-go{height:32px;padding:0 12px;border:0;border-radius:8px;background:#1a73e8;color:#fff;font:700 12px inherit;cursor:pointer;}' +
-      '#ss-mc-lookup-pop .ss-lu-err{margin:0 10px 8px;color:#b91c1c;font-size:12px;}' +
-      '#ss-mc-lookup-pop .ss-lu-body{padding:0 10px 12px;}' +
-      '#ss-mc-lookup-pop .ss-intel-msg{align-items:stretch;max-width:100%;overflow:visible;}' +
-      '#ss-mc-lookup-pop .ss-intel-card{max-width:none !important;width:max-content;}' +
-      '#ss-mc-lookup-pop.ss-lu-wide .ss-intel-msg,#ss-mc-lookup-pop.ss-lu-wide .ss-intel-card{max-width:none !important;width:max-content;}' +
-      '#ss-mc-lookup-pop.ss-lu-wide .ss-intel-card{flex-direction:row !important;flex-wrap:nowrap !important;align-items:center !important;gap:7px;}' +
-      '#ss-mc-lookup-pop.ss-lu-wide .ss-intel-row,#ss-mc-lookup-pop.ss-lu-wide .ss-intel-pills,' +
-      '#ss-mc-lookup-pop.ss-lu-wide .hwy-mc-hit,#ss-mc-lookup-pop.ss-lu-wide .hwy-c411-hit{flex-wrap:nowrap !important;}' +
-      '#ss-mc-lookup-pop.ss-lu-wide .ss-intel-row{flex:none;}' +
-      '#ss-mc-lookup-pop.ss-lu-wrap .ss-intel-card{max-width:100% !important;width:auto;}' +
-      '#ss-mc-lookup-pop.ss-lu-wrap .hwy-mc-hit + .hwy-c411-hit{border-left:0;padding-left:0;margin-left:0;}' +
       '#ss-hwy-c411-panel .ss-lu-row{display:flex;gap:6px;align-items:center;margin-top:10px;}' +
       '#ss-hwy-c411-panel .ss-lu-row input{flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid #c5ced6;border-radius:6px;font:12px inherit;}' +
       '#ss-hwy-c411-panel .ss-lu-row button{height:28px;padding:0 10px;border:0;border-radius:6px;background:#1a73e8;color:#fff;font:700 12px inherit;cursor:pointer;}' +
@@ -5593,7 +5568,7 @@
   var taskMemo = null;
   function memoTask() {
     if (!taskMemo) {
-      taskMemo = { root: undefined, tids: new Map(), shown: new Map(), ign: new Map(), msgs: new Map() };
+      taskMemo = { root: undefined, tids: new Map(), shown: new Map(), ign: new Map(), msgs: new Map(), view: new Map(), cut: new Map(), fullMcs: null };
       var clear = function () {
         taskMemo = null;
       };
@@ -6263,11 +6238,19 @@
     for (i = start; i < n; i++) consider(list[i]);
     return out;
   }
+  var viewMap = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var viewStamp = 0;
   function msgInViewport(msg) {
     if (!msg || !msg.getBoundingClientRect) return false;
+    if (viewMap && viewMap.has(msg)) {
+      var cached = viewMap.get(msg);
+      if (cached && cached.stamp === viewStamp) return cached.hit;
+    }
     var r = msg.getBoundingClientRect();
     var vh = window.innerHeight || 800;
-    return r.bottom > -80 && r.top < vh + 80 && r.height > 0;
+    var hit = r.bottom > -80 && r.top < vh + 80 && r.height > 0;
+    if (viewMap) viewMap.set(msg, { stamp: viewStamp, hit: hit });
+    return hit;
   }
   function hotMessages(root) {
     var exp = expandedMessages(root);
@@ -6538,10 +6521,15 @@
     if (w.getAttribute && w.getAttribute('data-ss-quoted') === '1') return true;
     return inQuoted(w);
   }
+  var mcsMsgMemo = typeof WeakMap === 'function' ? new WeakMap() : null;
   function mcsInMessage(msg, unquotedOnly) {
     var seen = {};
     var out = [];
     if (!msg || !msg.querySelectorAll) return out;
+    if (mcsMsgMemo) {
+      var cached = mcsMsgMemo.get(msg);
+      if (cached && cached.gen === scanGen && cached.unq === !!unquotedOnly) return cached.mcs.slice();
+    }
     msg.querySelectorAll('.hwy-mc-wrap[data-hwy-mc]').forEach(function (w) {
       var mc = w.getAttribute('data-hwy-mc');
       if (!mc || seen[mc] || shouldIgnore(mc)) return;
@@ -6550,6 +6538,7 @@
       seen[mc] = true;
       out.push(mc);
     });
+    if (mcsMsgMemo) mcsMsgMemo.set(msg, { gen: scanGen, unq: !!unquotedOnly, mcs: out.slice() });
     return out;
   }
   function emailsFromAttr(el) {
@@ -6683,36 +6672,62 @@
     }
     return uniqMcs(extra);
   }
+  var cutEpoch = 0;
+  var cutSeen = -1;
+  var cutFull = null;
+  var cutMemo = {};
+  function bumpCutEpoch() {
+    cutEpoch++;
+    cutFull = null;
+    cutMemo = {};
+  }
+  function expandedMcList() {
+    if (cutSeen === cutEpoch && cutFull) return cutFull;
+    var full = loadIgnoreList().slice();
+    var sawExpanded = false;
+    var root = openThreadRoot();
+    var bodies = root && root.querySelectorAll ? root.querySelectorAll('div.a3s') : [];
+    for (var b = 0; b < bodies.length; b++) {
+      if (!isShown(bodies[b])) continue;
+      sawExpanded = true;
+      var hits = findMcMatchesJoined(unquotedMessageText(bodies[b]));
+      for (var h = 0; h < hits.length; h++) if (hits[h].mc) full.push(normMc(hits[h].mc));
+      var bw = bodies[b].querySelectorAll('.hwy-mc-wrap[data-hwy-mc]');
+      for (var x = 0; x < bw.length; x++) {
+        if (inQuoted(bw[x])) continue;
+        full.push(normMc(bw[x].getAttribute('data-hwy-mc')));
+      }
+    }
+    cutSeen = cutEpoch;
+    cutFull = { full: full, sawExpanded: sawExpanded };
+    cutMemo = {};
+    return cutFull;
+  }
   function snippetIsCutOff(sb, mc) {
     try {
       if (!sb) return false;
       var t = String(sb.textContent || '');
       var n = normMc(mc);
       if (!n) return false;
+      var key = n + '\n' + t;
+      if (cutSeen === cutEpoch && Object.prototype.hasOwnProperty.call(cutMemo, key)) return cutMemo[key];
       var at = t.lastIndexOf(n);
-      if (at < 0 || !/^[\s\u2026.]*$/.test(t.slice(at + n.length))) return false;
-      var full = loadIgnoreList().slice();
-      var sawExpanded = false;
-      var root = openThreadRoot();
-        // Expanded emails only; inline badges already placed by the script count too (the text
-        // reader skips its own .hwy-mc-wrap nodes).
-        var bodies = root && root.querySelectorAll ? root.querySelectorAll('div.a3s') : [];
-        for (var b = 0; b < bodies.length; b++) {
-          if (!isShown(bodies[b])) continue;
-          sawExpanded = true;
-          var hits = findMcMatchesJoined(unquotedMessageText(bodies[b]));
-          for (var h = 0; h < hits.length; h++) if (hits[h].mc) full.push(normMc(hits[h].mc));
-          var bw = bodies[b].querySelectorAll('.hwy-mc-wrap[data-hwy-mc]');
-          for (var x = 0; x < bw.length; x++) {
-            if (inQuoted(bw[x])) continue;
-            full.push(normMc(bw[x].getAttribute('data-hwy-mc')));
+      var cut = false;
+      if (at >= 0 && /^[\s\u2026.]*$/.test(t.slice(at + n.length))) {
+        var info = expandedMcList();
+        var i;
+        for (i = 0; i < info.full.length; i++) {
+          if (info.full[i] && info.full[i].length > n.length && info.full[i].indexOf(n) === 0) {
+            cut = true;
+            break;
           }
         }
-      for (var i = 0; i < full.length; i++) {
-        if (full[i] && full[i].length > n.length && full[i].indexOf(n) === 0) return true;
+        // No expanded email yet: hold the snippet MC until the full number can be checked.
+        if (!cut && !info.sawExpanded) cut = true;
       }
-      // 2026.50.2.11: no expanded email in the thread yet, so it can't be ruled out: hold it (don't paint).
-      return !sawExpanded;
+      if (cutSeen !== cutEpoch) expandedMcList();
+      cutMemo[key] = cut;
+      return cut;
     } catch (eCut) {
       return false;
     }
@@ -7655,11 +7670,7 @@
     bar.setAttribute('data-ss-sig', sig);
   }
 
-  var lookupPop = null;
   var lookupMcNum = '';
-  var lookupDrag = null;
-  var lookupRo = null;
-  var lookupFitLock = false;
   function lookupHostMsg(mc) {
     var root = openThreadRoot();
     if (root && root.querySelectorAll) {
@@ -7670,83 +7681,7 @@
         if (msg) return msg;
       }
     }
-    var dummy = lookupPop && lookupPop.querySelector('.ss-lu-dummy');
-    if (!dummy && lookupPop) {
-      dummy = el('div', 'ss-lu-dummy');
-      dummy.style.display = 'none';
-      lookupPop.appendChild(dummy);
-    }
-    return dummy || document.body;
-  }
-  function clampLookupPop(pop) {
-    if (!pop || !pop.getBoundingClientRect) return;
-    var r = pop.getBoundingClientRect();
-    var vw = window.innerWidth || 800;
-    var vh = window.innerHeight || 600;
-    var left = r.left;
-    var top = r.top;
-    if (left + r.width > vw - 8) left = vw - r.width - 8;
-    if (top + r.height > vh - 8) top = vh - r.height - 8;
-    if (left < 8) left = 8;
-    if (top < 8) top = 8;
-    pop.style.left = Math.round(left) + 'px';
-    pop.style.top = Math.round(top) + 'px';
-    pop.style.right = 'auto';
-    pop.style.bottom = 'auto';
-    var maxW = Math.max(160, vw - 16);
-    if (r.width > maxW) pop.style.width = maxW + 'px';
-  }
-  function fitLookupPop(resetWidth) {
-    if (!lookupPop || lookupFitLock) return;
-    lookupFitLock = true;
-    try {
-      var vw = window.innerWidth || 800;
-      var maxW = Math.max(160, vw - 16);
-      var desktop = vw >= 900;
-      lookupPop.style.maxWidth = maxW + 'px';
-      lookupPop.style.minWidth = Math.min(desktop ? 760 : 280, maxW) + 'px';
-      if (resetWidth !== false) {
-        lookupPop.classList.toggle('ss-lu-wide', desktop);
-        lookupPop.classList.toggle('ss-lu-wrap', !desktop);
-        if (desktop) {
-          lookupPop.style.width = 'max-content';
-          var card = lookupPop.querySelector('.ss-intel-card');
-          var need = card ? Math.ceil(card.scrollWidth + 48) : 760;
-          var w = Math.min(maxW, Math.max(Math.min(760, maxW), need));
-          lookupPop.style.width = w + 'px';
-        } else {
-          lookupPop.style.width = maxW + 'px';
-        }
-      }
-      var nameEl = lookupPop.querySelector('.ss-intel-name');
-      var pillEl = lookupPop.querySelector('.hwy-mc-pill');
-      var hwy = lookupPop.querySelector('.hwy-mc-hit');
-      var c411 = lookupPop.querySelector('.hwy-c411-hit');
-      var wrapped = !!(
-        (nameEl && pillEl && pillEl.getBoundingClientRect().top > nameEl.getBoundingClientRect().top + 4) ||
-        (hwy && c411 && c411.getBoundingClientRect().top > hwy.getBoundingClientRect().top + 4)
-      );
-      if (desktop && wrapped && resetWidth !== false) {
-        lookupPop.classList.add('ss-lu-wide');
-        lookupPop.classList.remove('ss-lu-wrap');
-        var card2 = lookupPop.querySelector('.ss-intel-card');
-        var need2 = card2 ? Math.ceil(card2.scrollWidth + 48) : maxW;
-        lookupPop.style.width = Math.min(maxW, Math.max(need2, lookupPop.getBoundingClientRect().width)) + 'px';
-        wrapped = !!(
-          nameEl && pillEl && pillEl.getBoundingClientRect().top > nameEl.getBoundingClientRect().top + 4
-        );
-      }
-      if (!desktop || wrapped) {
-        lookupPop.classList.add('ss-lu-wrap');
-        lookupPop.classList.remove('ss-lu-wide');
-      } else if (desktop) {
-        lookupPop.classList.add('ss-lu-wide');
-        lookupPop.classList.remove('ss-lu-wrap');
-      }
-      clampLookupPop(lookupPop);
-    } finally {
-      lookupFitLock = false;
-    }
+    return document.body;
   }
   function lookupPanel() {
     return document.getElementById('ss-hwy-c411-panel');
@@ -7763,16 +7698,9 @@
     return host;
   }
   function closeMcLookup() {
-    lookupDrag = null;
     lookupMcNum = '';
-    if (lookupRo) {
-      try {
-        lookupRo.disconnect();
-      } catch (eRo) {}
-      lookupRo = null;
-    }
-    if (lookupPop && lookupPop.parentNode) lookupPop.parentNode.removeChild(lookupPop);
-    lookupPop = null;
+    var leftover = document.getElementById('ss-mc-lookup-pop');
+    if (leftover && leftover.parentNode) leftover.parentNode.removeChild(leftover);
     var panel = lookupPanel();
     if (panel) {
       var host = panel.querySelector('.ss-lu-result');
@@ -7816,6 +7744,13 @@
       c411.style.paddingLeft = '0';
       c411.style.marginLeft = '0';
     }
+    var phoneWrap = card.querySelector('.ss-lu-phone');
+    var nameNow = card.querySelector('.ss-intel-name');
+    if (phoneWrap && nameNow) {
+      var sepNow = phoneWrap.querySelector('.ss-intel-sep');
+      var wrapped = phoneWrap.getBoundingClientRect().top > nameNow.getBoundingClientRect().top + 4;
+      if (sepNow) sepNow.style.display = wrapped ? 'none' : '';
+    }
   }
   function paintMcLookupBar() {
     if (!lookupMcNum) return;
@@ -7829,7 +7764,7 @@
     }
     var rate = null;
     try {
-      if (msg && msg !== document.body && !(msg.classList && msg.classList.contains('ss-lu-dummy'))) {
+      if (msg && msg !== document.body) {
         rate = rateForBarMessage(msg, senderRateMap(openThreadRoot()));
       }
     } catch (eRate) {}
@@ -7900,113 +7835,10 @@
       } catch (eF) {}
     }
   }
-  function openMcLookupPopupUnused(prefill) {
-    if (!lookupPop) {
-      lookupPop = el('div', '');
-      lookupPop.id = 'ss-mc-lookup-pop';
-      lookupPop.setAttribute('role', 'dialog');
-      lookupPop.setAttribute('aria-label', 'Input MC number');
-      var head = el('div', 'ss-lu-head');
-      head.appendChild(el('div', 'ss-lu-title', 'Input MC number'));
-      var closer = el('button', 'ss-lu-x', '\u00d7');
-      closer.type = 'button';
-      closer.setAttribute('aria-label', 'Close');
-      closer.addEventListener('click', function (ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        closeMcLookup();
-      });
-      head.appendChild(closer);
-      head.addEventListener('mousedown', function (ev) {
-        if (ev.target && ev.target.closest && ev.target.closest('.ss-lu-x')) return;
-        var r = lookupPop.getBoundingClientRect();
-        lookupDrag = { dx: ev.clientX - r.left, dy: ev.clientY - r.top };
-        ev.preventDefault();
-      });
-      lookupPop.appendChild(head);
-      var form = el('div', 'ss-lu-form');
-      var inp = document.createElement('input');
-      inp.className = 'ss-lu-in';
-      inp.type = 'text';
-      inp.placeholder = 'MC number';
-      inp.setAttribute('aria-label', 'Input MC number');
-      var go = el('button', 'ss-lu-go', 'Look up');
-      go.type = 'button';
-      function run() {
-        submitMcLookup(inp.value);
-      }
-      go.addEventListener('click', function (ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        run();
-      });
-      inp.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter') {
-          ev.preventDefault();
-          run();
-        }
-      });
-      form.appendChild(inp);
-      form.appendChild(go);
-      lookupPop.appendChild(form);
-      lookupPop.appendChild(el('div', 'ss-lu-err'));
-      lookupPop.appendChild(el('div', 'ss-lu-body'));
-      (document.body || document.documentElement).appendChild(lookupPop);
-      lookupPop.style.left = '24px';
-      lookupPop.style.top = '80px';
-      if (typeof ResizeObserver === 'function') {
-        lookupRo = new ResizeObserver(function () {
-          fitLookupPop(false);
-        });
-        lookupRo.observe(lookupPop);
-      }
-    }
-    var field = lookupPop.querySelector('.ss-lu-in');
-    if (prefill && field) field.value = String(prefill);
-    clampLookupPop(lookupPop);
-    if (field) {
-      try {
-        field.focus();
-      } catch (eF) {}
-    }
-    if (prefill) submitMcLookup(prefill);
-  }
-  if (!window.__ssLookupDragBound) {
-    window.__ssLookupDragBound = true;
-    document.addEventListener('mousemove', function (ev) {
-      if (!lookupDrag || !lookupPop) return;
-      lookupPop.style.left = ev.clientX - lookupDrag.dx + 'px';
-      lookupPop.style.top = ev.clientY - lookupDrag.dy + 'px';
-      clampLookupPop(lookupPop);
-    });
-    document.addEventListener('mouseup', function () {
-      lookupDrag = null;
-    });
-  }
   function ensureLookupBtn() {
     var leftover = document.getElementById('ss-mc-lookup-btn');
     if (leftover && leftover.parentNode) leftover.parentNode.removeChild(leftover);
   }
-  function ensureLookupBtnUnused() {
-    var wrap = document.getElementById('ss-hwy-c411-set-wrap');
-    if (!wrap || !wrap.parentNode) return;
-    var btn = document.getElementById('ss-mc-lookup-btn');
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.id = 'ss-mc-lookup-btn';
-      btn.type = 'button';
-      btn.textContent = 'MC';
-      btn.setAttribute('aria-label', 'Input MC number');
-      bindHoverTip(btn, 'Input MC number');
-      btn.addEventListener('click', function (ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        openMcLookup('');
-      });
-    }
-    if (btn.nextSibling !== wrap) wrap.parentNode.insertBefore(btn, wrap);
-  }
-
   // Header: pause button first (top-left), then the Highway carrier name (hwy.name = legal_name || name).
 
   var MINIMIZE_TIP = 'Pauses Carrier Vetting';
@@ -8705,6 +8537,7 @@
     }
   }
   function paintBar() {
+    bumpCutEpoch();
     syncModeClass();
     multiCarrierPaint = false;
     if (isPaused()) return;
@@ -9937,6 +9770,7 @@
   function scanNow() {
     if (scanning) return;
     scanning = true;
+    bumpCutEpoch();
     try {
       obs.disconnect();
       if (isPaused()) {
@@ -10003,6 +9837,7 @@
   }
   function noteScroll() {
     lastScrollAt = Date.now();
+    viewStamp++;
     scrollScanNeeded = true;
     if (scrollFlush) return;
     scrollFlush = setTimeout(function flushScroll() {
@@ -11507,7 +11342,6 @@
       try {
         reflowIntelToPane();
       } catch (eRf) {}
-      if (lookupPop) fitLookupPop();
       schedulePaintBar();
     });
     if (isPaused()) {
