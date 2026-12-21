@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.26.1
+// @version      2026.50.27.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -35,10 +35,10 @@
 (function () {
   'use strict';
   var CACHE_KEY = 'hwy_mc_cache_v10';
-  var C411_CACHE_KEY = 'c411_fg_cache_v2';
+  var C411_CACHE_KEY = 'c411_fg_cache_v3';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.26.1';
+  var SCRIPT_VERSION = '2026.50.27.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -2869,7 +2869,69 @@
     if (!y && !m) return null;
     return (y ? Number(y[1]) : 0) * 12 + (m ? Number(m[1]) : 0);
   }
-  function c411Maintained(plain) {
+  function c411PickMaintained(common, contract) {
+    if (common && contract) return common.months >= contract.months ? common : contract;
+    return common || contract || null;
+  }
+  function c411TableRows(tableHtml) {
+    var rows = [];
+    var trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+    var tr;
+    while ((tr = trRe.exec(tableHtml))) {
+      var cells = [];
+      var tdRe = /<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi;
+      var td;
+      while ((td = tdRe.exec(tr[1]))) cells.push(stripHtml(td[1]).replace(/\s+/g, ' ').trim());
+      if (cells.length) rows.push(cells);
+    }
+    return rows;
+  }
+  function c411MaintainedTable(html) {
+    var src = String(html || '');
+    var tables = [];
+    var pref = /<table\b[^>]*class\s*=\s*["'][^"']*\binsauth\b[^"']*["'][^>]*>([\s\S]*?)<\/table>/gi;
+    var any = /<table\b[^>]*>([\s\S]*?)<\/table>/gi;
+    var m;
+    while ((m = pref.exec(src))) tables.push(m[1]);
+    if (!tables.length) while ((m = any.exec(src))) tables.push(m[1]);
+    var t;
+    for (t = 0; t < tables.length; t++) {
+      var rows = c411TableRows(tables[t]);
+      function colOf(kind) {
+        var re = new RegExp('\\b' + kind + '\\s+MAINTAINED\\b', 'i');
+        var r, c;
+        for (r = 0; r < rows.length; r++) {
+          for (c = 0; c < rows[r].length; c++) if (re.test(rows[r][c])) return { row: r, col: c };
+        }
+        return null;
+      }
+      function one(kind) {
+        var at = colOf(kind);
+        if (!at || !rows[at.row + 1]) return null;
+        var months = c411MaintMonths(rows[at.row + 1][at.col]);
+        if (months == null) return null;
+        var since = '';
+        var r, c;
+        for (r = at.row + 1; r < rows.length; r++) {
+          for (c = 0; c < rows[r].length; c++) {
+            if (c === at.col && /ACTIVE\s+SINCE/i.test(rows[r][c]) && rows[r + 1]) {
+              since = String(rows[r + 1][at.col] || '').trim();
+              if (/^n\/?a\b/i.test(since)) since = '';
+              return { kind: kind.toLowerCase(), months: months, since: since };
+            }
+          }
+        }
+        return { kind: kind.toLowerCase(), months: months, since: since };
+      }
+      if (colOf('COMMON') || colOf('CONTRACT')) {
+        return { matched: true, pick: c411PickMaintained(one('COMMON'), one('CONTRACT')) };
+      }
+    }
+    return { matched: false, pick: null };
+  }
+  function c411Maintained(html, plain) {
+    var table = c411MaintainedTable(html);
+    if (table.matched) return table.pick;
     function one(kind) {
       var re = new RegExp(kind + '\\s+MAINTAINED\\s*[:\\-]?\\s*([\\s\\S]{0,48})', 'i');
       var hit = String(plain || '').match(re);
@@ -2880,10 +2942,7 @@
       var sm = win.match(/ACTIVE\s+SINCE\s*[:\-]?\s*([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/i);
       return { kind: kind.toLowerCase(), months: months, since: sm ? sm[1].replace(/\s+/g, ' ').trim() : '' };
     }
-    var common = one('COMMON');
-    var contract = one('CONTRACT');
-    if (common && contract) return common.months >= contract.months ? common : contract;
-    return common || contract;
+    return c411PickMaintained(one('COMMON'), one('CONTRACT'));
   }
   function authSinceLabel(s) {
     var t = String(s || '').replace(/\s+/g, ' ').trim();
@@ -2896,6 +2955,19 @@
     var day = Number(m[2]);
     if (mo < 1 || mo > 12 || day < 1 || day > 31) return t;
     return names[mo - 1] + ' ' + day + ', ' + y;
+  }
+  function authSincePretty(s) {
+    var t = authSinceLabel(s);
+    var m = String(t || '').match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/);
+    if (!m) return t;
+    var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var i;
+    for (i = 0; i < names.length; i++) {
+      if (names[i].slice(0, 3).toLowerCase() === m[1].slice(0, 3).toLowerCase()) {
+        return names[i] + ' ' + Number(m[2]) + ', ' + m[3];
+      }
+    }
+    return t;
   }
   function authAgeLabel(months) {
     if (months == null || months === '' || isNaN(Number(months))) return 'Active';
@@ -2967,7 +3039,7 @@
     if (countM) count = Number(countM[1]);
     var hasFg = idx >= 0 || (countM && count > 0);
 
-    var maintained = c411Maintained(plain);
+    var maintained = c411Maintained(html, plain);
     var authority = null;
     var authSlice = '';
     var ai = plain.search(/Operating Authority/i);
@@ -5494,7 +5566,7 @@
       var ageCls = months != null && months !== '' && Number(months) < redUnder * 12 ? 'hwy-mc-fail' : 'hwy-mc-pass';
       var kind = state.fg.authKind === 'contract' ? 'Contract' : 'Common';
       var tip = months == null || months === '' ? 'Carrier411 operating authority is active' : kind + ' maintained: ' + authAgeShort(months);
-      if (state.fg.authSince) tip += ' · Auth since ' + authSinceLabel(state.fg.authSince);
+      if (state.fg.authSince) tip += ' · Auth since ' + authSincePretty(state.fg.authSince);
       addPill(c411Hit, ageCls, ageTxt, tip);
     }
     for (i = 0; i < order.length; i++) {
