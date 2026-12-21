@@ -2949,7 +2949,11 @@
       rating: rating,
       name: pickC411Name(html, plain) || null,
       related: /RELATED COMPANIES DETECTED/i.test(plain),
-      loss: /UNJUSTIFIED LOSS OF FREIGHT/i.test(plain)
+      loss: /UNJUSTIFIED LOSS OF FREIGHT/i.test(plain),
+      dot: (function () {
+        var dm = plain.match(/USDOT\s+(\d+)/i);
+        return dm ? dm[1] : '';
+      })()
     };
   }
 
@@ -7130,14 +7134,26 @@
   function shareIconBtn() {
     var b = el('button', 'ss-share-btn');
     b.type = 'button';
-    b.setAttribute('aria-label', 'Share carrier snapshot');
+    b.setAttribute('aria-label', 'Copy image');
     var svg = svgEl('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
     svg.appendChild(svgEl('path', { d: 'M12 3v12' }));
     svg.appendChild(svgEl('path', { d: 'M8 7l4-4 4 4' }));
     svg.appendChild(svgEl('path', { d: 'M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6' }));
     b.appendChild(svg);
-    bindHoverTip(b, 'Share snapshot. Alt-click or Shift-click to save.');
+    bindHoverTip(b, 'Copy image. Alt-click or Shift-click to save.');
     return b;
+  }
+  function snapshotDot(st) {
+    var hwyDot = st && st.hwy && st.hwy.dot ? digits(st.hwy.dot) : '';
+    if (hwyDot) return hwyDot;
+    return st && st.fg && st.fg.dot ? digits(st.fg.dot) : '';
+  }
+  function snapshotDomainLine(db) {
+    if (!db || !db.text) return '';
+    var t = String(db.text);
+    if (t === 'Domain') return 'Domain: Match';
+    if (/^Domain\b/.test(t)) return t;
+    return 'Domain: ' + t;
   }
   function snapshotLines(mc, msg, fromAddr) {
     var st = ensureMc(mc);
@@ -7147,14 +7163,16 @@
       carrierDisplayName(mc, st) || 'MC ' + mc,
       'MC ' + mc
     ];
+    var dot = snapshotDot(st);
+    if (dot) lines.push('DOT ' + dot);
     if (hwy.phone) lines.push(String(hwy.phone));
     if (srcOn('hwy')) {
       lines.push('Highway: ' + (hwy.assessment || (hwy.login ? 'Sign in' : 'Pending')));
       if (hwy.fleet != null && hwy.fleet !== '') lines.push('Units: ' + hwy.fleet);
       lines.push('Safety: ' + (hwy.safety == null || hwy.safety === '' ? '?' : formatSafety(hwy.safety)));
       lines.push('Connection: ' + (connKind(hwy.connStatus) === 'connected' ? 'Connected' : 'Not connected'));
-      var db = domainBadgeFor(fromAddr || '', hwy);
-      if (db && db.text) lines.push('Domain: ' + db.text);
+      var domainLine = snapshotDomainLine(domainBadgeFor(fromAddr || '', hwy));
+      if (domainLine) lines.push(domainLine);
     }
     if (srcOn('c411')) {
       var fgText = 'Pending';
@@ -7166,32 +7184,263 @@
     }
     return lines;
   }
-  function renderCarrierSnapshot(mc, msg, fromAddr) {
-    var lines = snapshotLines(mc, msg, fromAddr);
-    var canvas = document.createElement('canvas');
-    var scale = 2;
-    var width = 640;
-    var height = 56 + lines.length * 28;
-    canvas.width = width * scale;
-    canvas.height = height * scale;
-    var ctx = canvas.getContext('2d');
-    ctx.scale(scale, scale);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = '#dadce0';
-    ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
-    ctx.fillStyle = '#0b57d0';
-    ctx.fillRect(0, 0, 8, height);
-    ctx.fillStyle = '#202124';
-    ctx.font = '700 20px Roboto, Arial, sans-serif';
-    ctx.fillText(lines[0], 24, 34);
-    ctx.font = '500 15px Roboto, Arial, sans-serif';
-    var y = 62;
-    for (var i = 1; i < lines.length; i++) {
-      ctx.fillStyle = i === 1 ? '#0b57d0' : '#3c4043';
-      ctx.fillText(lines[i], 24, y);
-      y += 28;
+  function snapRoundRect(ctx, x, y, w, h, r) {
+    var rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+  function snapPillStyle(cls) {
+    cls = String(cls || '');
+    if (/\bss-fgbad\b/.test(cls)) return { bg: '#b3433a', fg: '#fff', bd: '#b3433a', h: 24, fs: 13, fw: '800', pad: 11 };
+    if (/\bss-verdict\b/.test(cls) && /\bhwy-mc-pass\b/.test(cls)) return { bg: '#2e7d4f', fg: '#fff', bd: '#2e7d4f', h: 24, fs: 13, fw: '800', pad: 11, upper: true };
+    if (/\bss-verdict\b/.test(cls) && /\bhwy-mc-fail\b/.test(cls)) return { bg: '#b3433a', fg: '#fff', bd: '#b3433a', h: 24, fs: 13, fw: '800', pad: 11, upper: true };
+    if (/\bss-verdict\b/.test(cls) && /\bhwy-mc-partial\b/.test(cls)) return { bg: '#c98a1a', fg: '#fff', bd: '#c98a1a', h: 24, fs: 13, fw: '800', pad: 11, upper: true };
+    if (/\bss-fgok\b/.test(cls)) return { bg: '#e3f1e8', fg: '#2e7d4f', bd: '#c3e0cc', h: 18, fs: 11, fw: '500', pad: 7 };
+    if (/\bhwy-mc-dnu\b/.test(cls)) return { bg: '#f6e3e0', fg: '#9c3a33', bd: '#ecd0cb', h: 20, fs: 12, fw: '800', pad: 8 };
+    if (/\bhwy-mc-fail\b|\bhwy-mc-units-low\b|\bhwy-mc-noconn\b|\bhwy-mc-fg\b/.test(cls)) return { bg: '#f6e3e0', fg: '#9c3a33', bd: '#ecd0cb', h: 20, fs: 12, fw: '700', pad: 8 };
+    if (/\bhwy-mc-basic-mid\b|\bhwy-mc-unmatch\b|\bhwy-mc-conn\b/.test(cls)) return { bg: '#fbf0da', fg: '#9a6712', bd: '#f0dcaf', h: 20, fs: 12, fw: '700', pad: 8 };
+    if (/\bhwy-mc-wait\b/.test(cls)) return { bg: '#f1f3f4', fg: '#5f6368', bd: '#e3e6e8', h: 20, fs: 12, fw: '700', pad: 8 };
+    return { bg: '#e3f1e8', fg: '#2e7d4f', bd: '#c3e0cc', h: 20, fs: 12, fw: '700', pad: 8 };
+  }
+  function collectSnapshotChips(mc, msg, fromAddr) {
+    var st = ensureMc(mc);
+    var host = el('div', 'ss-intel-msg ss-v1-host');
+    host.style.cssText = 'position:absolute;left:-12000px;top:0;visibility:hidden;pointer-events:none;';
+    var card = el('div', 'ss-intel-card');
+    var pills = el('span', 'ss-intel-pills');
+    var hwyHit = el('span', 'hwy-mc-hit');
+    var c411Hit = el('span', 'hwy-c411-hit');
+    if (srcOn('hwy')) {
+      paintHwyPills(hwyHit, st, fromAddr, false, msg, mc, false);
+      pills.appendChild(hwyHit);
     }
+    if (srcOn('c411')) {
+      paintC411Pills(c411Hit, st, mc, false);
+      pills.appendChild(c411Hit);
+    }
+    card.appendChild(pills);
+    host.appendChild(card);
+    document.body.appendChild(host);
+    function readHit(hit) {
+      var out = [];
+      if (!hit) return out;
+      var nodes = hit.querySelectorAll('.hwy-mc-pill');
+      var i;
+      for (i = 0; i < nodes.length; i++) {
+        var p = nodes[i];
+        var text = String(p.textContent || '').replace(/\s+/g, ' ').replace(/\s*▾\s*$/, '').trim();
+        out.push({
+          text: text,
+          cls: p.className || '',
+          check: !!p.querySelector('.hwy-check'),
+          x: !!p.querySelector('.hwy-x')
+        });
+      }
+      return out;
+    }
+    var model = { hwy: srcOn('hwy') ? readHit(hwyHit) : [], c411: srcOn('c411') ? readHit(c411Hit) : [] };
+    if (host.parentNode) host.parentNode.removeChild(host);
+    return model;
+  }
+  var snapLogoImgs = {};
+  function loadSnapLogo(src, cb) {
+    var img = snapLogoImgs[src];
+    if (img && img.complete) {
+      cb(img.naturalWidth ? img : null);
+      return;
+    }
+    if (!img) {
+      img = new Image();
+      snapLogoImgs[src] = img;
+      img.src = src;
+    }
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      cb(img.naturalWidth ? img : null);
+    }
+    img.addEventListener('load', finish);
+    img.addEventListener('error', finish);
+    if (img.complete) finish();
+  }
+  function withSnapLogos(cb) {
+    var left = 2;
+    var hwyImg = null;
+    var c411Img = null;
+    function one() {
+      left -= 1;
+      if (!left) cb(hwyImg, c411Img);
+    }
+    loadSnapLogo(HWY_LOGO, function (im) {
+      hwyImg = im;
+      one();
+    });
+    loadSnapLogo(C411_LOGO, function (im) {
+      c411Img = im;
+      one();
+    });
+  }
+  function measureSnapPill(ctx, pill) {
+    var stl = snapPillStyle(pill.cls);
+    var label = stl.upper ? String(pill.text || '').toUpperCase() : String(pill.text || '');
+    ctx.font = stl.fw + ' ' + stl.fs + 'px Roboto, Arial, sans-serif';
+    var extra = pill.check || pill.x ? 16 : 0;
+    return { w: Math.ceil(ctx.measureText(label).width) + stl.pad * 2 + extra, h: stl.h, stl: stl, label: label };
+  }
+  function drawSnapPill(ctx, pill, x, y) {
+    var m = measureSnapPill(ctx, pill);
+    snapRoundRect(ctx, x, y, m.w, m.h, m.h / 2);
+    ctx.fillStyle = m.stl.bg;
+    ctx.fill();
+    ctx.strokeStyle = m.stl.bd;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    var tx = x + m.stl.pad;
+    if (pill.check || pill.x) {
+      ctx.fillStyle = m.stl.fg;
+      ctx.font = '700 11px Roboto, Arial, sans-serif';
+      ctx.fillText(pill.check ? '✓' : '✕', tx, y + m.h / 2 + 4);
+      tx += 14;
+    }
+    ctx.fillStyle = m.stl.fg;
+    ctx.font = m.stl.fw + ' ' + m.stl.fs + 'px Roboto, Arial, sans-serif';
+    ctx.fillText(m.label, tx, y + m.h / 2 + m.stl.fs / 2 - 1);
+    return m.w;
+  }
+  function renderCarrierSnapshot(mc, msg, fromAddr, hwyImg, c411Img) {
+    var st = ensureMc(mc);
+    var name = carrierDisplayName(mc, st) || 'MC ' + mc;
+    var mcLine = padMcLine(mc) || 'MC ' + mc;
+    var dot = snapshotDot(st);
+    var phone = st && st.hwy && st.hwy.phone ? String(st.hwy.phone) : '';
+    var chips = collectSnapshotChips(mc, msg, fromAddr);
+    var scale = 2;
+    var pad = 14;
+    var shadowPad = 10;
+    var gap = 6;
+    var logo = 16;
+    var canvas = document.createElement('canvas');
+    var ctx = canvas.getContext('2d');
+    ctx.font = '800 16px Roboto, Arial, sans-serif';
+    var nameW = Math.ceil(ctx.measureText(name).width);
+    ctx.font = '800 12px Roboto, Arial, sans-serif';
+    var mcW = Math.ceil(ctx.measureText(mcLine).width) + 14;
+    var idW = mcW;
+    if (dot) {
+      ctx.font = '600 13px Roboto, Arial, sans-serif';
+      idW += 10 + Math.ceil(ctx.measureText('DOT ' + dot).width);
+    }
+    ctx.font = '500 13px Roboto, Arial, sans-serif';
+    var phoneW = phone ? Math.ceil(ctx.measureText(phone).width) : 0;
+    var phoneBeside = !!(phone && idW + 12 + phoneW <= Math.max(nameW, 280));
+    if (phoneBeside) idW += 12 + phoneW;
+    var chipW = 0;
+    var chipH = 24;
+    function addChipGroup(list, hasLogo) {
+      if (!list.length && !hasLogo) return;
+      if (chipW) chipW += 11;
+      if (hasLogo) chipW += logo + gap;
+      var i;
+      for (i = 0; i < list.length; i++) {
+        var m = measureSnapPill(ctx, list[i]);
+        chipW += m.w + (i ? gap : 0);
+        if (m.h > chipH) chipH = m.h;
+      }
+    }
+    addChipGroup(chips.hwy, srcOn('hwy'));
+    addChipGroup(chips.c411, srcOn('c411'));
+    var innerW = Math.max(nameW, idW, chipW, phone && !phoneBeside ? phoneW : 0);
+    var cardW = innerW + pad * 2;
+    var yName = pad + 16;
+    var yIds = yName + 20;
+    var yPhone = phone && !phoneBeside ? yIds + 18 : yIds;
+    var yChips = yPhone + 12;
+    var cardH = yChips + chipH + pad;
+    canvas.width = Math.round((cardW + shadowPad * 2) * scale);
+    canvas.height = Math.round((cardH + shadowPad * 2) * scale);
+    ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    ctx.clearRect(0, 0, cardW + shadowPad * 2, cardH + shadowPad * 2);
+    ctx.save();
+    ctx.shadowColor = 'rgba(60,64,67,0.18)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 3;
+    snapRoundRect(ctx, shadowPad, shadowPad, cardW, cardH, 14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.restore();
+    snapRoundRect(ctx, shadowPad + 0.5, shadowPad + 0.5, cardW - 1, cardH - 1, 14);
+    ctx.strokeStyle = '#dadce0';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    var x0 = shadowPad + pad;
+    ctx.fillStyle = '#111111';
+    ctx.font = '800 16px Roboto, Arial, sans-serif';
+    ctx.fillText(name, x0, yName + shadowPad);
+    var x = x0;
+    var idY = yIds + shadowPad;
+    snapRoundRect(ctx, x, idY - 14, mcW, 18, 9);
+    ctx.fillStyle = '#e8f0fe';
+    ctx.fill();
+    ctx.fillStyle = '#0b57d0';
+    ctx.font = '800 12px Roboto, Arial, sans-serif';
+    ctx.fillText(mcLine, x + 7, idY);
+    x += mcW;
+    if (dot) {
+      ctx.fillStyle = '#80868b';
+      ctx.font = '500 13px Roboto, Arial, sans-serif';
+      ctx.fillText('·', x + 4, idY);
+      x += 12;
+      ctx.fillStyle = '#3c4043';
+      ctx.font = '600 13px Roboto, Arial, sans-serif';
+      ctx.fillText('DOT ' + dot, x, idY);
+      x += Math.ceil(ctx.measureText('DOT ' + dot).width);
+    }
+    if (phoneBeside) {
+      ctx.fillStyle = '#80868b';
+      ctx.font = '500 13px Roboto, Arial, sans-serif';
+      ctx.fillText('·', x + 4, idY);
+      ctx.fillStyle = '#202124';
+      ctx.fillText(phone, x + 14, idY);
+    } else if (phone) {
+      ctx.fillStyle = '#5f6368';
+      ctx.font = '500 12px Roboto, Arial, sans-serif';
+      ctx.fillText(phone, x0, yPhone + shadowPad);
+    }
+    var cy = yChips + shadowPad;
+    x = x0;
+    function drawGroup(list, img, show) {
+      if (!show) return;
+      if (x > x0) {
+        ctx.strokeStyle = '#dadce0';
+        ctx.beginPath();
+        ctx.moveTo(x + 4.5, cy + 2);
+        ctx.lineTo(x + 4.5, cy + chipH - 2);
+        ctx.stroke();
+        x += 11;
+      }
+      if (img) ctx.drawImage(img, x, cy + (chipH - logo) / 2, logo, logo);
+      else {
+        snapRoundRect(ctx, x, cy + (chipH - logo) / 2, logo, logo, 3);
+        ctx.fillStyle = '#e8f0fe';
+        ctx.fill();
+      }
+      x += logo + gap;
+      var i;
+      for (i = 0; i < list.length; i++) {
+        var m = measureSnapPill(ctx, list[i]);
+        drawSnapPill(ctx, list[i], x, cy + (chipH - m.h) / 2);
+        x += m.w + gap;
+      }
+    }
+    drawGroup(chips.hwy, hwyImg, srcOn('hwy'));
+    drawGroup(chips.c411, c411Img, srcOn('c411'));
     canvas.setAttribute('data-ss-snapshot', '1');
     return canvas;
   }
@@ -7225,15 +7474,16 @@
     b.addEventListener('click', function (ev) {
       ev.preventDefault();
       ev.stopPropagation();
-      var canvas = renderCarrierSnapshot(mc, msg, fromAddr);
       var save = !!(ev.altKey || ev.shiftKey);
+      withSnapLogos(function (hwyImg, c411Img) {
+      var canvas = renderCarrierSnapshot(mc, msg, fromAddr, hwyImg, c411Img);
       function done(blob) {
         if (!blob) return;
         var stNow = ensureMc(mc);
         var plain = carrierClipboardText(
           carrierDisplayName(mc, stNow) || 'MC ' + mc,
           mc,
-          stNow.hwy && stNow.hwy.dot,
+          snapshotDot(stNow),
           stNow.hwy && stNow.hwy.mcList
         );
         window.__ssLastSnapshot = { mc: mc, size: blob.size, type: blob.type, text: plain, lines: snapshotLines(mc, msg, fromAddr), dataUrl: canvas.toDataURL('image/png') };
@@ -7280,6 +7530,7 @@
       }
       if (canvas.toBlob) canvas.toBlob(done, 'image/png');
       else done(null);
+      });
     });
     return b;
   }
@@ -10122,7 +10373,8 @@
       r2.appendChild(segSwitch([[1, 'S'], [2, 'M'], [3, 'L']], barSizeValue(), setBarSize));
       quickSec.appendChild(r2);
       var shareRow = el('div', 'cs-r cs-r2');
-      shareRow.appendChild(el('span', 'cs-lbl', 'Share icon'));
+      shareRow.setAttribute('data-ss-q', 'copy image share');
+      shareRow.appendChild(el('span', 'cs-lbl', 'Copy image'));
       shareRow.appendChild(
         segSwitch(
           [[0, 'Off'], [1, 'On']],
@@ -10160,6 +10412,12 @@
       var luErr = el('div', 'ss-lu-err');
       quickSec.appendChild(luErr);
       if (lookupMcNum) paintMcLookupBar();
+      if (q) {
+        Array.prototype.forEach.call(quickSec.children, function (node) {
+          var hay = String(node.getAttribute('data-ss-q') || node.textContent || '').toLowerCase();
+          if (hay.indexOf(q) < 0) node.style.display = 'none';
+        });
+      }
     }
     var uiHost = panelEl._uiList || panelEl.querySelector('#ss-set-ui');
     if (uiHost) {
