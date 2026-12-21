@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.27.1
+// @version      2026.50.28.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -35,10 +35,10 @@
 (function () {
   'use strict';
   var CACHE_KEY = 'hwy_mc_cache_v10';
-  var C411_CACHE_KEY = 'c411_fg_cache_v3';
+  var C411_CACHE_KEY = 'c411_fg_cache_v4';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.27.1';
+  var SCRIPT_VERSION = '2026.50.28.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -180,6 +180,7 @@
       '.ss-intel-card .hwy-mc-hit:hover,.ss-intel-card .hwy-c411-hit:hover{opacity:1;}' +
       '.hwy-mc-logo{display:block;width:16px;height:16px;object-fit:contain;flex-shrink:0;border-radius:3px;}' +
       '.hwy-mc-pill{display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:1px 6px;font-weight:700;border:1px solid transparent;white-space:nowrap;}' +
+      'a.hwy-mc-pill{text-decoration:none;cursor:pointer;}' +
       '.hwy-mc-pill.ss-fail-mail{position:relative;padding-right:16px;overflow:visible;cursor:pointer;}' +
       '.hwy-mc-pill.ss-fail-mail .ss-fail-mail-ico{position:absolute;top:-7px;right:-7px;width:16px;height:16px;display:block;pointer-events:auto;overflow:visible;cursor:pointer;}' +
       '.ss-intel-msg .hwy-mc-hit,.ss-intel-msg .hwy-c411-hit,.ss-intel-msg .ss-intel-pills{overflow:visible;}' +
@@ -2455,7 +2456,7 @@
     if (!cacheStillGood(hit)) return null;
     if (hit.login || hit.error) return null;
     if (extrasOn('c411', ['rating']) && hit.extras !== 2) return null;
-    if (hit.ok && !Object.prototype.hasOwnProperty.call(hit, 'authMonths')) return null;
+    if (hit.ok && !Object.prototype.hasOwnProperty.call(hit, 'effectiveMonths')) return null;
     return hit;
   }
   function setC411Cached(mc, data, startedAt) {
@@ -2477,6 +2478,14 @@
       authMonths: data.authMonths == null ? null : data.authMonths,
       authKind: data.authKind || '',
       authSince: data.authSince || '',
+      startedDate: data.startedDate || '',
+      startedMonths: data.startedMonths == null ? null : data.startedMonths,
+      nameChange: data.nameChange || null,
+      addrChanges: data.addrChanges || 0,
+      phoneChanges: data.phoneChanges || 0,
+      recent90dChange: !!data.recent90dChange,
+      effectiveMonths: data.effectiveMonths == null ? null : data.effectiveMonths,
+      majorChange5y: !!data.majorChange5y,
       name: cleanCarrierName(data.name) || null,
       related: !!data.related,
       loss: !!data.loss,
@@ -2997,6 +3006,166 @@
     if (m) return m + 'm';
     return '';
   }
+  function parseAuthDate(s) {
+    var t = String(s || '').replace(/\s+/g, ' ').trim();
+    var names = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 };
+    var m = t.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/);
+    if (m) {
+      var mo = names[m[1].slice(0, 3).toUpperCase()];
+      if (mo == null) return null;
+      return new Date(Number(m[3]), mo, Number(m[2]));
+    }
+    m = t.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (!m) return null;
+    var y = Number(m[3]);
+    if (y < 100) y += 2000;
+    return new Date(y, Number(m[1]) - 1, Number(m[2]));
+  }
+  function monthsSinceDate(d) {
+    if (!d || isNaN(d.getTime())) return null;
+    var ms = Date.now() - d.getTime();
+    if (ms < 0) return 0;
+    return ms / (86400000 * 365.25 / 12);
+  }
+  function authDateShort(s) {
+    var d = parseAuthDate(s);
+    if (!d) return authSincePretty(s);
+    var names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return names[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  }
+  function c411NormCmp(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  function c411Started(html, plain) {
+    var m =
+      String(html || '').match(/STARTED\s+([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4})/i) ||
+      String(plain || '').match(/STARTED\s+([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4})/i);
+    if (!m) return { startedDate: '', startedMonths: null };
+    var raw = m[1].replace(/\s+/g, ' ').trim();
+    return { startedDate: raw, startedMonths: monthsSinceDate(parseAuthDate(raw)) };
+  }
+  function c411MaintSinceFallback(html, plain, maintained) {
+    if (!maintained || maintained.since) return maintained;
+    var m = String(html || '').match(/MAINTAINED[\s\S]{0,80}?\d+\s+YEARS?(?:\s+\d+\s+MONTHS?)?\s*\(([A-Za-z]+\s+\d{1,2},\s+\d{4})\)/i) ||
+      String(plain || '').match(/MAINTAINED[\s\S]{0,80}?\d+\s+YEARS?(?:\s+\d+\s+MONTHS?)?\s*\(([A-Za-z]+\s+\d{1,2},\s+\d{4})\)/i);
+    if (m) maintained.since = m[1].replace(/\s+/g, ' ').trim();
+    return maintained;
+  }
+  function c411ContactSnaps(html) {
+    var src = String(html || '');
+    var i = src.search(/name=["']contactchangealert["']|Contact Change History/i);
+    if (i < 0) return [];
+    var slice = src.slice(i, i + 24000);
+    var end = slice.slice(24).search(/<a\s+name=/i);
+    if (end >= 0) slice = slice.slice(0, end + 24);
+    var text = slice.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(?:p|div|tr|h\d|li)>/gi, '\n').replace(/<[^>]+>/g, ' ');
+    var lines = text.split(/\n+/).map(function (ln) {
+      return ln.replace(/\s+/g, ' ').trim();
+    }).filter(Boolean);
+    var snaps = [];
+    var cur = null;
+    var n;
+    for (n = 0; n < lines.length; n++) {
+      var dm = lines[n].match(/^(\d{1,2})\.\s*([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\s*(.*)$/);
+      if (dm) {
+        if (cur) snaps.push(cur);
+        cur = { date: dm[2].replace(/\s+/g, ' ').trim(), name: String(dm[3] || '').trim(), address: '', phone: '', lines: [] };
+        continue;
+      }
+      if (!cur) continue;
+      if (/^(NO )?RECENT CONTACT CHANGES\b|^Safety Rating\b|^Operating Authority\b/i.test(lines[n])) {
+        snaps.push(cur);
+        cur = null;
+        break;
+      }
+      if (/^PHONE\b/i.test(lines[n])) cur.phone = lines[n].replace(/^PHONE\s*/i, '').trim();
+      else if (!cur.name) cur.name = lines[n];
+      else cur.lines.push(lines[n]);
+    }
+    if (cur) snaps.push(cur);
+    snaps.forEach(function (s) {
+      s.address = s.lines.join(', ');
+      delete s.lines;
+    });
+    snaps.sort(function (a, b) {
+      var da = parseAuthDate(a.date);
+      var db = parseAuthDate(b.date);
+      return (da ? da.getTime() : 0) - (db ? db.getTime() : 0);
+    });
+    return snaps;
+  }
+  function c411ContactDiff(snaps) {
+    var nameChange = null;
+    var addrChanges = 0;
+    var phoneChanges = 0;
+    var i;
+    for (i = 1; i < snaps.length; i++) {
+      var prev = snaps[i - 1];
+      var cur = snaps[i];
+      if (c411NormCmp(prev.name) && c411NormCmp(cur.name) && c411NormCmp(prev.name) !== c411NormCmp(cur.name)) {
+        nameChange = {
+          date: cur.date,
+          fromName: prev.name,
+          toName: cur.name,
+          monthsAgo: monthsSinceDate(parseAuthDate(cur.date))
+        };
+      }
+      if (c411NormCmp(prev.address) !== c411NormCmp(cur.address)) addrChanges += 1;
+      if (c411NormCmp(prev.phone) !== c411NormCmp(cur.phone)) phoneChanges += 1;
+    }
+    return { nameChange: nameChange, addrChanges: addrChanges, phoneChanges: phoneChanges };
+  }
+  function c411MinMonths(vals) {
+    var out = null;
+    var i;
+    for (i = 0; i < vals.length; i++) {
+      if (vals[i] == null || vals[i] === '' || isNaN(Number(vals[i]))) continue;
+      if (out == null || Number(vals[i]) < out) out = Number(vals[i]);
+    }
+    return out;
+  }
+  function c411AuthAge(html, plain, maintained) {
+    var started = c411Started(html, plain);
+    var diff = c411ContactDiff(c411ContactSnaps(html));
+    var maintMonths = maintained ? maintained.months : null;
+    var recent90dChange = !/NO RECENT CONTACT CHANGES/i.test(plain) && /RECENT CONTACT CHANGES/i.test(plain);
+    var nameMonths = diff.nameChange ? diff.nameChange.monthsAgo : null;
+    var effectiveMonths = c411MinMonths([maintMonths, started.startedMonths, nameMonths]);
+    var majorChange5y = !!(
+      (nameMonths != null && nameMonths <= 60) ||
+      (started.startedMonths != null && maintMonths != null && maintMonths - started.startedMonths >= 12 && started.startedMonths <= 60) ||
+      recent90dChange
+    );
+    return {
+      startedDate: started.startedDate,
+      startedMonths: started.startedMonths,
+      nameChange: diff.nameChange,
+      addrChanges: diff.addrChanges,
+      phoneChanges: diff.phoneChanges,
+      recent90dChange: recent90dChange,
+      effectiveMonths: effectiveMonths,
+      majorChange5y: majorChange5y
+    };
+  }
+  function authAgeTip(fg) {
+    var parts = [];
+    var ch = fg && fg.nameChange;
+    if (ch && ch.date) parts.push('Renamed ' + authDateShort(ch.date) + ': ' + ch.fromName + ' -> ' + ch.toName);
+    if (fg && fg.startedDate) parts.push('DOT started ' + authDateShort(fg.startedDate));
+    if (fg && fg.authSince) {
+      var age = authAgeShort(fg.authMonths);
+      parts.push('MC active since ' + authDateShort(fg.authSince) + (age ? ' (' + age + ')' : ''));
+    }
+    if (fg && ((fg.addrChanges || 0) > 0 || (fg.phoneChanges || 0) > 0)) {
+      parts.push('Authority changes: ' + (fg.addrChanges || 0) + ' addr, ' + (fg.phoneChanges || 0) + ' phone');
+    }
+    var dirty = !!(fg && (fg.majorChange5y || fg.nameChange || fg.addrChanges || fg.phoneChanges));
+    if (!dirty) {
+      if (fg && fg.authSince) parts.push('Auth since ' + authSincePretty(fg.authSince));
+      parts.push('No major changes in 5+ yrs');
+    }
+    return parts.join(' · ') || 'Carrier411 operating authority is active';
+  }
   function parseC411Page(html) {
     if (String(html || '').indexOf(C411_LOGGED_OUT_MARK) === 0) return { ok: false, login: true, hasFg: false };
     var plain = stripHtml(html);
@@ -3039,7 +3208,8 @@
     if (countM) count = Number(countM[1]);
     var hasFg = idx >= 0 || (countM && count > 0);
 
-    var maintained = c411Maintained(html, plain);
+    var maintained = c411MaintSinceFallback(html, plain, c411Maintained(html, plain));
+    var age = c411AuthAge(html, plain, maintained);
     var authority = null;
     var authSlice = '';
     var ai = plain.search(/Operating Authority/i);
@@ -3081,6 +3251,14 @@
       authMonths: maintained ? maintained.months : null,
       authKind: maintained ? maintained.kind : '',
       authSince: maintained ? maintained.since : '',
+      startedDate: age.startedDate,
+      startedMonths: age.startedMonths,
+      nameChange: age.nameChange,
+      addrChanges: age.addrChanges,
+      phoneChanges: age.phoneChanges,
+      recent90dChange: age.recent90dChange,
+      effectiveMonths: age.effectiveMonths,
+      majorChange5y: age.majorChange5y,
       cargoAmt: cov.cargoAmt,
       bipdAmt: cov.bipdAmt,
       rating: rating,
@@ -5558,16 +5736,27 @@
         addPill(c411Hit, 'hwy-mc-partial ss-fgok', 'No FG', 'No FreightGuard reports');
       }
     }
-    if (state.fg.authority === 'active' || (state.fg.authMonths != null && state.fg.authMonths !== '')) {
-      var months = state.fg.authMonths;
+    if (state.fg.authority === 'active' || (state.fg.authMonths != null && state.fg.authMonths !== '') || (state.fg.effectiveMonths != null && state.fg.effectiveMonths !== '')) {
+      var months = state.fg.effectiveMonths != null && state.fg.effectiveMonths !== '' ? state.fg.effectiveMonths : state.fg.authMonths;
       var ageTxt = authAgeLabel(months);
       var redUnder = Number(loadThresh().authAgeYears);
       if (!isFinite(redUnder) || redUnder < 0) redUnder = 1;
-      var ageCls = months != null && months !== '' && Number(months) < redUnder * 12 ? 'hwy-mc-fail' : 'hwy-mc-pass';
-      var kind = state.fg.authKind === 'contract' ? 'Contract' : 'Common';
-      var tip = months == null || months === '' ? 'Carrier411 operating authority is active' : kind + ' maintained: ' + authAgeShort(months);
-      if (state.fg.authSince) tip += ' · Auth since ' + authSincePretty(state.fg.authSince);
-      addPill(c411Hit, ageCls, ageTxt, tip);
+      var ageCls = (months != null && months !== '' && Number(months) < redUnder * 12) || state.fg.majorChange5y ? 'hwy-mc-fail' : 'hwy-mc-pass';
+      var agePill = addPill(c411Hit, ageCls, ageTxt, authAgeTip(state.fg));
+      var dirty = !!(state.fg.majorChange5y || state.fg.nameChange || state.fg.addrChanges || state.fg.phoneChanges);
+      var ageLink = document.createElement('a');
+      ageLink.className = agePill.className;
+      ageLink.textContent = agePill.textContent;
+      if (agePill.getAttribute('data-ss-short')) ageLink.setAttribute('data-ss-short', agePill.getAttribute('data-ss-short'));
+      ageLink.href = C411_URL + encodeURIComponent(docketFromMc(mc)) + (dirty ? '#contactchangealert' : '#authority');
+      ageLink.target = '_blank';
+      ageLink.rel = 'noopener noreferrer';
+      ageLink.setAttribute('data-ss-auth-age', '1');
+      bindHoverTip(ageLink, authAgeTip(state.fg));
+      ageLink.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+      });
+      c411Hit.replaceChild(ageLink, agePill);
     }
     for (i = 0; i < order.length; i++) {
       if (!order[i].on) continue;
@@ -7329,6 +7518,7 @@
     if (srcOn('hwy')) pills.appendChild(hwyHit);
     var c411Hit = el('span', 'hwy-c411-hit');
     c411Hit.addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('a[data-ss-auth-age]')) return;
       ev.preventDefault();
       ev.stopPropagation();
       markC411Clicked(mc);
@@ -7812,6 +8002,8 @@
       fg.error ? '1' : '0',
       fg.authority || '',
       fg.authMonths == null ? '' : fg.authMonths,
+      fg.effectiveMonths == null ? '' : fg.effectiveMonths,
+      fg.majorChange5y ? '1' : '0',
       fg.authSince || '',
       (found.truckPlates || []).join(','),
       (found.trailerPlates || []).join(','),
