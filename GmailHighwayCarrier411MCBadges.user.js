@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.15.1
+// @version      2026.50.16.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.15.1';
+  var SCRIPT_VERSION = '2026.50.16.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -5457,6 +5457,7 @@
     return !!el.closest(
       'form[role="search"], [role="search"], input[name="q"], textarea, ' +
         '[contenteditable="true"], [g_editable="true"], div.Am.Al, div.editable, ' +
+        '[contenteditable="true"] .gmail_signature, [g_editable="true"] .gmail_signature, ' +
         '[aria-label="New Message"], [aria-label^="Message Body"], [aria-label^="Message body"], ' +
         '[aria-label="Message Body"], [aria-label="Message body"], ' +
         '[role="dialog"], [role="navigation"], nav, aside, ' +
@@ -5649,6 +5650,15 @@
       });
       root.querySelectorAll('.ss-intel-msg, .ss-intel-card, tr.ss-intel-tr, .ss-intel-host').forEach(function (n) {
         dropNode(n);
+      });
+      root.querySelectorAll('span').forEach(function (span) {
+        var st = String((span.getAttribute && span.getAttribute('style')) || '');
+        var tx = String(span.textContent || '');
+        if (!/background-color:\s*rgb\(\s*204\s*,\s*20\s*,\s*20\s*\)/i.test(st)) return;
+        if (!/\b(?:MC|DOT)\b/i.test(tx)) return;
+        try {
+          unwrapToText(span);
+        } catch (eHi) {}
       });
     }
   }
@@ -8351,7 +8361,8 @@
       }
       // 2026.50.2.8: 2+ distinct carrier MCs in this thread -> per-email bars (like "Per-email badges"),
       // no summary bar. 0 or 1 -> the single summary bar as before.
-      var multiCarrier = sumItems.length >= 2;
+      // Summary display stays one thread bar, even when the thread has several carrier MCs.
+      var multiCarrier = false;
       if (multiCarrier) {
         dropNode(document.getElementById('ss-intel-bar'));
         var paintedMulti = 0;
