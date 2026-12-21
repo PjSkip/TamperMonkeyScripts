@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.19.1
+// @version      2026.50.20.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.19.1';
+  var SCRIPT_VERSION = '2026.50.20.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -6023,18 +6023,10 @@
   function applyUiMode() {
     syncModeClass();
     if (isPaused()) return;
-    // Switching display mode: drop the other kind of bar right away, then repaint.
-    if (summaryMode()) {
-      var r0 = openThreadRoot();
-      (r0 || document).querySelectorAll('.ss-intel-msg').forEach(function (n) {
-        if (n.id !== 'ss-intel-bar') dropNode(n);
-      });
-      (r0 || document).querySelectorAll('tr.ss-intel-tr, .ss-intel-host').forEach(function (n) {
-        if (!n.querySelector('.ss-intel-msg')) dropNode(n);
-      });
-    } else {
-      dropNode(document.getElementById('ss-intel-bar'));
-    }
+    // Summary mode may show one thread bar or per-email bars. paintBar keeps the
+    // right set. Dropping every per-email bar here rebuilt the whole 54-message
+    // thread on each scan.
+    if (!summaryMode()) dropNode(document.getElementById('ss-intel-bar'));
     schedulePaintBar();
     try {
       if (lookupPop && lookupMcNum) paintMcLookupBar();
@@ -6448,6 +6440,7 @@
       wrapRatesInScope(q);
     }
     if (msg.setAttribute) msg.setAttribute('data-ss-scanned', '1');
+    scanGen++;
   }
   function headerColCount(acz) {
     if (!acz) return 4;
@@ -6743,16 +6736,30 @@
     }
     return out;
   }
+  var scanGen = 1;
+  var mcMemo = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var learnGen = -1;
+  var learnRoot = null;
   function barMcsForMessage(msg) {
+    if (mcMemo && msg) {
+      var hit = mcMemo.get(msg);
+      if (hit && hit.gen === scanGen) return hit.mcs.slice();
+    }
     var from = messageFromAddr(msg);
     var own = mcsInMessage(msg, true);
     if (!own.length) own = mcsFromMessageText(msg);
     var tid = gmailThreadId(openThreadRoot() || msg);
-    if (isSelfOrCoworkerAddr(from)) return uniqMcs(own.concat(assignedMcsForTeamMessage(msg, tid)));
-    return uniqMcs(own.concat(assignedMcsForAddr(from, tid)).concat(quotedMcsFromMessage(msg)));
+    var mcs = isSelfOrCoworkerAddr(from)
+      ? uniqMcs(own.concat(assignedMcsForTeamMessage(msg, tid)))
+      : uniqMcs(own.concat(assignedMcsForAddr(from, tid)).concat(quotedMcsFromMessage(msg)));
+    if (mcMemo && msg) mcMemo.set(msg, { gen: scanGen, mcs: mcs.slice() });
+    return mcs;
   }
   function learnMcsFromThread(root) {
     if (!root || !root.querySelectorAll) return;
+    if (learnGen === scanGen && learnRoot === root) return;
+    learnGen = scanGen;
+    learnRoot = root;
     var tid = gmailThreadId(root);
     if (!tid) return;
     var fromUnquoted = {};
@@ -8271,8 +8278,55 @@
     }
     return out;
   }
+  var multiBarQueue = [];
+  var multiBarTimer = 0;
+  var multiCarrierPaint = false;
+  function paintOneMultiBar(msg, mcs, rate, root) {
+    var host = messageHeaderHost(msg);
+    if (!host) return null;
+    var bar = msg.querySelector('.ss-intel-msg');
+    if (bar && bar.id === 'ss-intel-bar') bar = null;
+    if (!bar) {
+      bar = el('div', 'ss-intel-msg ss-v1-host');
+      host.appendChild(bar);
+    } else if (bar.parentNode !== host) {
+      host.appendChild(bar);
+    }
+    fillMsgBar(bar, msg, mcs, rate);
+    bar._ssNav = { key: sumThreadKey(root), hash: String(location.hash || '') };
+    return bar;
+  }
+  function scheduleMultiBarDrain() {
+    if (multiBarTimer || !multiBarQueue.length) return;
+    multiBarTimer = setTimeout(drainMultiBars, 32);
+  }
+  function drainMultiBars() {
+    multiBarTimer = 0;
+    if (isPaused() || document.hidden) {
+      multiBarQueue = [];
+      return;
+    }
+    if (scrollBusy()) {
+      scheduleMultiBarDrain();
+      return;
+    }
+    var n = 0;
+    while (multiBarQueue.length && n < 4) {
+      var job = multiBarQueue.shift();
+      if (!job || !job.msg || !job.msg.isConnected) continue;
+      paintOneMultiBar(job.msg, job.mcs, job.rate, job.root);
+      n++;
+    }
+    if (multiBarQueue.length) scheduleMultiBarDrain();
+    else {
+      try {
+        reflowIntelToPane();
+      } catch (eMulti) {}
+    }
+  }
   function paintBar() {
     syncModeClass();
+    multiCarrierPaint = false;
     if (isPaused()) return;
     var sumMode = summaryMode();
     if (!sumMode) dropNode(document.getElementById('ss-intel-bar'));
@@ -8381,33 +8435,40 @@
       // 2026.50.2.8: 2+ distinct carrier MCs in this thread -> per-email bars (like "Per-email badges"),
       // no summary bar. 0 or 1 -> the single summary bar as before.
       var multiCarrier = sumItems.length >= 2;
+      multiCarrierPaint = multiCarrier;
       if (multiCarrier) {
         dropNode(document.getElementById('ss-intel-bar'));
         var paintedMulti = 0;
+        multiBarQueue = [];
         for (var pm = 0; pm < perMsgMcs.length; pm++) {
           var pmsg = perMsgMcs[pm].msg;
           var pmcs = perMsgMcs[pm].mcs.filter(function (mc) {
             return !threadCutSnippetMc(mc);
           });
-          var phost = messageHeaderHost(pmsg);
           var pbar = pmsg.querySelector('.ss-intel-msg');
           if (pbar && pbar.id === 'ss-intel-bar') pbar = null;
-          if (!pmcs.length || !phost) {
+          if (!pmcs.length) {
             if (pbar) dropNode(pbar);
             continue;
           }
-          if (!pbar) {
-            pbar = el('div', 'ss-intel-msg ss-v1-host');
-            phost.appendChild(pbar);
-          } else if (pbar.parentNode !== phost) {
-            phost.appendChild(pbar);
+          // Off-screen messages keep an existing bar and get a new one after the visible rows.
+          if (!msgInViewport(pmsg)) {
+            if (pbar) {
+              keep.push(pbar);
+              paintedMulti++;
+            } else {
+              multiBarQueue.push({ msg: pmsg, mcs: pmcs, rate: rateForBarMessage(pmsg, rateMap), root: root });
+            }
+            continue;
           }
-          fillMsgBar(pbar, pmsg, pmcs, rateForBarMessage(pmsg, rateMap));
-          pbar._ssNav = { key: sumThreadKey(root), hash: String(location.hash || '') };
-          keep.push(pbar);
-          paintedMulti++;
+          var painted = paintOneMultiBar(pmsg, pmcs, rateForBarMessage(pmsg, rateMap), root);
+          if (painted) {
+            keep.push(painted);
+            paintedMulti++;
+          }
         }
-        if (!paintedMulti) {
+        if (multiBarQueue.length) scheduleMultiBarDrain();
+        if (!paintedMulti && !multiBarQueue.length) {
           var fallbackBar = paintSummaryBar(root, sumItems, latestOutsideSender(root));
           if (fallbackBar) keep.push(fallbackBar);
         }
@@ -8417,7 +8478,14 @@
       }
     }
     root.querySelectorAll('.ss-intel-msg').forEach(function (n) {
-      if (keep.indexOf(n) < 0) dropNode(n);
+      if (keep.indexOf(n) >= 0) return;
+      // A multi-carrier paint keeps bars on messages that are still in this thread,
+      // including rows that are off screen until the next visible pass.
+      if (multiCarrierPaint) {
+        var hostMsg = messageRoot(n);
+        if (hostMsg && root.contains(hostMsg)) return;
+      }
+      dropNode(n);
     });
     root.querySelectorAll('tr.ss-intel-tr, .ss-intel-host').forEach(function (n) {
       if (!n.querySelector('.ss-intel-msg')) dropNode(n);
