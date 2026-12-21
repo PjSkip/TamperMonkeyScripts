@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.32.1
+// @version      2026.52.1.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -35,10 +35,10 @@
 (function () {
   'use strict';
   var CACHE_KEY = 'hwy_mc_cache_v10';
-  var C411_CACHE_KEY = 'c411_fg_cache_v7';
+  var C411_CACHE_KEY = 'c411_fg_cache_v8';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.32.1';
+  var SCRIPT_VERSION = '2026.52.1.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -3124,11 +3124,25 @@
     if (!lines.length) return null;
     var phone = '';
     var addr = [];
+    var dba = '';
     for (i = 1; i < lines.length; i++) {
-      if (/^PHONE\b/i.test(lines[i])) phone = lines[i].replace(/^PHONE\s*/i, '').trim();
-      else addr.push(lines[i]);
+      if (/^PHONE\b/i.test(lines[i])) {
+        phone = lines[i].replace(/^PHONE\s*/i, '').trim();
+        continue;
+      }
+      // A DBA line is part of the carrier name, not the street address. A blank DBA line is ignored.
+      if (/^DBA\b/i.test(lines[i])) {
+        var dbaName = lines[i].replace(/^DBA\b\s*[:\-]?\s*/i, '').trim();
+        if (dbaName) dba = 'DBA ' + dbaName;
+        continue;
+      }
+      addr.push(lines[i]);
     }
-    return { name: lines[0], address: addr.join(', '), phone: phone };
+    return { name: lines[0], dba: dba, address: addr.join(', '), phone: phone };
+  }
+  function c411DisplayName(snap) {
+    if (!snap || !snap.name) return '';
+    return snap.dba ? snap.name + ' ' + snap.dba : snap.name;
   }
   function c411ContactSnaps(html) {
     var src = String(html || '');
@@ -3154,7 +3168,7 @@
       var td = rest.match(/<td\b[^>]*\bvalign\s*=\s*["']?top["']?[^>]*>([\s\S]*?)<\/td>/i);
       var parsed = td ? c411SnapLines(td[1]) : null;
       if (!parsed) continue;
-      snaps.push({ date: hits[n].date, name: parsed.name, address: parsed.address, phone: parsed.phone });
+      snaps.push({ date: hits[n].date, name: parsed.name, dba: parsed.dba || '', address: parsed.address, phone: parsed.phone });
     }
     snaps.sort(function (a, b) {
       var da = parseAuthDate(a.date);
@@ -3174,8 +3188,8 @@
       if (c411NormCmp(prev.name) && c411NormCmp(cur.name) && c411NormCmp(prev.name) !== c411NormCmp(cur.name)) {
         nameChange = {
           date: cur.date,
-          fromName: prev.name,
-          toName: cur.name,
+          fromName: c411DisplayName(prev),
+          toName: c411DisplayName(cur),
           monthsAgo: monthsSinceDate(parseAuthDate(cur.date))
         };
       }
@@ -6129,25 +6143,79 @@
     return null;
   }
   function paneHasNoConversation() {
-    var main = document.querySelector('[role="main"]');
-    if (!main || !main.querySelectorAll) return false;
-    var nodes = main.querySelectorAll('div, span, td');
+    var scope = document.querySelector('[role="main"]') || document.body;
+    if (!scope || !scope.querySelectorAll) return false;
+    var nodes = scope.querySelectorAll('div, span, td');
     var i;
     for (i = 0; i < nodes.length; i++) {
       var n = nodes[i];
-      if (!n || n.children.length) continue;
-      if (!/^\s*No conversations selected\.?\s*$/i.test(n.textContent || '')) continue;
+      if (!n) continue;
+      var text = '';
+      try {
+        text = String(n.textContent || '');
+      } catch (eTxt) {
+        continue;
+      }
+      if (text.length > 64) continue;
+      if (!/^\s*No conversations selected\.?\s*$/i.test(text)) continue;
       if (isShown(n)) return true;
     }
     return false;
   }
+  function threadRootHidden(root) {
+    if (!root || !root.isConnected) return true;
+    if (!isShown(root)) return true;
+    try {
+      if (Number(window.getComputedStyle(root).opacity) === 0) return true;
+    } catch (eOp) {}
+    return false;
+  }
   function threadAnchorGone(root) {
     if (paneHasNoConversation()) return true;
-    if (!root || !root.isConnected) return true;
+    if (threadRootHidden(root)) return true;
     if (root.hidden || (root.closest && root.closest('[hidden], [aria-hidden="true"]'))) return true;
     if (!root.getBoundingClientRect) return true;
     var r = root.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return true;
+    return false;
+  }
+  // Closing the reading pane can hide the thread with visibility/opacity and leave its
+  // layout box in place. That does not change the hash or the pane size, so the bar has
+  // to be cleared from the close mutation itself.
+  function dropBarIfThreadClosed() {
+    if (isPaused() || isFullMessageView()) return false;
+    if (!document.getElementById('ss-intel-bar') && !threadIntelBars().length) return false;
+    var root = sumGeo && sumGeo.root;
+    if ((root && threadAnchorGone(root)) || paneHasNoConversation()) {
+      dropClosedThreadBars();
+      return true;
+    }
+    return false;
+  }
+  function mutationMayCloseThread(m) {
+    if (!m) return false;
+    if (m.type === 'attributes') return true;
+    var j;
+    if (m.addedNodes) {
+      for (j = 0; j < m.addedNodes.length; j++) {
+        var added = m.addedNodes[j];
+        if (!added) continue;
+        var text = '';
+        try {
+          text = String(added.textContent || '');
+        } catch (eAdd) {}
+        if (text.length <= 64 && /No conversations selected/i.test(text)) return true;
+      }
+    }
+    if (m.removedNodes && m.removedNodes.length) {
+      for (j = 0; j < m.removedNodes.length; j++) {
+        var gone = m.removedNodes[j];
+        if (!gone || gone.nodeType !== 1) continue;
+        if (gone.id === 'ss-intel-bar' || isOurUiNode(gone)) continue;
+        if (gone.matches && gone.matches('.nH.a98, .nH.bkK, h2.hP, .adn, .a3s, [data-legacy-message-id]')) return true;
+        if (gone.querySelector && gone.querySelector('h2.hP, .adn, div.a3s, [data-legacy-message-id]')) return true;
+      }
+    }
     return false;
   }
   function dropClosedThreadBars() {
@@ -6209,9 +6277,44 @@
     if (threadAnchorGone(root)) return null;
     return root || null;
   }
-  function isFullMessageView() {
-    var q = String(location.search || '');
+  function mailSearchHasFullMessage(search) {
+    var q = String(search || '');
     return /(?:^|[?&])view=lg(?:&|$)/.test(q) || /(?:^|[?&])permmsgid=/.test(q);
+  }
+  function parentMailWindowReadable() {
+    if (window === window.top) return false;
+    try {
+      void window.top.location.href;
+      void window.top.document;
+      return true;
+    } catch (eTop) {
+      return false;
+    }
+  }
+  function isFullMessageView() {
+    if (!/mail\.google\.com/i.test(location.hostname)) return false;
+    // A same-origin parent harvests this frame and paints the bar. Painting here too
+    // would duplicate it. A sandboxed frame cannot be read by the parent, so it paints itself.
+    if (parentMailWindowReadable()) return false;
+    if (mailSearchHasFullMessage(location.search)) return true;
+    if (window === window.top) return false;
+    try {
+      if (mailSearchHasFullMessage(window.top.location.search)) return true;
+    } catch (eParent) {}
+    return !document.querySelector('tr.zA, h2.hP, [role="main"]');
+  }
+  function watchFullMessageFrames() {
+    if (!mailSearchHasFullMessage(location.search) && window === window.top && !isFullMessageView()) return;
+    var frames = document.querySelectorAll('iframe');
+    var i;
+    for (i = 0; i < frames.length; i++) {
+      var frame = frames[i];
+      if (!frame || frame.getAttribute('data-ss-frame') === '1') continue;
+      frame.setAttribute('data-ss-frame', '1');
+      frame.addEventListener('load', function () {
+        kickScan();
+      });
+    }
   }
   function inComposeOrSignature(el) {
     if (!el || !el.closest) return false;
@@ -10370,6 +10473,7 @@
         injectSettingsBtn();
         return;
       }
+      watchFullMessageFrames();
       var root = openThreadRoot();
       if (root && !threadAnchorGone(root)) {
         processRoot(root);
@@ -11722,6 +11826,24 @@
       if (tgt && tgt.closest && tgt.closest('.hwy-mc-wrap, .ss-rate-wrap, .ss-intel-msg, .ss-intel-host, tr.ss-intel-tr, #ss-intel-bar, #ss-hwy-c411-panel, #ss-hwy-c411-set-wrap, #ss-ss-callout, #ss-mc-lookup-pop, #ss-mc-lookup-btn, .ss-fast-tip, mark.ss-eq-hi, #ss-dat-rates, #ss-dat-rates-btn, a[data-ss-load]')) {
         continue;
       }
+      if (mutationMayCloseThread(m)) {
+        var closeRoot = sumGeo && sumGeo.root;
+        if (closeRoot && threadRootHidden(closeRoot)) {
+          dropClosedThreadBars();
+          return;
+        }
+        if (m.type !== 'attributes' && dropBarIfThreadClosed()) return;
+      }
+      if (m.addedNodes) {
+        for (j = 0; j < m.addedNodes.length; j++) {
+          var addedFrame = m.addedNodes[j];
+          if (addedFrame && addedFrame.nodeType === 1 && (addedFrame.tagName === 'IFRAME' || (addedFrame.querySelector && addedFrame.querySelector('iframe')))) {
+            watchFullMessageFrames();
+            kickScan();
+            return;
+          }
+        }
+      }
       if (tgt && isOffTargetSurface(tgt)) continue;
       if (scrollBusy()) {
         scrollScanNeeded = true;
@@ -11857,12 +11979,14 @@
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'aria-expanded', 'aria-hidden'],
+      attributeFilter: ['class', 'style', 'hidden', 'aria-expanded', 'aria-hidden'],
       attributeOldValue: true
     };
     if (thread) {
       obs.observe(thread, threadOpts);
-      if (main && main !== thread) obs.observe(main, { childList: true, subtree: false });
+      var pane = (thread.closest && thread.closest('.nH.bkK')) || main;
+      if (pane && pane !== thread) obs.observe(pane, threadOpts);
+      else if (main && main !== thread) obs.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'] });
       return;
     }
     if (main) obs.observe(main, { childList: true, subtree: true });
