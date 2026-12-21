@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.17.1
+// @version      2026.50.18.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.17.1';
+  var SCRIPT_VERSION = '2026.50.18.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -5509,6 +5509,7 @@
     for (i = 0; i < nodes.length; i++) {
       var n = nodes[i];
       if (!n || n.id === 'ss-intel-bar' || (n.closest && n.closest('#ss-intel-bar, #ss-mc-lookup-pop'))) continue;
+      if (inComposeOrSignature(n)) continue;
       if (
         isIntendedMailSurface(n) &&
         !(
@@ -5650,33 +5651,11 @@
     var q = String(location.search || '');
     return /(?:^|[?&])view=lg(?:&|$)/.test(q) || /(?:^|[?&])permmsgid=/.test(q);
   }
-  function unwrapComposeUi() {
-    var roots = document.querySelectorAll(
-      '[contenteditable="true"], [g_editable="true"], [aria-label="New Message"], [aria-label="Message Body"], [aria-label="Message body"], #compose-dialog, #reply-editor'
+  function inComposeOrSignature(el) {
+    if (!el || !el.closest) return false;
+    return !!el.closest(
+      '[contenteditable="true"], [g_editable="true"], .gmail_signature, [aria-label="New Message"], [aria-label="Message Body"], [aria-label="Message body"], #compose-dialog, #reply-editor, div.Am.Al'
     );
-    var i;
-    for (i = 0; i < roots.length; i++) {
-      var root = roots[i];
-      if (!root || !root.querySelectorAll) continue;
-      if (root.closest && root.closest('#ss-mc-lookup-pop, #ss-hwy-c411-panel, #ss-intel-bar')) continue;
-      root.querySelectorAll('.hwy-mc-wrap, .ss-rate-wrap, mark.ss-eq-hi').forEach(function (n) {
-        try {
-          unwrapToText(n);
-        } catch (eUn) {}
-      });
-      root.querySelectorAll('.ss-intel-msg, .ss-intel-card, tr.ss-intel-tr, .ss-intel-host').forEach(function (n) {
-        dropNode(n);
-      });
-      root.querySelectorAll('span').forEach(function (span) {
-        var st = String((span.getAttribute && span.getAttribute('style')) || '');
-        var tx = String(span.textContent || '');
-        if (!/background-color:\s*rgb\(\s*204\s*,\s*20\s*,\s*20\s*\)/i.test(st)) return;
-        if (!/\b(?:MC|DOT)\b/i.test(tx)) return;
-        try {
-          unwrapToText(span);
-        } catch (eHi) {}
-      });
-    }
   }
   function hwyPageUrl(mc) {
     var st = mcStore[mc];
@@ -8385,8 +8364,7 @@
       }
       // 2026.50.2.8: 2+ distinct carrier MCs in this thread -> per-email bars (like "Per-email badges"),
       // no summary bar. 0 or 1 -> the single summary bar as before.
-      // Summary display stays one thread bar, even when the thread has several carrier MCs.
-      var multiCarrier = false;
+      var multiCarrier = sumItems.length >= 2;
       if (multiCarrier) {
         dropNode(document.getElementById('ss-intel-bar'));
         var paintedMulti = 0;
@@ -9393,6 +9371,8 @@
   }
   function unwrapToText(node) {
     if (!node || !node.parentNode) return;
+    // Compose and .gmail_signature are left exactly as Gmail and the signature wrote them.
+    if (inComposeOrSignature(node)) return;
     var txt = '';
     var link = node.querySelector && node.querySelector('.hwy-mc-link');
     txt = (link && link.textContent) || node.textContent || '';
@@ -9414,9 +9394,14 @@
     } catch (eCo) {}
     dropNode(document.getElementById('ss-intel-bar'));
     clearIntel(document);
-    document.querySelectorAll('mark.ss-eq-hi').forEach(unwrapToText);
-    document.querySelectorAll('.ss-rate-wrap').forEach(unwrapToText);
+    document.querySelectorAll('mark.ss-eq-hi').forEach(function (n) {
+      if (!inComposeOrSignature(n)) unwrapToText(n);
+    });
+    document.querySelectorAll('.ss-rate-wrap').forEach(function (n) {
+      if (!inComposeOrSignature(n)) unwrapToText(n);
+    });
     document.querySelectorAll('.hwy-mc-wrap').forEach(function (w) {
+      if (inComposeOrSignature(w)) return;
       try {
         stripChips(w);
       } catch (eStrip) {}
@@ -9507,9 +9492,6 @@
         clearIntel(document);
         pruneIdleMc(null);
       }
-      try {
-        unwrapComposeUi();
-      } catch (eComp) {}
       injectSettingsBtn();
       maybeShowCallout();
       try {
