@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.52.1.1
+// @version      2026.52.1.2
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -35,10 +35,10 @@
 (function () {
   'use strict';
   var CACHE_KEY = 'hwy_mc_cache_v10';
-  var C411_CACHE_KEY = 'c411_fg_cache_v8';
+  var C411_CACHE_KEY = 'c411_fg_cache_v9';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.52.1.1';
+  var SCRIPT_VERSION = '2026.52.1.2';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -3112,12 +3112,25 @@
     }
     return maintained;
   }
+  function c411LooksLikeAddressLine(line) {
+    var s = String(line || '').trim();
+    if (!s) return false;
+    if (/^(PHONE|FAX|NO FAX|STREET VIEW)\b/i.test(s)) return false;
+    if (/^\d/.test(s) || /^P\.?\s*O\.?\s*BOX\b/i.test(s)) return true;
+    return /,\s*[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/.test(s);
+  }
   function c411SnapLines(tdHtml) {
     var parts = String(tdHtml || '').split(/<br\s*\/?>/i);
     var lines = [];
     var i;
     for (i = 0; i < parts.length; i++) {
-      var t = stripHtml(parts[i]).replace(/\s+/g, ' ').trim();
+      var raw = stripHtml(parts[i]).replace(/\u00a0/g, ' ');
+      var t = raw.replace(/\s+/g, ' ').trim();
+      // A cleared DBA is the literal line "DBA" / "DBA ". Keep it so it is not mistaken for a street.
+      if (/^DBA\b/i.test(t)) {
+        lines.push(t);
+        continue;
+      }
       if (!t || /^STREET VIEW$/i.test(t) || /^(BUSINESS|MAIL)\s+ADDRESS$/i.test(t)) continue;
       lines.push(t);
     }
@@ -3125,24 +3138,26 @@
     var phone = '';
     var addr = [];
     var dba = '';
-    for (i = 1; i < lines.length; i++) {
+    var start = 1;
+    // Line 1 is the FMCSA legal name. Line 2 is a DBA when it is marked DBA, or when it is not a street.
+    if (lines[1] && (/^DBA\b/i.test(lines[1]) || !c411LooksLikeAddressLine(lines[1]))) {
+      dba = lines[1].replace(/^DBA\b\s*[:\-]?\s*/i, '').trim();
+      start = 2;
+    }
+    for (i = start; i < lines.length; i++) {
       if (/^PHONE\b/i.test(lines[i])) {
         phone = lines[i].replace(/^PHONE\s*/i, '').trim();
         continue;
       }
-      // A DBA line is part of the carrier name, not the street address. A blank DBA line is ignored.
-      if (/^DBA\b/i.test(lines[i])) {
-        var dbaName = lines[i].replace(/^DBA\b\s*[:\-]?\s*/i, '').trim();
-        if (dbaName) dba = 'DBA ' + dbaName;
-        continue;
-      }
+      if (/^(FAX|NO FAX|STREET VIEW)\b/i.test(lines[i])) continue;
+      if (/^DBA\b/i.test(lines[i])) continue;
       addr.push(lines[i]);
     }
     return { name: lines[0], dba: dba, address: addr.join(', '), phone: phone };
   }
   function c411DisplayName(snap) {
-    if (!snap || !snap.name) return '';
-    return snap.dba ? snap.name + ' ' + snap.dba : snap.name;
+    if (!snap) return '';
+    return snap.dba || snap.name || '';
   }
   function c411ContactSnaps(html) {
     var src = String(html || '');
