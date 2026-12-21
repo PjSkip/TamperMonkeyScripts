@@ -246,6 +246,9 @@
       '.ss-intel-msg .ss-intel-card .ss-intel-rate{font-size:13px;font-weight:700;color:#000;margin-left:0;}' +
       '.ss-intel-msg .ss-intel-card .ss-intel-phone{font-size:13px;font-weight:500;color:#202124;white-space:nowrap;font-variant-numeric:tabular-nums;text-decoration:none;cursor:pointer;}' +
       '.ss-intel-msg .ss-intel-card .ss-intel-phone:hover{text-decoration:underline;}' +
+      '.ss-phone-match{display:inline-flex;align-items:center;margin-left:3px;font-weight:800;font-size:12px;line-height:1;cursor:default;}' +
+      '.ss-phone-ok{color:#1a6d38;}' +
+      '.ss-phone-bad{color:#b91c1c;}' +
       '.ss-intel-msg .ss-intel-card .ss-intel-sep{color:#80868b;margin:0 2px;}' +
       '.ss-intel-msg .ss-intel-card .ss-copy-btn{padding:3px 3px;margin:0 2px 0 0;}' +
       // Concept 3 V1 tints (secondary pills) and solid verdict / FG pills.
@@ -2457,6 +2460,7 @@
     if (hit.login || hit.error) return null;
     if (extrasOn('c411', ['rating']) && hit.extras !== 2) return null;
     if (hit.ok && !Object.prototype.hasOwnProperty.call(hit, 'effectiveMonths')) return null;
+    if (hit.ok && !Object.prototype.hasOwnProperty.call(hit, 'c411Phone')) return null;
     return hit;
   }
   function setC411Cached(mc, data, startedAt) {
@@ -2486,6 +2490,8 @@
       recent90dChange: !!data.recent90dChange,
       effectiveMonths: data.effectiveMonths == null ? null : data.effectiveMonths,
       majorChange5y: !!data.majorChange5y,
+      c411Phone: data.c411Phone || '',
+      c411Phone10: data.c411Phone10 || '',
       name: cleanCarrierName(data.name) || null,
       related: !!data.related,
       loss: !!data.loss,
@@ -3124,6 +3130,27 @@
     }
     return out;
   }
+  function nanp10(v) {
+    var d = String(v == null ? '' : v).replace(/\D/g, '');
+    if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1);
+    if (d.length > 10) d = d.slice(-10);
+    return d.length === 10 ? d : '';
+  }
+  function c411MainPhone(html) {
+    var src = String(html || '');
+    var i = src.search(/BUSINESS\s+ADDRESS/i);
+    if (i < 0) return { c411Phone: '', c411Phone10: '' };
+    var slice = src.slice(i, i + 1400);
+    var m = slice.match(/<strong[^>]*>\s*PHONE\s*<\/strong>\s*([^<\n]+)/i);
+    var raw = m ? String(m[1] || '').replace(/\s+/g, ' ').trim() : '';
+    if (!raw) {
+      var pm = stripHtml(slice).match(/PHONE\s*(\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4})/i);
+      raw = pm ? pm[1].replace(/\s+/g, ' ').trim() : '';
+    }
+    var ten = nanp10(raw);
+    if (!ten) return { c411Phone: '', c411Phone10: '' };
+    return { c411Phone: raw, c411Phone10: ten };
+  }
   function c411AuthAge(html, plain, maintained) {
     var started = c411Started(html, plain);
     var diff = c411ContactDiff(c411ContactSnaps(html));
@@ -3210,6 +3237,7 @@
 
     var maintained = c411MaintSinceFallback(html, plain, c411Maintained(html, plain));
     var age = c411AuthAge(html, plain, maintained);
+    var mainPhone = c411MainPhone(html);
     var authority = null;
     var authSlice = '';
     var ai = plain.search(/Operating Authority/i);
@@ -3259,6 +3287,8 @@
       recent90dChange: age.recent90dChange,
       effectiveMonths: age.effectiveMonths,
       majorChange5y: age.majorChange5y,
+      c411Phone: mainPhone.c411Phone,
+      c411Phone10: mainPhone.c411Phone10,
       cargoAmt: cov.cargoAmt,
       bipdAmt: cov.bipdAmt,
       rating: rating,
@@ -7485,6 +7515,8 @@
         ev.stopPropagation();
       });
       head.appendChild(phA);
+      var phoneMark = phoneMatchMark(st);
+      if (phoneMark) head.appendChild(phoneMark);
     }
     // $ amount only when this carrier has a bid (rate found in the email); no placeholder otherwise.
     if (rateAmt != null) {
@@ -7736,6 +7768,8 @@
     var mcLine = padMcLine(mc) || 'MC ' + mc;
     var dot = snapshotDot(st);
     var phone = st && st.hwy && st.hwy.phone ? String(st.hwy.phone) : '';
+    var phoneMark = phoneMatchMark(st);
+    var phoneMarkTxt = phoneMark ? phoneMark.textContent : '';
     var chips = collectSnapshotChips(mc, msg, fromAddr);
     var scale = 2;
     var pad = 14;
@@ -7755,6 +7789,7 @@
     }
     ctx.font = '500 13px Roboto, Arial, sans-serif';
     var phoneW = phone ? Math.ceil(ctx.measureText(phone).width) : 0;
+    if (phone && phoneMarkTxt) phoneW += 14;
     var phoneBeside = !!(phone && idW + 12 + phoneW <= Math.max(nameW, 280));
     if (phoneBeside) idW += 12 + phoneW;
     var chipW = 0;
@@ -7825,10 +7860,20 @@
       ctx.fillText('·', x + 4, idY);
       ctx.fillStyle = '#202124';
       ctx.fillText(phone, x + 14, idY);
+      if (phoneMarkTxt) {
+        ctx.fillStyle = phoneMarkTxt === '\u2713' ? '#1a6d38' : '#b91c1c';
+        ctx.font = '800 13px Roboto, Arial, sans-serif';
+        ctx.fillText(phoneMarkTxt, x + 16 + Math.ceil(ctx.measureText(phone).width), idY);
+      }
     } else if (phone) {
       ctx.fillStyle = '#5f6368';
       ctx.font = '500 12px Roboto, Arial, sans-serif';
       ctx.fillText(phone, x0, yPhone + shadowPad);
+      if (phoneMarkTxt) {
+        ctx.fillStyle = phoneMarkTxt === '\u2713' ? '#1a6d38' : '#b91c1c';
+        ctx.font = '800 13px Roboto, Arial, sans-serif';
+        ctx.fillText(phoneMarkTxt, x0 + 4 + Math.ceil(ctx.measureText(phone).width), yPhone + shadowPad);
+      }
     }
     var cy = yChips + shadowPad;
     x = x0;
@@ -8003,6 +8048,8 @@
       fg.authority || '',
       fg.authMonths == null ? '' : fg.authMonths,
       fg.effectiveMonths == null ? '' : fg.effectiveMonths,
+      fg.c411Phone10 || '',
+      sessionC411 === false ? '0' : '1',
       fg.majorChange5y ? '1' : '0',
       fg.authSince || '',
       (found.truckPlates || []).join(','),
@@ -8020,6 +8067,27 @@
     var hit = getC411Cached(mc);
     if (!hit || hit.login || hit.error) return;
     st.fg = hit;
+  }
+  function phoneMatchMark(st) {
+    var hwyPhone = st && st.hwy && st.hwy.phone;
+    var fg = st && st.fg;
+    if (!hwyPhone || !fg || fg.login || fg.error || sessionC411 === false) return null;
+    if (!srcOn('c411')) return null;
+    var hwy10 = nanp10(hwyPhone);
+    var c41110 = fg.c411Phone10 || nanp10(fg.c411Phone);
+    if (!hwy10 || !c41110 || !fg.c411Phone) return null;
+    var ok = hwy10 === c41110;
+    var mark = el('span', 'ss-phone-match ' + (ok ? 'ss-phone-ok' : 'ss-phone-bad'), ok ? '\u2713' : '\u2715');
+    var hwyShow = formatHwyPhone(hwy10) || String(hwyPhone);
+    var c411Show = fg.c411Phone || formatHwyPhone(c41110);
+    bindHoverTip(
+      mark,
+      ok
+        ? 'Phone matches Carrier411: ' + c411Show
+        : 'Phone mismatch \u2014 Highway: ' + hwyShow + ' \u00b7 Carrier411: ' + c411Show
+    );
+    mark.setAttribute('data-ss-phone-match', ok ? '1' : '0');
+    return mark;
   }
   function fillMsgBar(bar, msg, mcs, rateAmt, keepIgnored) {
     if (keepIgnored) {
@@ -8106,6 +8174,9 @@
       else row.insertBefore(wrap, phone);
       if (sep && sep.classList && sep.classList.contains('ss-intel-sep')) wrap.appendChild(sep);
       wrap.appendChild(phone);
+      var mark = wrap.nextElementSibling;
+      if (!mark || !mark.classList || !mark.classList.contains('ss-phone-match')) mark = phone.nextElementSibling;
+      if (mark && mark.classList && mark.classList.contains('ss-phone-match')) wrap.appendChild(mark);
     }
     if (nameEl) {
       nameEl.style.maxWidth = '100%';
