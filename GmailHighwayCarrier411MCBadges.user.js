@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.31.1
+// @version      2026.50.32.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -35,10 +35,10 @@
 (function () {
   'use strict';
   var CACHE_KEY = 'hwy_mc_cache_v10';
-  var C411_CACHE_KEY = 'c411_fg_cache_v6';
+  var C411_CACHE_KEY = 'c411_fg_cache_v7';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.31.1';
+  var SCRIPT_VERSION = '2026.50.32.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -3220,7 +3220,9 @@
     var maintMonths = maintained ? maintained.months : null;
     var recent90dChange = !/NO RECENT CONTACT CHANGES/i.test(plain) && /RECENT CONTACT CHANGES/i.test(plain);
     var nameMonths = diff.nameChange ? diff.nameChange.monthsAgo : null;
-    var effectiveMonths = c411MinMonths([maintMonths, started.startedMonths, nameMonths]);
+    // Pill age is DOT start or the latest rename. Maintained months are only a fallback.
+    var lifeMonths = c411MinMonths([started.startedMonths, nameMonths]);
+    var effectiveMonths = lifeMonths != null ? lifeMonths : maintMonths;
     var majorChange5y = !!(
       (nameMonths != null && nameMonths <= 60) ||
       (started.startedMonths != null && maintMonths != null && maintMonths - started.startedMonths >= 12 && started.startedMonths <= 60) ||
