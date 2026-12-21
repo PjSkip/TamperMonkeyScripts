@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.25.1
+// @version      2026.50.26.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v2';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.25.1';
+  var SCRIPT_VERSION = '2026.50.26.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -1256,7 +1256,7 @@
     return n;
   }
   function defaultThresh() {
-    return { unitsMin: 10, cargoMinK: 100, safetyGreen: 0, safetyYellow: 3, safetyRed: 3 };
+    return { unitsMin: 10, cargoMinK: 100, safetyGreen: 0, safetyYellow: 3, safetyRed: 3, authAgeYears: 1 };
   }
   function mergeThresh(got) {
     var d = defaultThresh();
@@ -1266,7 +1266,8 @@
       cargoMinK: numOr(got.cargoMinK, d.cargoMinK),
       safetyGreen: numOr(got.safetyGreen, d.safetyGreen),
       safetyYellow: numOr(got.safetyYellow, d.safetyYellow),
-      safetyRed: numOr(got.safetyRed, d.safetyRed)
+      safetyRed: numOr(got.safetyRed, d.safetyRed),
+      authAgeYears: numOr(got.authAgeYears, d.authAgeYears)
     };
   }
   function loadThresh() {
@@ -2288,7 +2289,7 @@
   }
   function threshSig() {
     var t = loadThresh();
-    return [t.unitsMin, t.cargoMinK, t.safetyGreen, t.safetyYellow, t.safetyRed].join(',');
+    return [t.unitsMin, t.cargoMinK, t.safetyGreen, t.safetyYellow, t.safetyRed, t.authAgeYears].join(',');
   }
 
   var hwyCacheMem = null;
@@ -2454,6 +2455,7 @@
     if (!cacheStillGood(hit)) return null;
     if (hit.login || hit.error) return null;
     if (extrasOn('c411', ['rating']) && hit.extras !== 2) return null;
+    if (hit.ok && !Object.prototype.hasOwnProperty.call(hit, 'authMonths')) return null;
     return hit;
   }
   function setC411Cached(mc, data, startedAt) {
@@ -2471,6 +2473,10 @@
       cargoAmt: data.cargoAmt == null ? null : data.cargoAmt,
       bipdAmt: data.bipdAmt == null ? null : data.bipdAmt,
       rating: data.rating || null,
+      authority: data.authority || null,
+      authMonths: data.authMonths == null ? null : data.authMonths,
+      authKind: data.authKind || '',
+      authSince: data.authSince || '',
       name: cleanCarrierName(data.name) || null,
       related: !!data.related,
       loss: !!data.loss,
@@ -2855,6 +2861,70 @@
     if (status === 401) return true;
     return false;
   }
+  function c411MaintMonths(text) {
+    var s = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!s || /^n\/?a\b/i.test(s)) return null;
+    var y = s.match(/(\d+(?:\.\d+)?)\s*YEARS?/i);
+    var m = s.match(/(\d+(?:\.\d+)?)\s*MONTHS?/i);
+    if (!y && !m) return null;
+    return (y ? Number(y[1]) : 0) * 12 + (m ? Number(m[1]) : 0);
+  }
+  function c411Maintained(plain) {
+    function one(kind) {
+      var re = new RegExp(kind + '\\s+MAINTAINED\\s*[:\\-]?\\s*([\\s\\S]{0,48})', 'i');
+      var hit = String(plain || '').match(re);
+      if (!hit) return null;
+      var months = c411MaintMonths(hit[1]);
+      if (months == null) return null;
+      var win = String(plain || '').slice(hit.index, hit.index + 160);
+      var sm = win.match(/ACTIVE\s+SINCE\s*[:\-]?\s*([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/i);
+      return { kind: kind.toLowerCase(), months: months, since: sm ? sm[1].replace(/\s+/g, ' ').trim() : '' };
+    }
+    var common = one('COMMON');
+    var contract = one('CONTRACT');
+    if (common && contract) return common.months >= contract.months ? common : contract;
+    return common || contract;
+  }
+  function authSinceLabel(s) {
+    var t = String(s || '').replace(/\s+/g, ' ').trim();
+    var m = t.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (!m) return t;
+    var y = Number(m[3]);
+    if (y < 100) y += 2000;
+    var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var mo = Number(m[1]);
+    var day = Number(m[2]);
+    if (mo < 1 || mo > 12 || day < 1 || day > 31) return t;
+    return names[mo - 1] + ' ' + day + ', ' + y;
+  }
+  function authAgeLabel(months) {
+    if (months == null || months === '' || isNaN(Number(months))) return 'Active';
+    var n = Number(months);
+    var y = Math.floor(n / 12);
+    var m = Math.round(n - y * 12);
+    if (m === 12) {
+      y += 1;
+      m = 0;
+    }
+    if (y && m) return 'Active ' + y + 'y ' + m + 'm';
+    if (y) return 'Active ' + y + 'y';
+    if (m) return 'Active ' + m + 'm';
+    return 'Active';
+  }
+  function authAgeShort(months) {
+    if (months == null || months === '' || isNaN(Number(months))) return '';
+    var n = Number(months);
+    var y = Math.floor(n / 12);
+    var m = Math.round(n - y * 12);
+    if (m === 12) {
+      y += 1;
+      m = 0;
+    }
+    if (y && m) return y + 'y ' + m + 'm';
+    if (y) return y + 'y';
+    if (m) return m + 'm';
+    return '';
+  }
   function parseC411Page(html) {
     if (String(html || '').indexOf(C411_LOGGED_OUT_MARK) === 0) return { ok: false, login: true, hasFg: false };
     var plain = stripHtml(html);
@@ -2897,6 +2967,7 @@
     if (countM) count = Number(countM[1]);
     var hasFg = idx >= 0 || (countM && count > 0);
 
+    var maintained = c411Maintained(plain);
     var authority = null;
     var authSlice = '';
     var ai = plain.search(/Operating Authority/i);
@@ -2935,6 +3006,9 @@
       items: shown,
       count: count || (hasFg ? 1 : 0),
       authority: authority,
+      authMonths: maintained ? maintained.months : null,
+      authKind: maintained ? maintained.kind : '',
+      authSince: maintained ? maintained.since : '',
       cargoAmt: cov.cargoAmt,
       bipdAmt: cov.bipdAmt,
       rating: rating,
@@ -5402,22 +5476,32 @@
     }
     var order = loadSettings().c411;
     var i;
+    var fgOn = false;
+    for (i = 0; i < order.length; i++) if (order[i].id === 'fg' && order[i].on) fgOn = true;
+    if (fgOn) {
+      if (state.fg.hasFg) {
+        var d0 = compactFgDate(state.fg.date);
+        addPill(c411Hit, 'hwy-mc-fail ss-fgbad', d0 ? 'FG ' + d0 : 'FG', fgTipText(state.fg));
+      } else {
+        addPill(c411Hit, 'hwy-mc-partial ss-fgok', 'No FG', 'No FreightGuard reports');
+      }
+    }
+    if (state.fg.authority === 'active' || (state.fg.authMonths != null && state.fg.authMonths !== '')) {
+      var months = state.fg.authMonths;
+      var ageTxt = authAgeLabel(months);
+      var redUnder = Number(loadThresh().authAgeYears);
+      if (!isFinite(redUnder) || redUnder < 0) redUnder = 1;
+      var ageCls = months != null && months !== '' && Number(months) < redUnder * 12 ? 'hwy-mc-fail' : 'hwy-mc-pass';
+      var kind = state.fg.authKind === 'contract' ? 'Contract' : 'Common';
+      var tip = months == null || months === '' ? 'Carrier411 operating authority is active' : kind + ' maintained: ' + authAgeShort(months);
+      if (state.fg.authSince) tip += ' · Auth since ' + authSinceLabel(state.fg.authSince);
+      addPill(c411Hit, ageCls, ageTxt, tip);
+    }
     for (i = 0; i < order.length; i++) {
       if (!order[i].on) continue;
       var id = order[i].id;
       if (id === 'fg') {
-        if (state.fg.hasFg) {
-          var d = compactFgDate(state.fg.date);
-          var txt = d ? 'FG ' + d : 'FG';
-          addPill(
-            c411Hit,
-            'hwy-mc-fail ss-fgbad',
-            txt,
-            fgTipText(state.fg)
-          );
-        } else {
-          addPill(c411Hit, 'hwy-mc-partial ss-fgok', 'No FG', 'No FreightGuard reports');
-        }
+        continue;
       } else if (id === 'rating') {
         var rp = ratingPill(state.fg.rating);
         if (!rp) {
@@ -7654,6 +7738,9 @@
       fg.type || '',
       fg.login ? '1' : '0',
       fg.error ? '1' : '0',
+      fg.authority || '',
+      fg.authMonths == null ? '' : fg.authMonths,
+      fg.authSince || '',
       (found.truckPlates || []).join(','),
       (found.trailerPlates || []).join(','),
       (found.truckVins || []).join(','),
@@ -10211,6 +10298,19 @@
         row.appendChild(grip);
         row.appendChild(box);
         row.appendChild(name);
+        if (which === 'c411' && item.id === 'fg') {
+          row.className += ' ss-has-extra';
+          var ageExtra = el('div', 'ss-set-extra');
+          ageExtra.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+          });
+          ageExtra.addEventListener('mousedown', function (ev) {
+            ev.stopPropagation();
+          });
+          ageExtra.appendChild(labNum('Red Active under', makeNum(s.thresh.authAgeYears, 'authAgeYears', 1, 'any')));
+          ageExtra.appendChild(document.createTextNode('years'));
+          row.appendChild(ageExtra);
+        }
         if (which === 'hwy' && (item.id === 'units' || item.id === 'cargo' || item.id === 'safety')) {
           row.className += ' ss-has-extra';
           var extra = el('div', 'ss-set-extra');
