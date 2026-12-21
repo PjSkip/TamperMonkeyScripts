@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.29.1
+// @version      2026.50.30.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v5';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.29.1';
+  var SCRIPT_VERSION = '2026.50.30.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -441,9 +441,9 @@
       '#ss-hwy-c411-panel .ss-lu-row button{height:28px;padding:0 10px;border:0;border-radius:6px;background:#1a73e8;color:#fff;font:700 12px inherit;cursor:pointer;}' +
       '#ss-hwy-c411-panel .ss-lu-err{margin:6px 0 0;color:#b91c1c;font-size:12px;}' +
       '#ss-hwy-c411-panel .ss-lu-err:empty{display:none;}' +
-      '#ss-hwy-c411-panel .ss-lu-result{margin-top:8px;max-width:100%;overflow:visible;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-msg{display:flex !important;flex-direction:column !important;align-items:stretch !important;width:100% !important;max-width:100% !important;overflow:visible;padding:0 !important;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-card{position:relative;display:flex !important;flex-direction:column !important;align-items:stretch !important;width:100% !important;max-width:100% !important;min-width:0;box-sizing:border-box;padding:6px 8px 7px;gap:4px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result{margin-top:8px;width:100%;max-width:100%;min-width:0;overflow:hidden;box-sizing:border-box;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-msg{display:flex !important;flex-direction:column !important;align-items:stretch !important;width:100% !important;max-width:100% !important;min-width:0 !important;overflow:hidden;padding:0 !important;box-sizing:border-box;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-card{position:relative;display:flex !important;flex-direction:column !important;align-items:stretch !important;width:100% !important;max-width:100% !important;min-width:0;overflow:hidden;box-sizing:border-box;padding:6px 8px 7px;gap:4px;}' +
       '#ss-hwy-c411-panel .ss-lu-result .ss-intel-card.ss-lu-share{padding-right:28px;}' +
       '#ss-hwy-c411-panel .ss-lu-result .ss-intel-row{display:flex !important;flex-wrap:wrap !important;align-items:center;gap:4px;max-width:100%;min-width:0;overflow:visible;}' +
       '#ss-hwy-c411-panel .ss-lu-result .ss-intel-name{flex:0 1 auto;min-width:0;max-width:100% !important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;}' +
@@ -452,8 +452,8 @@
       '#ss-hwy-c411-panel .ss-lu-result .ss-intel-phone{font-size:11px;}' +
       '#ss-hwy-c411-panel .ss-lu-result .ss-copy-btn{display:none !important;}' +
       '#ss-hwy-c411-panel .ss-lu-result .ss-share-btn{display:inline-flex !important;position:absolute;top:4px;right:4px;margin:0;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-pills,#ss-hwy-c411-panel .ss-lu-result .hwy-mc-hit,#ss-hwy-c411-panel .ss-lu-result .hwy-c411-hit{display:flex !important;flex-wrap:nowrap !important;align-items:center;gap:3px;max-width:100%;min-width:0;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-pills{width:max-content;max-width:none;overflow:visible;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-pills,#ss-hwy-c411-panel .ss-lu-result .hwy-mc-hit,#ss-hwy-c411-panel .ss-lu-result .hwy-c411-hit{display:flex !important;flex-wrap:wrap !important;align-items:center;align-content:flex-start;gap:3px;width:100%;max-width:100%;min-width:0;overflow:hidden;box-sizing:border-box;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-pills{width:100%;max-width:100%;}' +
       '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-hit + .hwy-c411-hit{border-left:0;padding-left:2px;margin-left:2px;}' +
       '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-logo{width:14px;height:14px;}' +
       '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill{height:18px;font-size:10px;line-height:16px;padding:0 5px;}' +
@@ -473,7 +473,7 @@
       'mark.ss-eq-hi-pass,.ss-rate-wrap.ss-eq-hi-pass{background:#86efac;}' +
       'mark.ss-eq-hi-fail,.ss-rate-wrap.ss-eq-hi-fail{background:#fda4af;}' +
       '#ss-hwy-c411-panel{position:fixed !important;top:0 !important;right:0 !important;bottom:0 !important;left:auto !important;' +
-      'width:360px !important;max-width:92vw !important;height:100vh !important;height:100dvh !important;' +
+      'width:360px !important;max-width:92vw !important;min-width:0 !important;height:100vh !important;height:100dvh !important;' +
       'margin:0 !important;border:0 !important;padding:0 !important;transform:none !important;' +
       'z-index:2147483647 !important;background:#d8dee5 !important;color:#202124 !important;' +
       'box-shadow:-8px 0 28px rgba(15,23,42,.22) !important;display:flex !important;flex-direction:column !important;' +
@@ -486,7 +486,7 @@
       '#ss-hwy-c411-panel .ss-set-close{width:28px;height:28px;border:0;background:#c2cad3;border-radius:50%;cursor:pointer;font-size:16px;line-height:28px;color:#3c4043;}' +
       '#ss-hwy-c411-panel .ss-set-close:hover{background:#b5bec7;}' +
       '#ss-hwy-c411-panel .ss-set-search{margin:8px 12px 6px;padding:6px 10px;border:1px solid #cdd5dc;border-radius:8px;width:auto;font:13px/1.3 inherit;background:#fff;}' +
-      '#ss-hwy-c411-panel .ss-set-body{flex:1 1 auto;overflow:auto;padding:6px 8px;min-height:240px;}' +
+      '#ss-hwy-c411-panel .ss-set-body{flex:1 1 auto;overflow:auto;overflow-x:hidden;padding:6px 8px;min-height:240px;min-width:0;max-width:100%;box-sizing:border-box;}' +
       '#ss-hwy-c411-panel .ss-set-sec{margin:8px 4px 4px;padding:6px 8px 4px;border:1px solid #c5ced6;border-radius:10px;background:#e6ebf0;}' +
       '#ss-hwy-c411-panel .ss-set-sec-off{background:#fff6d9;border-color:#e8c547;}' +
       '#ss-hwy-c411-panel .cs-r{display:flex;align-items:center;gap:8px;}' +
@@ -8061,40 +8061,21 @@
           showShareToast(b, 'Saved image');
           return;
         }
-        var textBlob = new Blob([plain], { type: 'text/plain' });
-        function copyImageOnly() {
-          navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(
+        var png = blob.type === 'image/png' ? blob : new Blob([blob], { type: 'image/png' });
+        window.__ssLastSnapshot.pngBytes = png.size;
+        try {
+          navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(
             function () {
-              clipText(plain);
               showShareToast(b, 'Copied image!');
             },
             function () {
-              downloadSnapshot(blob, mc);
+              downloadSnapshot(png, mc);
               showShareToast(b, 'Saved image');
             }
           );
-        }
-        try {
-          navigator.clipboard.write([new ClipboardItem({ 'image/png': blob, 'text/plain': textBlob })]).then(
-            function () {
-              showShareToast(b, 'Copied image!');
-            },
-            function () {
-              try {
-                copyImageOnly();
-              } catch (eImg) {
-                downloadSnapshot(blob, mc);
-                showShareToast(b, 'Saved image');
-              }
-            }
-          );
         } catch (eClip) {
-          try {
-            copyImageOnly();
-          } catch (eImg2) {
-            downloadSnapshot(blob, mc);
-            showShareToast(b, 'Saved image');
-          }
+          downloadSnapshot(png, mc);
+          showShareToast(b, 'Saved image');
         }
       }
       if (canvas.toBlob) canvas.toBlob(done, 'image/png');
@@ -8291,13 +8272,8 @@
       nameEl.textContent = full;
     }
     var pills = card.querySelector('.ss-intel-pills');
-    if (pills) pills.style.zoom = '1';
-    if (row) row.style.zoom = '1';
-    var avail = card.clientWidth - (share ? 28 : 16);
-    if (avail < 80) return;
-    if (pills && pills.scrollWidth > avail + 1) {
-      pills.style.zoom = String(Math.max(0.7, avail / pills.scrollWidth));
-    }
+    if (pills) pills.style.zoom = '';
+    if (row) row.style.zoom = '';
     var c411 = card.querySelector('.hwy-c411-hit');
     var hwy = card.querySelector('.hwy-mc-hit');
     if (c411 && hwy && c411.getBoundingClientRect().top > hwy.getBoundingClientRect().top + 4) {
