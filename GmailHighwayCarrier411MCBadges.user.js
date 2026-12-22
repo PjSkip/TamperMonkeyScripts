@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.52.1.4
+// @version      2026.52.2.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v9';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.52.1.4';
+  var SCRIPT_VERSION = '2026.52.2.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -6016,9 +6016,15 @@
     ) {
       return false;
     }
-    return !!el.closest(
-      'h2.hP, h2[data-thread-perm-id], h2[data-legacy-thread-id], .h7, div.kv, .adn, .gs, [data-legacy-message-id], [data-message-id], div.a3s, div.ii.gt, .iA.g6, .nH.a98, .nH.ao8'
-    );
+    if (
+      el.closest(
+        'h2.hP, h2[data-thread-perm-id], h2[data-legacy-thread-id], .h7, div.kv, .adn, .gs, [data-legacy-message-id], [data-message-id], div.a3s, div.ii.gt, .iA.g6, .nH.a98, .nH.ao8'
+      )
+    ) {
+      return true;
+    }
+    // view=lg is the classic original-message page. It has none of the thread wrappers above.
+    return isFullMessageView();
   }
   function isOffTargetSurface(el) {
     if (!el || !el.closest) return false;
@@ -6044,7 +6050,8 @@
     }
     if (isOffTargetSurface(el)) return false;
     if (el.closest && el.closest('tr.zA')) return false;
-    return !!(
+    if (el.closest && el.closest('.gmail_signature')) return false;
+    if (
       el.closest &&
       (el.closest('h2.hP, h2[data-thread-perm-id], h2[data-legacy-thread-id]') ||
         el.closest('.h7') ||
@@ -6055,7 +6062,12 @@
         el.closest('.ii.gt') ||
         el.closest('div.a3s') ||
         el.closest('.iA.g6'))
-    );
+    ) {
+      return true;
+    }
+    // The original-message page is the reading surface even though it has no .adn/.a3s wrapper.
+    // Without this, a painted bar is treated as stray and removed after the body is marked scanned.
+    return isFullMessageView();
   }
   function sweepStrayUi() {
     if (scrollBusy()) {
@@ -8871,6 +8883,9 @@
     }
     // Sizes already include --ss-z. Dividing by the old CSS zoom pushed the bar down and left.
     var topPx = Math.round(pr.top + g.dy);
+    // A full-message page can compute a top at or above the viewport edge. Keep the bar pinned
+    // instead of dropping it after the body was already marked scanned.
+    if (isFullMessageView() && topPx <= 0) topPx = 9;
     if (!ok || topPx <= 0) {
       dropClosedThreadBars();
       return;
@@ -9375,7 +9390,9 @@
       }
       // 2026.50.2.8: 2+ distinct carrier MCs in this thread -> per-email bars (like "Per-email badges"),
       // no summary bar. 0 or 1 -> the single summary bar as before.
-      var multiCarrier = sumItems.length >= 2;
+      // view=lg is one original message with no per-email host. A second MC in the quoted history
+      // used to switch to a per-email bar on <body>, and the stray sweep then removed that bar.
+      var multiCarrier = sumItems.length >= 2 && !isFullMessageView();
       multiCarrierPaint = multiCarrier;
       if (multiCarrier) {
         dropNode(document.getElementById('ss-intel-bar'));
