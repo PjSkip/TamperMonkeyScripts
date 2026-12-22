@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.52.1.3
+// @version      2026.52.1.4
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -38,7 +38,7 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v9';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.52.1.3';
+  var SCRIPT_VERSION = '2026.52.1.4';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -8734,6 +8734,12 @@
     var g = sumGeo;
     var de = document.documentElement;
     var subj = threadSubjectIn(root);
+    // A hidden or zero-size subject makes the column bounds collapse to 0, and the bar is dropped.
+    // view=lg pages can carry such a heading while the message itself is fully visible.
+    if (subj) {
+      var subjBox = subj.getBoundingClientRect();
+      if (!isShown(subj) || subjBox.width < 2 || subjBox.height < 2) subj = null;
+    }
     var tkey = sumThreadKey(root);
     if (full || g.root !== root || g.subj !== subj || g.thread !== tkey || (g.pane && !g.pane.isConnected)) {
       if (g.root !== root || g.thread !== tkey || (g.pane && !g.pane.isConnected)) {
@@ -8783,6 +8789,12 @@
     }
     // Stay inside the thread root as well (1.10 aligned to it).
     if (rr.width > 300 && rr.right < rightEdge && rr.right > leftEdge + 300) rightEdge = rr.right;
+    if (isFullMessageView() && (rightEdge - leftEdge <= 120 || pr.height <= 40)) {
+      var bodyBox = (root.getBoundingClientRect && root.getBoundingClientRect()) || { top: 0, height: de.clientHeight };
+      leftEdge = 0;
+      rightEdge = de.clientWidth;
+      if (pr.height <= 40) pr = { top: bodyBox.top, left: 0, right: de.clientWidth, width: de.clientWidth, height: Math.max(bodyBox.height, de.clientHeight) };
+    }
     var ok = pr.height > 40 && rightEdge - leftEdge > 120 && !document.hidden;
     var first = bar.querySelector('.ss-intel-card');
     if (full || g.dy == null) {
