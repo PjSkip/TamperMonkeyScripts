@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
 // @namespace    shipsierra.highway.gmail
-// @version      2026.50.3.1
+// @version      2026.52.2.1
 // @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
@@ -35,10 +35,10 @@
 (function () {
   'use strict';
   var CACHE_KEY = 'hwy_mc_cache_v10';
-  var C411_CACHE_KEY = 'c411_fg_cache_v2';
+  var C411_CACHE_KEY = 'c411_fg_cache_v9';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.50.3.1';
+  var SCRIPT_VERSION = '2026.52.2.1';
   var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
@@ -54,7 +54,7 @@
   var HWY_FAIL_REPLY =
     'Hello,\n\nThanks for your interest in this load.\n\nUnfortunately, you do not pass our Highway.com requirements, so we are unable to proceed.\n\nWe appreciate you reaching out.\n\nBest regards,';
   var RELEASE_NOTES =
-    '\u2022 Connected hover shows who invited and who completed onboarding\n\u2022 DNU hover shows who set it and when';
+    '\u2022 MC lookup window is wide enough for the full results bar on one line\n\u2022 Narrow windows wrap cleanly without a stray divider';
   var HWY_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAHGSURBVHgB7ZZNTsJQEMdnWqWwqwsjyx5BtxJjOQF6AnoDuYF4MkgMuhRPQNlh3LCyBdOOry2B8j4LYWd/m5fMTOf937yPKUBNzX8HTQHRpD1EpGfOPG3eft2UDfHb1YwNXtlGhC+tzmIIGiwwKUTqC0aCucT2KSRHegIDWgHRa9sHblWFKgh5UwqijQDcTY7jBICdBgpPCBVE5RPY+iooBUSjtoeAfZmPEpwK8xMuFal8GrkuHCoAGuCrXLaVCJPZkExlsdk2rBwngEMFIKTK0jU638JkiWWrKpDRU88jYT25vE7R+gA1ocLuqT5g29Zt3S3GvP1MFpwgDgwPhAcHgjY9sGHM26VbwA7fPZwYtqC+7DAKAtjLF8ARKzSRHcYfp+WDSYD05TsRtuRg7211fvcdmoGeUO0iVmJ0QYOzWl1gd7m9MfuHsAEBGLAofZRdw4zonS2A9AuIG80BG4bbfGVnlfKfr39Dla8Zx7q3oJiQa1BbAcrGU4Lt17JcPsGf+0grgm9QuwqoG0/54xDMQcaYcoPKBegaD5d8bowBrBCza1BFBTSNZz+3eXVphSqVG5RV5E2Nfy4bQmNEBZEbelBTU8P4A46qjYFyL5/4AAAAAElFTkSuQmCC';
   var C411_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAC1UlEQVR4nMSWTUwTQRTHZ5cWqkAopAoVFA2CihEwaow1ICSGg0D0oKLx4MFEL3Iw4SAYY4gQ4sfJePOgXvwIEBWDMR4Uw4cGjdHwWTCBgBJaU8XWUtvd7vp/W7M0bS3hsOs7/Dp9b2by/pl5b9ZQd+sUY2xi1s7+bUFRjvJIbCnLz9oE8kxjM3yeG8cPx3Mxw6FMOSUNn/83aE23gmvSc0D3ghu0fx0FjXxixFr7LPm1VxA/LAZFcNv6ErDlxDUw2ZQaMcfrIx2tbc1gz3A3bcovbqu5Au5AS2nMgBAQwMrt1WD9wQvgT28AvN7eC844f4A5Gcng6ard4LqsdPBqB+l4NvAUTOATdFJQFifc1dgNTjt/gYdbO0DB71ejkt+rju+erwVL8rPBo601oMvjYrrcoqgCCIp0cyqLq5V/FG560E9+iWqCNxrJLfgolkD5ZaaZwK7+IVVBedF+sK33vi4KuOgS5qjzZJqzVMebiTkwxUBTZUVfqBPJEs0szKWZVbZC0PGdTiV1BdWKLMvsf1Uyp+KvyXLMxaFTsVrSGNU8jc0ppsUNlOT1OAMuLKMg5SITR78Mqf4jtnyw8+2Ymlgor2yLGaw/VgG2vfwA7tycCzrm6cx4TpdKNsjKnQkI1GdKt5SDeavpJbIV7FMnXay1gdMO6j/vxmYUH2UmiKT1Sc8gWLO3GPT4PGDnQDtoMq5keigI9byGQ01gxdbKiPCUc1Id3z5HtT00+Q3sG5kCC9dawNKiDeqcszfPgEmJdJdkpVq076YuN2WUkWqJGS67RG+ZOTkDPL7nJLhj4y6wwEp1Oz47Ar6fGADv9d4BA8orEm7aK5CjqtS9MA82P6JXbHD6U0RUFMSYGxk4Y0y/vgpeDb8Abzy/AgbEAFu+SVGLtFcgKR3x8uNGsM/+GkwyGJdcFhTiRaWwL1ftFTQ8rGN0Wz6y5ZskcHGieauoB2uu4A8AAAD//1ZDwTcAAAAGSURBVAMARiLtUypmc+4AAAAASUVORK5CYII=';
   var SET_LOGO = 'data:image/png;base64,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';
@@ -178,12 +178,13 @@
       '.hwy-mc-hit,.hwy-c411-hit{display:inline-flex;align-items:center;gap:4px;cursor:pointer;}' +
       '.hwy-mc-hit:hover,.hwy-c411-hit:hover{opacity:.85;}' +
       '.ss-intel-card .hwy-mc-hit:hover,.ss-intel-card .hwy-c411-hit:hover{opacity:1;}' +
-      '.hwy-mc-logo{display:block;width:16px;height:16px;object-fit:contain;flex-shrink:0;border-radius:3px;}' +
+      '.hwy-mc-logo{display:block;width:calc(16px * var(--ss-z,1));height:calc(16px * var(--ss-z,1));object-fit:contain;flex-shrink:0;border-radius:3px;}' +
       '.hwy-mc-pill{display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:1px 6px;font-weight:700;border:1px solid transparent;white-space:nowrap;}' +
+      'a.hwy-mc-pill{text-decoration:none;cursor:pointer;}' +
       '.hwy-mc-pill.ss-fail-mail{position:relative;padding-right:16px;overflow:visible;cursor:pointer;}' +
       '.hwy-mc-pill.ss-fail-mail .ss-fail-mail-ico{position:absolute;top:-7px;right:-7px;width:16px;height:16px;display:block;pointer-events:auto;overflow:visible;cursor:pointer;}' +
       '.ss-intel-msg .hwy-mc-hit,.ss-intel-msg .hwy-c411-hit,.ss-intel-msg .ss-intel-pills{overflow:visible;}' +
-      '.hwy-mc-pill .hwy-check,.hwy-mc-pill .hwy-x{width:13px;height:13px;display:block;flex:none;}' +
+      '.hwy-mc-pill .hwy-check,.hwy-mc-pill .hwy-x{width:calc(13px * var(--ss-z,1));height:calc(13px * var(--ss-z,1));display:block;flex:none;}' +
       '.hwy-mc-fail{background:#F8D0D6;color:#9B1B30;border-color:#F0A8B4;}' +
       '.hwy-mc-partial{background:#D1E7DD;color:#0F5132;border-color:#A3CFBB;}' +
       '.hwy-mc-pass{background:#D1E7DD;color:#0F5132;border-color:#A3CFBB;}' +
@@ -215,6 +216,12 @@
       '.ss-intel-msg{display:inline-flex;flex-direction:column;align-items:flex-end;gap:0;width:auto;max-width:100%;' +
       'box-sizing:border-box;margin:0 0 0 auto !important;padding:0;float:none !important;overflow:hidden;' +
       'font:11px/1.25 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;color:#202124;}' +
+      '.ss-intel-msg:not(#ss-intel-bar){max-width:100%;min-width:0;}' +
+      '.ss-intel-msg:not(#ss-intel-bar) .ss-intel-card{max-width:100% !important;min-width:0;width:auto;}' +
+      '.ss-intel-msg:not(#ss-intel-bar) .ss-intel-row,.ss-intel-msg:not(#ss-intel-bar) .ss-intel-pills,' +
+      '.ss-intel-msg:not(#ss-intel-bar) .hwy-mc-hit,.ss-intel-msg:not(#ss-intel-bar) .hwy-c411-hit{max-width:100%;flex-wrap:wrap;}' +
+      '.ss-intel-msg:not(#ss-intel-bar) .ss-intel-name{max-width:36ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
+      'tr.ss-intel-tr td,.ss-intel-host{max-width:100% !important;overflow:hidden !important;}' +
       '.ss-intel-msg .ss-intel-min{display:block;position:relative;align-self:flex-start;flex:none;width:12px;height:12px;min-width:12px;' +
       'margin:0 0 2px 0;padding:0;border:0 !important;border-radius:50%;background:transparent;box-sizing:border-box;' +
       'cursor:pointer;outline:none;box-shadow:none;line-height:0;font-size:0;}' +
@@ -227,18 +234,21 @@
       '.ss-intel-msg .ss-intel-min:focus-visible{box-shadow:0 0 0 2px rgba(26,115,232,.45);}' +
       // Concept 3 V1 card: white, 1px #dadce0 hairline, three-layer soft shadow.
       '.ss-intel-msg.ss-v1-host:not(#ss-intel-bar){padding:1px 10px 12px 10px;}' +
-      '.ss-intel-msg .ss-intel-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin:0;' +
-      'padding:4px 12px 5px 9px;border:1px solid #dadce0 !important;border-radius:14px;min-width:0;max-width:100%;' +
+      '.ss-intel-msg .ss-intel-card{display:flex;flex-direction:column;align-items:flex-start;gap:calc(3px * var(--ss-z,1));margin:0;' +
+      'padding:calc(4px * var(--ss-z,1)) calc(12px * var(--ss-z,1)) calc(5px * var(--ss-z,1)) calc(9px * var(--ss-z,1));border:1px solid #dadce0 !important;border-radius:calc(14px * var(--ss-z,1));min-width:0;max-width:100%;' +
       'width:max-content;background:#fff;text-align:left;box-sizing:border-box;outline:none !important;' +
-      'font:500 12px/16px Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;' +
+      'font:500 calc(12px * var(--ss-z,1))/calc(16px * var(--ss-z,1)) Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;' +
       'box-shadow:0 1px 2px rgba(60,64,67,.16),0 6px 14px rgba(60,64,67,.14),0 14px 28px -8px rgba(60,64,67,.16) !important;}' +
       '.ss-intel-msg .ss-intel-card.ss-risk,.ss-intel-msg .ss-intel-card.ss-ok,.ss-intel-msg .ss-intel-card.ss-warn{background:#fff !important;border-color:#dadce0 !important;}' +
       '.ss-intel-msg .ss-intel-row{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:4px;margin:0;min-height:20px;}' +
-      '.ss-intel-msg .ss-intel-name{font-weight:700;font-size:13px;letter-spacing:.2px;color:#000;}' +
-      '.ss-intel-msg .ss-intel-card .ss-intel-mc{font-size:13px;font-weight:700;color:#202124;}' +
-      '.ss-intel-msg .ss-intel-card .ss-intel-rate{font-size:13px;font-weight:700;color:#000;margin-left:0;}' +
-      '.ss-intel-msg .ss-intel-card .ss-intel-phone{font-size:13px;font-weight:500;color:#202124;white-space:nowrap;font-variant-numeric:tabular-nums;text-decoration:none;cursor:pointer;}' +
+      '.ss-intel-msg .ss-intel-name{font-weight:800;font-size:calc(13px * var(--ss-z,1));letter-spacing:.2px;color:#111;white-space:nowrap;max-width:36ch;overflow:hidden;text-overflow:ellipsis;}' +
+      '.ss-intel-msg .ss-intel-card .ss-intel-mc{font-size:calc(12px * var(--ss-z,1));font-weight:800;color:#0b57d0;background:#e8f0fe;border-radius:999px;padding:0 calc(7px * var(--ss-z,1));}' +
+      '.ss-intel-msg .ss-intel-card .ss-intel-rate{font-size:calc(13px * var(--ss-z,1));font-weight:700;color:#000;margin-left:0;}' +
+      '.ss-intel-msg .ss-intel-card .ss-intel-phone{font-size:calc(13px * var(--ss-z,1));font-weight:500;color:#202124;white-space:nowrap;font-variant-numeric:tabular-nums;text-decoration:none;cursor:pointer;}' +
       '.ss-intel-msg .ss-intel-card .ss-intel-phone:hover{text-decoration:underline;}' +
+      '.ss-phone-match{display:inline-flex;align-items:center;margin-left:3px;font-weight:800;font-size:12px;line-height:1;cursor:default;}' +
+      '.ss-phone-ok{color:#1a6d38;}' +
+      '.ss-phone-bad{color:#b91c1c;}' +
       '.ss-intel-msg .ss-intel-card .ss-intel-sep{color:#80868b;margin:0 2px;}' +
       '.ss-intel-msg .ss-intel-card .ss-copy-btn{padding:3px 3px;margin:0 2px 0 0;}' +
       // Concept 3 V1 tints (secondary pills) and solid verdict / FG pills.
@@ -250,13 +260,13 @@
       '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.hwy-mc-fail{background:#b3433a;color:#fff;border-color:#b3433a;}' +
       '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.hwy-mc-partial{background:#c98a1a;color:#fff;border-color:#c98a1a;}' +
       '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict:hover{filter:brightness(.94);}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-fgbad{background:#b3433a;color:#fff;border-color:#b3433a;height:24px;font-size:13px;font-weight:800;line-height:22px;padding:0 11px;letter-spacing:.04em;box-shadow:0 1px 3px rgba(32,33,36,.3);}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-fgbad{background:#b3433a;color:#fff;border-color:#b3433a;height:calc(24px * var(--ss-z,1));font-size:calc(13px * var(--ss-z,1));font-weight:800;line-height:calc(22px * var(--ss-z,1));padding:0 calc(11px * var(--ss-z,1));letter-spacing:.04em;box-shadow:0 1px 3px rgba(32,33,36,.3);}' +
       '.ss-intel-msg .ss-intel-card .hwy-mc-pill .hwy-check,.ss-intel-msg .ss-intel-card .hwy-mc-pill .hwy-x{order:-1;}' +
       '.ss-intel-msg .ss-intel-card .hwy-mc-hit + .hwy-c411-hit{border-left:1px solid #dadce0;padding-left:10px;margin-left:4px;}' +
-      '.ss-intel-msg .ss-intel-card .ss-intel-pills{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:24px;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-hit,.ss-intel-msg .ss-intel-card .hwy-c411-hit{gap:6px;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill{box-sizing:border-box;height:20px;font-size:12px;line-height:18px;padding:0 8px;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict{height:24px;font-size:13px;font-weight:800;line-height:22px;padding:0 11px;letter-spacing:.06em;' +
+      '.ss-intel-msg .ss-intel-card .ss-intel-pills{display:inline-flex;flex-wrap:wrap;align-items:center;gap:calc(6px * var(--ss-z,1));min-height:calc(24px * var(--ss-z,1));}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-hit,.ss-intel-msg .ss-intel-card .hwy-c411-hit{gap:calc(6px * var(--ss-z,1));}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill{box-sizing:border-box;height:calc(20px * var(--ss-z,1));font-size:calc(12px * var(--ss-z,1));line-height:calc(18px * var(--ss-z,1));padding:0 calc(8px * var(--ss-z,1));}' +
+      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict{height:calc(24px * var(--ss-z,1));font-size:calc(13px * var(--ss-z,1));font-weight:800;line-height:calc(22px * var(--ss-z,1));padding:0 calc(11px * var(--ss-z,1));letter-spacing:.06em;' +
       'text-transform:uppercase;box-shadow:0 1px 3px rgba(32,33,36,.3);}' +
       // Envelope (reply link) sits just right of the FAIL pill, same 16px size, never over the pill edge.
       '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.ss-fail-mail{padding-right:9px;margin-right:0;}' +
@@ -267,10 +277,10 @@
       'background:none !important;border:0 !important;padding:0 !important;margin:0 !important;font:inherit !important;text-decoration:none !important;' +
       'cursor:auto !important;box-shadow:none !important;border-radius:0 !important;outline:none !important;pointer-events:none !important;white-space:inherit !important;vertical-align:baseline !important;}' +
       'html.ss-mode-sum .hwy-mc-wrap .hwy-mc-badges{display:none !important;}' +
-      '.ss-intel-msg{zoom:var(--ss-bar-zoom,1);}' +
+      '.ss-intel-msg{--ss-z:var(--ss-bar-zoom,1);zoom:1;}' +
       // 1.9: the bar is our own overlay on <body> (never inside Gmail's tree), pinned by script geometry.
-      '#ss-intel-bar.ss-sum-bar{display:flex !important;flex-direction:column;align-items:flex-end;width:max-content;max-width:calc(100vw - 16px);box-sizing:border-box;' +
-      'position:fixed !important;top:0;right:8px;left:auto !important;z-index:4;float:none !important;' +
+      '#ss-intel-bar.ss-sum-bar{display:flex !important;flex-direction:column;align-items:flex-end;width:max-content;max-width:min(calc(100vw - 16px), var(--ss-bw, calc(100vw - 16px)));box-sizing:border-box;' +
+      'position:fixed !important;top:auto;right:8px;left:auto !important;z-index:4;float:none !important;visibility:hidden;' +
       'margin:0 !important;padding:0;border:0;background:transparent;overflow:visible;pointer-events:none;}' +
       '#ss-intel-bar .ss-intel-card,#ss-intel-bar .ss-sum-more{pointer-events:auto;}' +
       '#ss-intel-bar .ss-intel-card{max-width:var(--ss-bw,calc(100vw - 16px));}' +
@@ -279,25 +289,26 @@
       '#ss-intel-bar .ss-sum-list{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0;flex:0 1 auto;}' +
       '#ss-intel-bar .ss-sum-more{align-self:flex-start;margin:3px 0 0;padding:0;border:0;background:transparent;color:#1a73e8;font:11px/16px Roboto,Arial,sans-serif;white-space:nowrap;flex:none;cursor:pointer;}' +
       '#ss-intel-bar .ss-sum-more:hover{text-decoration:underline;}' +
-      '#ss-intel-bar .ss-intel-card{flex-direction:row !important;flex-wrap:nowrap;align-items:center !important;gap:7px;padding:1px 9px 1px 6px;border-radius:12px;box-sizing:border-box;max-width:var(--ss-bw,calc(100vw - 16px));min-width:0;font-size:12px;line-height:16px;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-row{display:flex;flex-wrap:nowrap;flex:0 1 auto;min-width:0;min-height:0;gap:2px;}' +
+      '#ss-intel-bar .ss-intel-card{flex-direction:row !important;flex-wrap:nowrap;align-items:center !important;gap:calc(7px * var(--ss-z,1));padding:calc(1px * var(--ss-z,1)) calc(9px * var(--ss-z,1)) calc(1px * var(--ss-z,1)) calc(6px * var(--ss-z,1));border-radius:calc(12px * var(--ss-z,1));box-sizing:border-box;max-width:var(--ss-bw,calc(100vw - 16px));min-width:0;font-size:calc(12px * var(--ss-z,1));line-height:calc(16px * var(--ss-z,1));}' +
+      '#ss-intel-bar.ss-sum-wrap .ss-intel-card{flex-wrap:wrap !important;align-items:flex-start !important;row-gap:3px;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-row{display:flex;flex-wrap:nowrap;flex:0 0 auto;min-width:0;min-height:0;gap:2px;}' +
       '#ss-intel-bar .ss-intel-card .ss-intel-row > *{flex:none;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-row > .ss-intel-name{flex:0 1 auto;min-width:32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-name,#ss-intel-bar .ss-intel-card .ss-intel-mc,#ss-intel-bar .ss-intel-card .ss-intel-rate{font-size:12px;font-weight:600;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-phone{font-size:12px;font-weight:400;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-row > .ss-intel-name{flex:0 0 auto;min-width:0;max-width:36ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-name,#ss-intel-bar .ss-intel-card .ss-intel-mc,#ss-intel-bar .ss-intel-card .ss-intel-rate{font-size:calc(12px * var(--ss-z,1));font-weight:600;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-phone{font-size:calc(12px * var(--ss-z,1));font-weight:400;}' +
       '#ss-intel-bar .ss-intel-card .ss-intel-phone:hover{text-decoration:underline;}' +
       '#ss-intel-bar .ss-intel-card .ss-intel-note{display:none;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-pills{display:flex;flex-wrap:nowrap;flex:none;min-height:0;gap:4px;}' +
-      '#ss-intel-bar .ss-intel-card .hwy-mc-hit,#ss-intel-bar .ss-intel-card .hwy-c411-hit{gap:4px;flex:none;}' +
-      '#ss-intel-bar .ss-intel-card .hwy-mc-hit + .hwy-c411-hit{padding-left:7px;margin-left:1px;}' +
-      '#ss-intel-bar .ss-intel-card .hwy-mc-pill{height:17px;font-size:10.5px;font-weight:600;line-height:15px;padding:0 6px;}' +
-      '#ss-intel-bar .ss-intel-card .hwy-mc-pill.ss-verdict{height:19px;font-size:10.5px;font-weight:700;line-height:17px;padding:0 8px;letter-spacing:.04em;}' +
-      '#ss-intel-bar .ss-intel-card .hwy-mc-pill.ss-fgbad{height:19px;font-size:10.5px;font-weight:700;line-height:17px;padding:0 7px;}' +
+      '#ss-intel-bar .ss-intel-card .ss-intel-pills{display:flex;flex-wrap:nowrap;flex:none;min-height:0;gap:calc(4px * var(--ss-z,1));}' +
+      '#ss-intel-bar .ss-intel-card .hwy-mc-hit,#ss-intel-bar .ss-intel-card .hwy-c411-hit{gap:calc(4px * var(--ss-z,1));flex:none;}' +
+      '#ss-intel-bar .ss-intel-card .hwy-mc-hit + .hwy-c411-hit{padding-left:calc(7px * var(--ss-z,1));margin-left:1px;}' +
+      '#ss-intel-bar .ss-intel-card .hwy-mc-pill{height:calc(17px * var(--ss-z,1));font-size:calc(10.5px * var(--ss-z,1));font-weight:600;line-height:calc(15px * var(--ss-z,1));padding:0 calc(6px * var(--ss-z,1));}' +
+      '#ss-intel-bar .ss-intel-card .hwy-mc-pill.ss-verdict{height:calc(19px * var(--ss-z,1));font-size:calc(10.5px * var(--ss-z,1));font-weight:700;line-height:calc(17px * var(--ss-z,1));padding:0 calc(8px * var(--ss-z,1));letter-spacing:.04em;}' +
+      '#ss-intel-bar .ss-intel-card .hwy-mc-pill.ss-fgbad{height:calc(19px * var(--ss-z,1));font-size:calc(10.5px * var(--ss-z,1));font-weight:700;line-height:calc(17px * var(--ss-z,1));padding:0 calc(7px * var(--ss-z,1));}' +
       '#ss-intel-bar .ss-intel-card .ss-copy-btn{padding:2px 2px;margin:0;}' +
       '#ss-intel-bar.ss-tiny .ss-intel-card{padding:0 7px 0 5px;gap:5px;font-size:11px;line-height:14px;}' +
       '#ss-intel-bar.ss-tiny .ss-intel-card .ss-intel-name,#ss-intel-bar.ss-tiny .ss-intel-card .ss-intel-mc,#ss-intel-bar.ss-tiny .ss-intel-card .ss-intel-rate,#ss-intel-bar.ss-tiny .ss-intel-card .ss-intel-phone{font-size:11px;}' +
-      '#ss-intel-bar.ss-tiny .ss-intel-card .hwy-mc-pill{height:14px;font-size:9.5px;line-height:12px;padding:0 5px;}' +
-      '#ss-intel-bar.ss-tiny .ss-intel-card .hwy-mc-pill.ss-verdict,#ss-intel-bar.ss-tiny .ss-intel-card .hwy-mc-pill.ss-fgbad{height:15px;font-size:9.5px;line-height:13px;padding:0 6px;}' +
+      '#ss-intel-bar.ss-tiny .ss-intel-card .hwy-mc-pill{height:calc(14px * var(--ss-z,1));font-size:calc(9.5px * var(--ss-z,1));line-height:calc(12px * var(--ss-z,1));padding:0 calc(5px * var(--ss-z,1));}' +
+      '#ss-intel-bar.ss-tiny .ss-intel-card .hwy-mc-pill.ss-verdict,#ss-intel-bar.ss-tiny .ss-intel-card .hwy-mc-pill.ss-fgbad{height:calc(15px * var(--ss-z,1));font-size:calc(9.5px * var(--ss-z,1));line-height:calc(13px * var(--ss-z,1));padding:0 calc(6px * var(--ss-z,1));}' +
       '#ss-intel-bar.ss-tiny .ss-intel-card .ss-copy-btn{padding:1px;transform:scale(.85);}' +
       '#ss-intel-bar.ss-min .ss-intel-card .ss-intel-phone,#ss-intel-bar.ss-min .ss-intel-card .ss-intel-sep,#ss-intel-bar.ss-min .ss-intel-card .ss-intel-rate,#ss-intel-bar.ss-min .ss-intel-card .hwy-c411-hit,#ss-intel-bar.ss-min .ss-intel-card .hwy-mc-pill:not(.ss-verdict),#ss-intel-bar.ss-min .ss-intel-card .ss-copy-btn{display:none !important;}' +
       '#ss-intel-bar.ss-tight .ss-intel-card{padding:0 6px 0 4px;gap:4px;}' +
@@ -312,8 +323,8 @@
       '#ss-intel-bar.ss-short .ss-intel-card .hwy-mc-pill[data-ss-short]{font-size:0 !important;}' +
       '#ss-intel-bar.ss-short .ss-intel-card .hwy-mc-pill[data-ss-short]::after{content:attr(data-ss-short);font-size:10.5px;}' +
       '#ss-intel-bar.ss-thin .ss-intel-card{padding-top:0;padding-bottom:0;}' +
-      '#ss-intel-bar.ss-thin .ss-intel-card .hwy-mc-pill{height:14px;line-height:12px;}' +
-      '#ss-intel-bar.ss-thin .ss-intel-card .hwy-mc-pill.ss-verdict,#ss-intel-bar.ss-thin .ss-intel-card .hwy-mc-pill.ss-fgbad{height:15px;line-height:13px;}' +
+      '#ss-intel-bar.ss-thin .ss-intel-card .hwy-mc-pill{height:calc(14px * var(--ss-z,1));line-height:calc(12px * var(--ss-z,1));}' +
+      '#ss-intel-bar.ss-thin .ss-intel-card .hwy-mc-pill.ss-verdict,#ss-intel-bar.ss-thin .ss-intel-card .hwy-mc-pill.ss-fgbad{height:calc(15px * var(--ss-z,1));line-height:calc(13px * var(--ss-z,1));}' +
       // 1.11: ss-short trims gaps so all pills stay visible down to ~560px.
       '#ss-intel-bar.ss-short .ss-intel-card .ss-intel-sep{margin:0 1px;}' +
       '#ss-intel-bar.ss-short .ss-sum-more{font-size:10px;}' +
@@ -328,7 +339,7 @@
       '#ss-intel-bar.ss-short .ss-intel-card .ss-intel-sep{margin:0;}' +
       '#ss-intel-bar.ss-short .ss-intel-card .ss-intel-mc{font-size:11px;}' +
       '#ss-intel-bar.ss-short .ss-intel-card .ss-copy-btn svg{width:10px;height:10px;}' +
-      '#ss-intel-bar.ss-short .ss-intel-card .ss-intel-row > .ss-intel-name{min-width:10px;}' +
+      '#ss-intel-bar.ss-short .ss-intel-card .ss-intel-row > .ss-intel-name{min-width:8ch;}' +
       '#ss-intel-bar.ss-sum-bar.ss-short{gap:3px;}' +
       '#ss-intel-bar.ss-short .ss-sum-more[data-ss-chip]{font-size:0 !important;padding:0 3px;}' +
       '#ss-intel-bar.ss-short .ss-sum-more[data-ss-chip]::before{content:attr(data-ss-chip);font-size:10px;}' +
@@ -405,20 +416,64 @@
       '.ss-intel-msg .ss-intel-pills{display:inline-flex;flex-wrap:wrap;justify-content:flex-start;gap:3px;align-items:center;margin:0;min-width:0;}' +
       '.ss-intel-msg .hwy-mc-hit,.ss-intel-msg .hwy-c411-hit{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap;min-width:0;}' +
       '.ss-conn-tip.ss-conn-tip-wrap{white-space:pre-line;max-width:380px;}' +
-      '.ss-conn-tip{position:fixed !important;left:0;top:0;z-index:2147483000;pointer-events:none !important;background:#fff;border:1px solid #dadce0;border-radius:8px;' +
-      'padding:4px 8px;font:400 12px/16px Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#202124;white-space:nowrap;' +
-      'box-shadow:0 1px 2px rgba(60,64,67,.16),0 6px 14px rgba(60,64,67,.14),0 14px 28px -8px rgba(60,64,67,.16);}' +
-      '.ss-fast-tip{position:fixed;z-index:2147483647;max-width:380px;padding:4px 8px;border-radius:8px;box-sizing:border-box;' +
-      'background:#fff;border:1px solid #dadce0;color:#202124;font:400 12px/16px Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;' +
+      '.ss-conn-tip{position:fixed !important;left:0;top:0;z-index:2147483000;pointer-events:none !important;background:#fff;border:1px solid #c5ced6;border-radius:10px;' +
+      'padding:8px 10px;font:400 12px/17px Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#202124;white-space:nowrap;' +
+      'box-shadow:0 1px 2px rgba(60,64,67,.16),0 8px 20px rgba(60,64,67,.18);}' +
+      '.ss-conn-tip .ss-tip-head,.ss-fast-tip .ss-tip-head{display:block;font-weight:800;color:#111;margin:0 0 3px;}' +
+      '.ss-fast-tip{position:fixed;z-index:2147483647;max-width:380px;padding:8px 10px;border-radius:10px;box-sizing:border-box;' +
+      'background:#fff;border:1px solid #c5ced6;color:#202124;font:400 12px/17px Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;' +
       'white-space:pre-wrap;pointer-events:none;' +
-      'box-shadow:0 1px 2px rgba(60,64,67,.16),0 6px 14px rgba(60,64,67,.14),0 14px 28px -8px rgba(60,64,67,.16);}' +
-      '.ss-fast-tip .ss-tip-hwy{display:inline-block;margin-top:2px;padding:0 4px;border-radius:3px;background:#fbf0da;color:#202124;}' +
+      'box-shadow:0 1px 2px rgba(60,64,67,.16),0 8px 20px rgba(60,64,67,.18);}' +
+      '.ss-fast-tip .ss-tip-hwy{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:4px;background:#fbf0da;color:#202124;font-weight:600;}' +
+      '.ss-auth-card{position:fixed;z-index:2147483646;pointer-events:none;background:#ffffff;color:#1f2328;border:1px solid #dadce0;border-radius:10px;padding:11px 14px;font:400 11.5px/1.5 Roboto,Arial,sans-serif;box-shadow:0 6px 18px rgba(60,64,67,.18);max-width:470px;white-space:normal;text-align:left;box-sizing:border-box;}' +
+      '.ss-auth-card .ss-auth-head{font-weight:700;margin:0 0 4px;font-size:12px;line-height:1.4;}' +
+      '.ss-auth-card .ss-auth-head.ss-auth-bad{color:#b91c1c;}' +
+      '.ss-auth-card .ss-auth-head.ss-auth-ok{color:#1a6d38;}' +
+      '.ss-auth-card .ss-auth-line{color:#1f2328;}' +
+      '.ss-auth-card .ss-auth-line b{font-weight:700;}' +
+      '.ss-auth-card .ss-auth-foot{color:#5f6368;margin-top:6px;font-size:11px;border-top:1px solid #e5e7eb;padding-top:5px;}' +
+      '.ss-auth-card .ss-auth-url{color:#1a73e8;font-weight:600;}' +
+      '.ss-auth-card .ss-auth-caret{position:absolute;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;}' +
+      '.ss-auth-card.ss-auth-below .ss-auth-caret{top:-6px;border-bottom:6px solid #ffffff;}' +
+      '.ss-auth-card.ss-auth-above .ss-auth-caret{bottom:-6px;border-top:6px solid #ffffff;}' +
+      '#ss-hwy-c411-panel .ss-lu-row{display:flex;gap:6px;align-items:center;margin-top:10px;}' +
+      '#ss-hwy-c411-panel .ss-lu-row input{flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid #c5ced6;border-radius:6px;font:12px inherit;}' +
+      '#ss-hwy-c411-panel .ss-lu-row button{height:28px;padding:0 10px;border:0;border-radius:6px;background:#1a73e8;color:#fff;font:700 12px inherit;cursor:pointer;}' +
+      '#ss-hwy-c411-panel .ss-lu-err{margin:6px 0 0;color:#b91c1c;font-size:12px;}' +
+      '#ss-hwy-c411-panel .ss-lu-err:empty{display:none;}' +
+      '#ss-hwy-c411-panel .ss-lu-result{margin-top:8px;width:100%;max-width:100%;min-width:0;overflow:hidden;box-sizing:border-box;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-msg{display:flex !important;flex-direction:column !important;align-items:stretch !important;width:100% !important;max-width:100% !important;min-width:0 !important;overflow:hidden;padding:0 !important;box-sizing:border-box;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-card{position:relative;display:flex !important;flex-direction:column !important;align-items:stretch !important;width:100% !important;max-width:100% !important;min-width:0;overflow:hidden;box-sizing:border-box;padding:6px 8px 7px;gap:4px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-card.ss-lu-share{padding-right:28px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-row{display:flex !important;flex-wrap:wrap !important;align-items:center;gap:4px;max-width:100%;min-width:0;overflow:visible;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-name{flex:0 1 auto;min-width:0;max-width:100% !important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-mc,#ss-hwy-c411-panel .ss-lu-result .ss-intel-phone,#ss-hwy-c411-panel .ss-lu-result .ss-intel-sep,#ss-hwy-c411-panel .ss-lu-result .ss-intel-min,#ss-hwy-c411-panel .ss-lu-result .ss-lu-phone{flex:none;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-lu-phone{display:inline-flex;align-items:center;gap:4px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-phone{font-size:11px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-copy-btn{display:none !important;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-share-btn{display:inline-flex !important;position:absolute;top:4px;right:4px;margin:0;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-pills,#ss-hwy-c411-panel .ss-lu-result .hwy-mc-hit,#ss-hwy-c411-panel .ss-lu-result .hwy-c411-hit{display:flex !important;flex-wrap:wrap !important;align-items:center;align-content:flex-start;gap:3px;width:100%;max-width:100%;min-width:0;overflow:hidden;box-sizing:border-box;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-pills{width:100%;max-width:100%;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-hit + .hwy-c411-hit{border-left:0;padding-left:2px;margin-left:2px;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-logo{width:calc(14px * var(--ss-z,1));height:calc(14px * var(--ss-z,1));}' +
+      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill{height:calc(18px * var(--ss-z,1));font-size:calc(10px * var(--ss-z,1));line-height:calc(16px * var(--ss-z,1));padding:0 calc(5px * var(--ss-z,1));}' +
+      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill.ss-verdict,#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill.ss-fgbad{height:calc(20px * var(--ss-z,1));font-size:calc(10px * var(--ss-z,1));line-height:calc(18px * var(--ss-z,1));padding:0 calc(6px * var(--ss-z,1));}' +
+      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill[data-ss-short]{font-size:0 !important;}' +
+      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill[data-ss-short]::after{content:attr(data-ss-short);font-size:10px;font-weight:700;}' +
+      '#ss-hwy-c411-panel .ss-lu-clear{margin-top:6px;height:24px;padding:0 8px;border:1px solid #c5ced6;border-radius:6px;background:#fff;color:#3c4043;font:600 11px inherit;cursor:pointer;}' +
+      '.ss-intel-msg,.ss-intel-msg .ss-intel-card,#ss-intel-bar.ss-sum-bar,#ss-intel-bar .ss-intel-card{width:fit-content !important;max-width:100% !important;}' +
+      '.ss-intel-msg{display:inline-flex !important;}' +
+      '#ss-intel-bar.ss-sum-bar{display:inline-flex !important;}' +
+      '.ss-share-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin:0 0 0 4px;padding:0;border:0;border-radius:6px;background:transparent;color:#3c4043;cursor:pointer;flex:none;}' +
+      '.ss-share-btn:hover{background:#e8f0fe;color:#0b57d0;}' +
+      '.ss-share-btn svg{display:block;width:16px;height:16px;}' +
+      '.ss-share-toast{position:fixed;z-index:2147483647;padding:6px 10px;border-radius:8px;background:#202124;color:#fff;font:600 12px/16px Roboto,Arial,sans-serif;pointer-events:none;}' +
       'mark.ss-eq-hi,.ss-rate-wrap.ss-eq-hi{font:inherit;color:inherit;border-radius:2px;padding:0 1px;' +
       'box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);}' +
       'mark.ss-eq-hi-pass,.ss-rate-wrap.ss-eq-hi-pass{background:#86efac;}' +
       'mark.ss-eq-hi-fail,.ss-rate-wrap.ss-eq-hi-fail{background:#fda4af;}' +
       '#ss-hwy-c411-panel{position:fixed !important;top:0 !important;right:0 !important;bottom:0 !important;left:auto !important;' +
-      'width:360px !important;max-width:92vw !important;height:100vh !important;height:100dvh !important;' +
+      'width:360px !important;max-width:92vw !important;min-width:0 !important;height:100vh !important;height:100dvh !important;' +
       'margin:0 !important;border:0 !important;padding:0 !important;transform:none !important;' +
       'z-index:2147483647 !important;background:#d8dee5 !important;color:#202124 !important;' +
       'box-shadow:-8px 0 28px rgba(15,23,42,.22) !important;display:flex !important;flex-direction:column !important;' +
@@ -431,14 +486,14 @@
       '#ss-hwy-c411-panel .ss-set-close{width:28px;height:28px;border:0;background:#c2cad3;border-radius:50%;cursor:pointer;font-size:16px;line-height:28px;color:#3c4043;}' +
       '#ss-hwy-c411-panel .ss-set-close:hover{background:#b5bec7;}' +
       '#ss-hwy-c411-panel .ss-set-search{margin:8px 12px 6px;padding:6px 10px;border:1px solid #cdd5dc;border-radius:8px;width:auto;font:13px/1.3 inherit;background:#fff;}' +
-      '#ss-hwy-c411-panel .ss-set-body{flex:1 1 auto;overflow:auto;padding:6px 8px;min-height:240px;}' +
+      '#ss-hwy-c411-panel .ss-set-body{flex:1 1 auto;overflow:auto;overflow-x:hidden;padding:6px 8px;min-height:240px;min-width:0;max-width:100%;box-sizing:border-box;}' +
       '#ss-hwy-c411-panel .ss-set-sec{margin:8px 4px 4px;padding:6px 8px 4px;border:1px solid #c5ced6;border-radius:10px;background:#e6ebf0;}' +
       '#ss-hwy-c411-panel .ss-set-sec-off{background:#fff6d9;border-color:#e8c547;}' +
       '#ss-hwy-c411-panel .cs-r{display:flex;align-items:center;gap:8px;}' +
-      '#ss-hwy-c411-panel .cs-r2{margin-top:5px;}' +
+      '#ss-hwy-c411-panel .cs-r2{margin-top:8px;min-height:28px;}' +
       '#ss-hwy-c411-panel .cs-run{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px 0 8px;border-radius:999px;border:1px solid #b9c3cd;background:#fff;color:#3c4043;font:600 12px/22px inherit;cursor:pointer;}' +
       '#ss-hwy-c411-panel .cs-run.cs-paused{background:#1a73e8;border-color:#1a73e8;color:#fff;}' +
-      '#ss-hwy-c411-panel .cs-seg{margin-left:auto;display:inline-flex;border:1px solid #b9c3cd;border-radius:7px;overflow:hidden;background:#fff;height:24px;box-sizing:border-box;}' +
+      '#ss-hwy-c411-panel .cs-seg{margin-left:auto;display:inline-flex;align-items:stretch;border:1px solid #b9c3cd;border-radius:7px;overflow:visible;background:#fff;height:26px;box-sizing:border-box;flex:none;}' +
       '#ss-hwy-c411-panel .cs-opt{display:inline-flex;align-items:center;justify-content:center;padding:0 10px;min-width:30px;font:600 12px/22px inherit;color:#3c4043;cursor:pointer;border-left:1px solid #b9c3cd;}' +
       '#ss-hwy-c411-panel .cs-opt:first-child{border-left:0;}' +
       '#ss-hwy-c411-panel .cs-opt.cs-on{background:#1a73e8;color:#fff;}' +
@@ -482,6 +537,62 @@
     var d = digits(s);
     if (!d) return '';
     return String(Number(d));
+  }
+  function cleanCarrierName(v) {
+    var s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    if (/^(n\/?a|none|null|undefined|-|unknown)$/i.test(s)) return '';
+    if (/^mc\s*#?\s*\d+$/i.test(s)) return '';
+    return s;
+  }
+  function nameFromCarrierObj(obj) {
+    if (!obj || typeof obj !== 'object') return '';
+    var keys = [
+      'legal_name',
+      'legalName',
+      'dba_name',
+      'dbaName',
+      'dba',
+      'name',
+      'company_name',
+      'companyName',
+      'carrier_name',
+      'carrierName'
+    ];
+    var i;
+    for (i = 0; i < keys.length; i++) {
+      var hit = cleanCarrierName(obj[keys[i]]);
+      if (hit) return hit;
+    }
+    var nested = [obj.carrier, obj.company, obj.carrier_detail, obj.carrierDetail, obj.data];
+    for (i = 0; i < nested.length; i++) {
+      var n = nameFromCarrierObj(nested[i]);
+      if (n) return n;
+    }
+    return '';
+  }
+  function pickC411Name(html, plain) {
+    var text = String(plain || '');
+    var labeled = text.match(/(?:Legal Name|Company Name|Carrier Name|DBA(?:\s+Name)?)\s*[:\-]\s*(.+?)(?=\s+(?:USDOT|US DOT|MC\b|DOT\b|DBA|Safety|Operating|Sign out|My carriers)|$)/i);
+    if (labeled && cleanCarrierName(labeled[1])) return cleanCarrierName(labeled[1]);
+    var title = String(html || '').match(/<title[^>]*>([^<]+)/i);
+    if (title) {
+      var t = cleanCarrierName(String(title[1]).replace(/\s*[\|\-].*$/, '').replace(/carrier\s*411/ig, ''));
+      if (t && !/sign in|log in|login|my carriers/i.test(t)) return t;
+    }
+    return '';
+  }
+  function carrierDisplayName(mc, st) {
+    var hwy = st && st.hwy ? cleanCarrierName(st.hwy.name) : '';
+    if (hwy) return hwy;
+    var fg = st && st.fg ? cleanCarrierName(st.fg.name) : '';
+    if (fg) return fg;
+    try {
+      var cached = typeof getC411Cached === 'function' ? getC411Cached(mc) : null;
+      var cn = cached ? cleanCarrierName(cached.name) : '';
+      if (cn) return cn;
+    } catch (eN) {}
+    return '';
   }
   /*C411_PURE_START*/
   function c411ClaimLive(claim, now) {
@@ -580,11 +691,11 @@
   }
   // The ignore list is the "Your company MC" setting: company MC first, then any MCs you added.
   function loadIgnoreList() {
+    if (ignoreListMem) return ignoreListMem;
     var raw = '';
     try {
       raw = String(GM_getValue(ORG_MC_KEY, '') || '');
     } catch (e) {}
-    if (ignoreListMem && raw === ignoreListRaw) return ignoreListMem;
     ignoreListRaw = raw;
     orgListMem = parseMcList(raw);
     ignoreListMem = orgListMem;
@@ -618,23 +729,32 @@
     loadIgnoreList();
     return orgListMem.length ? orgListMem[0] : '';
   }
+  var orgMcNeedMem = null;
   function orgMcNeeded() {
+    if (orgMcNeedMem === true) return true;
+    if (orgMcNeedMem === false && loadOrgMc()) return false;
     try {
-      if (String(GM_getValue(ORG_MC_NEED_KEY, '') || '') === '1') return true;
+      if (String(GM_getValue(ORG_MC_NEED_KEY, '') || '') === '1') {
+        orgMcNeedMem = true;
+        return true;
+      }
     } catch (e) {}
-    return !loadOrgMc();
+    orgMcNeedMem = !loadOrgMc();
+    return orgMcNeedMem;
   }
   function setOrgMcNeeded(on) {
     try {
       // Called on every scan while no company MC is saved; write only on a change.
       var v = on ? '1' : '0';
+      orgMcNeedMem = !!on;
       if (String(GM_getValue(ORG_MC_NEED_KEY, '') || '') === v) return;
       GM_setValue(ORG_MC_NEED_KEY, v);
     } catch (e2) {}
   }
   function dropOrgMcWraps(n) {
     if (!n || !document.querySelectorAll) return;
-    var list = document.querySelectorAll('.hwy-mc-wrap[data-hwy-mc="' + n + '"]');
+    var host = openThreadRoot() || document;
+    var list = host.querySelectorAll('.hwy-mc-wrap[data-hwy-mc="' + n + '"]');
     var i;
     for (i = 0; i < list.length; i++) {
       try {
@@ -766,7 +886,8 @@
   function showC411LoggedOut() {
     if (sessionC411 !== false) return;
     if (!/mail\.google|inbox\.google/i.test(location.hostname)) return;
-    var nodes = document.querySelectorAll('.hwy-mc-wrap[data-hwy-mc], .ss-intel-card[data-ss-mc]');
+    var host = openThreadRoot() || document;
+    var nodes = host.querySelectorAll('.hwy-mc-wrap[data-hwy-mc], .ss-intel-card[data-ss-mc]');
     var seen = {};
     var i;
     for (i = 0; i < nodes.length; i++) {
@@ -947,9 +1068,12 @@
   // While it is on, every tab skips detail lookups; when it ends, one sign-in probe asks
   // Carrier411 first, and only a real answer lets the open thread's lookups run again.
   var C411_COOL_KEY = 'ss_c411_cool';
+  var c411CoolUntilMem = null;
   function c411Cooling() {
+    if (c411CoolUntilMem != null) return Date.now() < c411CoolUntilMem;
     try {
-      return Date.now() < (Number(GM_getValue(C411_COOL_KEY, 0)) || 0);
+      c411CoolUntilMem = Number(GM_getValue(C411_COOL_KEY, 0)) || 0;
+      return Date.now() < c411CoolUntilMem;
     } catch (e) {
       return false;
     }
@@ -958,11 +1082,13 @@
     var o = c411BackoffState();
     var wait = o && o.until ? Math.max(0, o.until - Date.now()) : 30000;
     try {
-      GM_setValue(C411_COOL_KEY, Date.now() + wait + 90 * 1000);
+      c411CoolUntilMem = Date.now() + wait + 90 * 1000;
+      GM_setValue(C411_COOL_KEY, c411CoolUntilMem);
     } catch (e) {}
   }
   function clearC411Cool() {
     try {
+      c411CoolUntilMem = 0;
       if (Number(GM_getValue(C411_COOL_KEY, 0)) > 0) GM_setValue(C411_COOL_KEY, 0);
     } catch (e) {}
   }
@@ -1018,25 +1144,27 @@
     if (!n) return false;
     var own = loadIgnoreList();
     if (own.indexOf(n) >= 0) return true;
+    var memo = typeof memoTask === 'function' ? memoTask() : null;
+    if (memo) {
+      if (!memo.ign) memo.ign = new Map();
+      if (memo.ign.has(n)) return memo.ign.get(n);
+    }
+    var hit = false;
     for (var i = 0; i < own.length; i++) {
       if (own[i].length <= n.length || own[i].indexOf(n) !== 0) continue;
-      var sn = document.querySelectorAll('.iA.g6, .y2');
+      var host = typeof openThreadRoot === 'function' ? openThreadRoot() : null;
+      var sn = (host || document).querySelectorAll('.iA.g6, .y2');
       for (var k = 0; k < sn.length; k++) {
         var t = String(sn[k].textContent || '').replace(/[\s\u2026.]+$/, '');
-        if (t.slice(-n.length) === n && !/\d$/.test(t.slice(0, -n.length))) return true;
+        if (t.slice(-n.length) === n && !/\d$/.test(t.slice(0, -n.length))) {
+          hit = true;
+          break;
+        }
       }
       break;
     }
-    return false;
-  }
-  // Why an MC is ignored, for the settings list. '' when it is not ignored.
-  function ignoreReason(mc) {
-    var n = normMc(mc);
-    if (!n) return '';
-    var org = loadOrgTyped();
-    if (org.length && org[0] === n) return 'Your company MC';
-    if (loadIgnoreList().indexOf(n) >= 0) return 'Added by you';
-    return '';
+    if (memo && memo.ign) memo.ign.set(n, hit);
+    return hit;
   }
   function copyMcText(mc) {
     var n = normMc(mc);
@@ -1143,7 +1271,7 @@
     return n;
   }
   function defaultThresh() {
-    return { unitsMin: 10, cargoMinK: 100, safetyGreen: 0, safetyYellow: 3, safetyRed: 3 };
+    return { unitsMin: 10, cargoMinK: 100, safetyGreen: 0, safetyYellow: 3, safetyRed: 3, authAgeYears: 1 };
   }
   function mergeThresh(got) {
     var d = defaultThresh();
@@ -1153,7 +1281,8 @@
       cargoMinK: numOr(got.cargoMinK, d.cargoMinK),
       safetyGreen: numOr(got.safetyGreen, d.safetyGreen),
       safetyYellow: numOr(got.safetyYellow, d.safetyYellow),
-      safetyRed: numOr(got.safetyRed, d.safetyRed)
+      safetyRed: numOr(got.safetyRed, d.safetyRed),
+      authAgeYears: numOr(got.authAgeYears, d.authAgeYears)
     };
   }
   function loadThresh() {
@@ -1169,6 +1298,7 @@
       barSizeEmail: 2,
       msgDepth: 10,
       layoutVer: 1,
+      shareIcon: false,
       hwy: [
         { id: 'assessment', on: true },
         { id: 'units', on: true },
@@ -1228,6 +1358,7 @@
       barSizeEmail: [1, 2, 3].indexOf(Number(saved.barSizeEmail || saved.barSize)) >= 0 ? Number(saved.barSizeEmail || saved.barSize) : 2,
       msgDepth: clampMsgDepth(saved.msgDepth),
       layoutVer: 1,
+      shareIcon: saved.shareIcon === true,
       equipMig: saved.equipMig === 1 ? 1 : 0,
       msgDepthMigrated10: saved.msgDepthMigrated10 === 1 ? 1 : 0,
       displayMigratedSummary: saved.displayMigratedSummary === 1 ? 1 : 0,
@@ -1723,10 +1854,15 @@
     dropExpiredAddrMc(addrMcMem);
     return addrMcMem;
   }
+  var addrMcWriteTimer = 0;
   function saveAddrMcMap() {
-    try {
-      GM_setValue(ADDR_MC_KEY, JSON.stringify(addrMcMem || {}));
-    } catch (e) {}
+    if (addrMcWriteTimer) return;
+    addrMcWriteTimer = setTimeout(function () {
+      addrMcWriteTimer = 0;
+      try {
+        GM_setValue(ADDR_MC_KEY, JSON.stringify(addrMcMem || {}));
+      } catch (e) {}
+    }, 700);
   }
   function attrThreadId(el) {
     if (!el || !el.getAttribute) return '';
@@ -1765,7 +1901,7 @@
   function findGmailThreadId(node) {
     var start = node;
     if (node && node.querySelector) {
-      var h2s = node.querySelectorAll('h2.hP');
+      var h2s = node.querySelectorAll('h2.hP, h2[data-thread-perm-id], h2[data-legacy-thread-id]');
       var i;
       for (i = 0; i < h2s.length; i++) {
         if (isShown(h2s[i])) {
@@ -2120,6 +2256,10 @@
     var s = loadSettings();
     return !!(s && s.display === 'summary');
   }
+  function shareIconOn() {
+    var s = loadSettings();
+    return !!(s && s.shareIcon === true);
+  }
   function saveSettings(s) {
     var wasPaused = !!(settingsMem && settingsMem.paused);
     settingsMem = s;
@@ -2164,7 +2304,7 @@
   }
   function threshSig() {
     var t = loadThresh();
-    return [t.unitsMin, t.cargoMinK, t.safetyGreen, t.safetyYellow, t.safetyRed].join(',');
+    return [t.unitsMin, t.cargoMinK, t.safetyGreen, t.safetyYellow, t.safetyRed, t.authAgeYears].join(',');
   }
 
   var hwyCacheMem = null;
@@ -2191,6 +2331,13 @@
   function persistCaches() {
     if (cacheWriteTimer) clearTimeout(cacheWriteTimer);
     cacheWriteTimer = 0;
+    if (addrMcWriteTimer) {
+      clearTimeout(addrMcWriteTimer);
+      addrMcWriteTimer = 0;
+      try {
+        GM_setValue(ADDR_MC_KEY, JSON.stringify(addrMcMem || {}));
+      } catch (eAddr) {}
+    }
     try {
       if (hwyCacheDirty && hwyCacheMem) {
         hwyCacheDirty = false;
@@ -2271,12 +2418,8 @@
   }
   function writeC411Cache(obj) {
     c411CacheMem = obj || {};
-    try {
-      GM_setValue(C411_CACHE_KEY, JSON.stringify(c411CacheMem));
-    } catch (e) {
-      c411CacheDirty = true;
-      scheduleCacheWrite();
-    }
+    c411CacheDirty = true;
+    scheduleCacheWrite();
   }
   function dropC411LoginCache() {
     var all = readC411Cache();
@@ -2327,6 +2470,8 @@
     if (!cacheStillGood(hit)) return null;
     if (hit.login || hit.error) return null;
     if (extrasOn('c411', ['rating']) && hit.extras !== 2) return null;
+    if (hit.ok && !Object.prototype.hasOwnProperty.call(hit, 'effectiveMonths')) return null;
+    if (hit.ok && !Object.prototype.hasOwnProperty.call(hit, 'c411Phone')) return null;
     return hit;
   }
   function setC411Cached(mc, data, startedAt) {
@@ -2344,6 +2489,21 @@
       cargoAmt: data.cargoAmt == null ? null : data.cargoAmt,
       bipdAmt: data.bipdAmt == null ? null : data.bipdAmt,
       rating: data.rating || null,
+      authority: data.authority || null,
+      authMonths: data.authMonths == null ? null : data.authMonths,
+      authKind: data.authKind || '',
+      authSince: data.authSince || '',
+      startedDate: data.startedDate || '',
+      startedMonths: data.startedMonths == null ? null : data.startedMonths,
+      nameChange: data.nameChange || null,
+      addrChanges: data.addrChanges || 0,
+      phoneChanges: data.phoneChanges || 0,
+      recent90dChange: !!data.recent90dChange,
+      effectiveMonths: data.effectiveMonths == null ? null : data.effectiveMonths,
+      majorChange5y: !!data.majorChange5y,
+      c411Phone: data.c411Phone || '',
+      c411Phone10: data.c411Phone10 || '',
+      name: cleanCarrierName(data.name) || null,
       related: !!data.related,
       loss: !!data.loss,
       items: Array.isArray(data.items) ? data.items.slice(0, 2) : [],
@@ -2441,7 +2601,7 @@
         ? prev.vehicles
         : undefined;
     all[mc] = {
-      name: data.name || null,
+      name: cleanCarrierName(data.name) || nameFromCarrierObj(data) || null,
       assessment: data.assessment || null,
       partialWhy: Array.isArray(data.partialWhy) ? data.partialWhy : Array.isArray(prev.partialWhy) ? prev.partialWhy : undefined,
       fleet: data.fleet == null ? null : data.fleet,
@@ -2727,6 +2887,406 @@
     if (status === 401) return true;
     return false;
   }
+  function c411MaintMonths(text) {
+    var s = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!s || /^n\/?a\b/i.test(s)) return null;
+    var y = s.match(/(\d+(?:\.\d+)?)\s*YEARS?/i);
+    var m = s.match(/(\d+(?:\.\d+)?)\s*MONTHS?/i);
+    if (!y && !m) return null;
+    return (y ? Number(y[1]) : 0) * 12 + (m ? Number(m[1]) : 0);
+  }
+  function c411PickMaintained(common, contract) {
+    if (common && contract) return common.months >= contract.months ? common : contract;
+    return common || contract || null;
+  }
+  function c411TableRows(tableHtml) {
+    var rows = [];
+    var trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+    var tr;
+    while ((tr = trRe.exec(tableHtml))) {
+      var cells = [];
+      var tdRe = /<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi;
+      var td;
+      while ((td = tdRe.exec(tr[1]))) cells.push(stripHtml(td[1]).replace(/\s+/g, ' ').trim());
+      if (cells.length) rows.push(cells);
+    }
+    return rows;
+  }
+  function c411MaintainedTable(html) {
+    var src = String(html || '');
+    var tables = [];
+    var pref = /<table\b[^>]*class\s*=\s*["'][^"']*\binsauth\b[^"']*["'][^>]*>([\s\S]*?)<\/table>/gi;
+    var any = /<table\b[^>]*>([\s\S]*?)<\/table>/gi;
+    var m;
+    while ((m = pref.exec(src))) tables.push(m[1]);
+    if (!tables.length) while ((m = any.exec(src))) tables.push(m[1]);
+    var t;
+    var pick = null;
+    for (t = 0; t < tables.length; t++) {
+      var rows = c411TableRows(tables[t]);
+      function colOf(kind) {
+        var re = new RegExp('\\b' + kind + '\\s+MAINTAINED\\b', 'i');
+        var r, c;
+        for (r = 0; r < rows.length; r++) {
+          for (c = 0; c < rows[r].length; c++) if (re.test(rows[r][c])) return { row: r, col: c };
+        }
+        return null;
+      }
+      function one(kind) {
+        var at = colOf(kind);
+        if (!at || !rows[at.row + 1]) return null;
+        var months = c411MaintMonths(rows[at.row + 1][at.col]);
+        if (months == null) return null;
+        var since = '';
+        var r, c;
+        for (r = at.row + 1; r < rows.length; r++) {
+          for (c = 0; c < rows[r].length; c++) {
+            if (c === at.col && /ACTIVE\s+SINCE/i.test(rows[r][c]) && rows[r + 1]) {
+              since = String(rows[r + 1][at.col] || '').trim();
+              if (/^n\/?a\b/i.test(since)) since = '';
+              return { kind: kind.toLowerCase(), months: months, since: since };
+            }
+          }
+        }
+        return { kind: kind.toLowerCase(), months: months, since: since };
+      }
+      if (!pick && (colOf('COMMON') || colOf('CONTRACT'))) {
+        pick = c411PickMaintained(one('COMMON'), one('CONTRACT'));
+      }
+    }
+    if (pick && !pick.since) {
+      for (t = 0; t < tables.length; t++) {
+        var since = c411ActiveSinceInRows(c411TableRows(tables[t]), pick.kind);
+        if (since) {
+          pick.since = since;
+          break;
+        }
+      }
+    }
+    return { matched: !!pick, pick: pick };
+  }
+  function c411ActiveSinceInRows(rows, kind) {
+    var dateRe = /((?:JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/i;
+    var kindRe = new RegExp('\\b' + kind + '\\s+ACTIVE\\s+SINCE\\b', 'i');
+    var r;
+    var c;
+    var hr;
+    for (r = 0; r < rows.length; r++) {
+      for (c = 0; c < rows[r].length; c++) {
+        var cell = rows[r][c];
+        var named = kindRe.test(cell);
+        var generic = /\bACTIVE\s+SINCE\b/i.test(cell) && !/\b(?:COMMON|CONTRACT|BROKER)\s+ACTIVE\s+SINCE\b/i.test(cell);
+        if (!named && !generic) continue;
+        if (generic) {
+          var headerOk = false;
+          for (hr = 0; hr < r; hr++) {
+            if (rows[hr][c] && new RegExp('\\b' + kind + '\\b', 'i').test(rows[hr][c])) headerOk = true;
+          }
+          if (!headerOk) continue;
+        }
+        var dm = String(cell).match(dateRe);
+        if (dm) return dm[1].replace(/\s+/g, ' ').trim();
+        if (rows[r + 1] && rows[r + 1][c] && !/^n\/?a\b/i.test(rows[r + 1][c])) {
+          dm = String(rows[r + 1][c]).match(dateRe);
+          if (dm) return dm[1].replace(/\s+/g, ' ').trim();
+        }
+      }
+    }
+    return '';
+  }
+  function c411Maintained(html, plain) {
+    var table = c411MaintainedTable(html);
+    if (table.matched) return table.pick;
+    function one(kind) {
+      var re = new RegExp(kind + '\\s+MAINTAINED\\s*[:\\-]?\\s*([\\s\\S]{0,48})', 'i');
+      var hit = String(plain || '').match(re);
+      if (!hit) return null;
+      var months = c411MaintMonths(hit[1]);
+      if (months == null) return null;
+      var win = String(plain || '').slice(hit.index, hit.index + 160);
+      var sm = win.match(/ACTIVE\s+SINCE\s*[:\-]?\s*([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/i);
+      return { kind: kind.toLowerCase(), months: months, since: sm ? sm[1].replace(/\s+/g, ' ').trim() : '' };
+    }
+    return c411PickMaintained(one('COMMON'), one('CONTRACT'));
+  }
+  function authSinceLabel(s) {
+    var t = String(s || '').replace(/\s+/g, ' ').trim();
+    var m = t.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (!m) return t;
+    var y = Number(m[3]);
+    if (y < 100) y += 2000;
+    var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var mo = Number(m[1]);
+    var day = Number(m[2]);
+    if (mo < 1 || mo > 12 || day < 1 || day > 31) return t;
+    return names[mo - 1] + ' ' + day + ', ' + y;
+  }
+  function authSincePretty(s) {
+    var t = authSinceLabel(s);
+    var m = String(t || '').match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/);
+    if (!m) return t;
+    var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var i;
+    for (i = 0; i < names.length; i++) {
+      if (names[i].slice(0, 3).toLowerCase() === m[1].slice(0, 3).toLowerCase()) {
+        return names[i] + ' ' + Number(m[2]) + ', ' + m[3];
+      }
+    }
+    return t;
+  }
+  function authAgeLabel(months) {
+    if (months == null || months === '' || isNaN(Number(months))) return 'Active';
+    var n = Number(months);
+    var y = Math.floor(n / 12);
+    var m = Math.round(n - y * 12);
+    if (m === 12) {
+      y += 1;
+      m = 0;
+    }
+    if (y && m) return 'Active ' + y + 'y ' + m + 'm';
+    if (y) return 'Active ' + y + 'y';
+    if (m) return 'Active ' + m + 'm';
+    return 'Active';
+  }
+  function authAgeShort(months) {
+    if (months == null || months === '' || isNaN(Number(months))) return '';
+    var n = Number(months);
+    var y = Math.floor(n / 12);
+    var m = Math.round(n - y * 12);
+    if (m === 12) {
+      y += 1;
+      m = 0;
+    }
+    if (y && m) return y + 'y ' + m + 'm';
+    if (y) return y + 'y';
+    if (m) return m + 'm';
+    return '';
+  }
+  function parseAuthDate(s) {
+    var t = String(s || '').replace(/\s+/g, ' ').trim();
+    var names = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 };
+    var m = t.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/);
+    if (m) {
+      var mo = names[m[1].slice(0, 3).toUpperCase()];
+      if (mo == null) return null;
+      return new Date(Number(m[3]), mo, Number(m[2]));
+    }
+    m = t.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (!m) return null;
+    var y = Number(m[3]);
+    if (y < 100) y += 2000;
+    return new Date(y, Number(m[1]) - 1, Number(m[2]));
+  }
+  function monthsSinceDate(d) {
+    if (!d || isNaN(d.getTime())) return null;
+    var ms = Date.now() - d.getTime();
+    if (ms < 0) return 0;
+    return ms / (86400000 * 365.25 / 12);
+  }
+  function authDateShort(s) {
+    var d = parseAuthDate(s);
+    if (!d) return authSincePretty(s);
+    var names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return names[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  }
+  function c411NormCmp(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  function c411Started(html, plain) {
+    var m =
+      String(html || '').match(/STARTED\s+([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4})/i) ||
+      String(plain || '').match(/STARTED\s+([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4})/i);
+    if (!m) return { startedDate: '', startedMonths: null };
+    var raw = m[1].replace(/\s+/g, ' ').trim();
+    return { startedDate: raw, startedMonths: monthsSinceDate(parseAuthDate(raw)) };
+  }
+  function c411MaintSinceFallback(html, plain, maintained) {
+    if (!maintained || maintained.since) return maintained;
+    var m = String(html || '').match(/MAINTAINED[\s\S]{0,80}?\d+\s+YEARS?(?:\s+\d+\s+MONTHS?)?\s*\(([A-Za-z]+\s+\d{1,2},\s+\d{4})\)/i) ||
+      String(plain || '').match(/MAINTAINED[\s\S]{0,80}?\d+\s+YEARS?(?:\s+\d+\s+MONTHS?)?\s*\(([A-Za-z]+\s+\d{1,2},\s+\d{4})\)/i);
+    if (m) maintained.since = m[1].replace(/\s+/g, ' ').trim();
+    if (maintained && !maintained.since) {
+      var kindWord = maintained.kind === 'contract' ? 'CONTRACT' : 'COMMON';
+      var sm = String(html || '').match(new RegExp(kindWord + '\\s+ACTIVE\\s+SINCE[\\s\\S]{0,240}?((?:JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\\.?\\s+\\d{1,2},?\\s+\\d{4})', 'i'));
+      if (sm) maintained.since = sm[1].replace(/\s+/g, ' ').trim();
+    }
+    return maintained;
+  }
+  function c411LooksLikeAddressLine(line) {
+    var s = String(line || '').trim();
+    if (!s) return false;
+    if (/^(PHONE|FAX|NO FAX|STREET VIEW)\b/i.test(s)) return false;
+    if (/^\d/.test(s) || /^P\.?\s*O\.?\s*BOX\b/i.test(s)) return true;
+    return /,\s*[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/.test(s);
+  }
+  function c411SnapLines(tdHtml) {
+    var parts = String(tdHtml || '').split(/<br\s*\/?>/i);
+    var lines = [];
+    var i;
+    for (i = 0; i < parts.length; i++) {
+      var raw = stripHtml(parts[i]).replace(/\u00a0/g, ' ');
+      var t = raw.replace(/\s+/g, ' ').trim();
+      // A cleared DBA is the literal line "DBA" / "DBA ". Keep it so it is not mistaken for a street.
+      if (/^DBA\b/i.test(t)) {
+        lines.push(t);
+        continue;
+      }
+      if (!t || /^STREET VIEW$/i.test(t) || /^(BUSINESS|MAIL)\s+ADDRESS$/i.test(t)) continue;
+      lines.push(t);
+    }
+    if (!lines.length) return null;
+    var phone = '';
+    var addr = [];
+    var dba = '';
+    var start = 1;
+    // Line 1 is the FMCSA legal name. Line 2 is a DBA when it is marked DBA, or when it is not a street.
+    if (lines[1] && (/^DBA\b/i.test(lines[1]) || !c411LooksLikeAddressLine(lines[1]))) {
+      dba = lines[1].replace(/^DBA\b\s*[:\-]?\s*/i, '').trim();
+      start = 2;
+    }
+    for (i = start; i < lines.length; i++) {
+      if (/^PHONE\b/i.test(lines[i])) {
+        phone = lines[i].replace(/^PHONE\s*/i, '').trim();
+        continue;
+      }
+      if (/^(FAX|NO FAX|STREET VIEW)\b/i.test(lines[i])) continue;
+      if (/^DBA\b/i.test(lines[i])) continue;
+      addr.push(lines[i]);
+    }
+    return { name: lines[0], dba: dba, address: addr.join(', '), phone: phone };
+  }
+  function c411DisplayName(snap) {
+    if (!snap) return '';
+    return snap.dba || snap.name || '';
+  }
+  function c411ContactSnaps(html) {
+    var src = String(html || '');
+    var mark = src.match(/<a\b[^>]*\bname=["']?contactchangealert["']?[^>]*>/i);
+    if (!mark) mark = src.match(/<h2[^>]*>\s*FMCSA Authority Data Contact Change History\s*<\/h2>/i);
+    if (!mark || mark.index < 0) return [];
+    var slice = src.slice(mark.index, mark.index + 60000);
+    var tail = slice.slice(mark[0].length);
+    var end = tail.search(/<a\b[^>]*\bname=/i);
+    if (end >= 0) slice = slice.slice(0, mark[0].length + end);
+    var hits = [];
+    var re = /<strong[^>]*>\s*(\d+)\.\s*([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4})\s*<\/strong>/gi;
+    var hit;
+    while ((hit = re.exec(slice))) hits.push({ date: hit[2].replace(/\s+/g, ' ').trim(), at: hit.index + hit[0].length });
+    var snaps = [];
+    var n;
+    for (n = 0; n < hits.length; n++) {
+      var block = slice.slice(hits[n].at, n + 1 < hits.length ? hits[n + 1].at : slice.length);
+      var biz = block.search(/<strong[^>]*>\s*BUSINESS\s+ADDRESS\s*<\/strong>/i);
+      var rest = biz >= 0 ? block.slice(biz) : block;
+      var rowEnd = rest.search(/<\/tr>/i);
+      if (rowEnd >= 0) rest = rest.slice(rowEnd + 5);
+      var td = rest.match(/<td\b[^>]*\bvalign\s*=\s*["']?top["']?[^>]*>([\s\S]*?)<\/td>/i);
+      var parsed = td ? c411SnapLines(td[1]) : null;
+      if (!parsed) continue;
+      snaps.push({ date: hits[n].date, name: parsed.name, dba: parsed.dba || '', address: parsed.address, phone: parsed.phone });
+    }
+    snaps.sort(function (a, b) {
+      var da = parseAuthDate(a.date);
+      var db = parseAuthDate(b.date);
+      return (da ? da.getTime() : 0) - (db ? db.getTime() : 0);
+    });
+    return snaps;
+  }
+  function c411ContactDiff(snaps) {
+    var nameChange = null;
+    var addrChanges = 0;
+    var phoneChanges = 0;
+    var i;
+    for (i = 1; i < snaps.length; i++) {
+      var prev = snaps[i - 1];
+      var cur = snaps[i];
+      if (c411NormCmp(prev.name) && c411NormCmp(cur.name) && c411NormCmp(prev.name) !== c411NormCmp(cur.name)) {
+        nameChange = {
+          date: cur.date,
+          fromName: c411DisplayName(prev),
+          toName: c411DisplayName(cur),
+          monthsAgo: monthsSinceDate(parseAuthDate(cur.date))
+        };
+      }
+      if (c411NormCmp(prev.address) !== c411NormCmp(cur.address)) addrChanges += 1;
+      if (c411NormCmp(prev.phone) !== c411NormCmp(cur.phone)) phoneChanges += 1;
+    }
+    return { nameChange: nameChange, addrChanges: addrChanges, phoneChanges: phoneChanges };
+  }
+  function c411MinMonths(vals) {
+    var out = null;
+    var i;
+    for (i = 0; i < vals.length; i++) {
+      if (vals[i] == null || vals[i] === '' || isNaN(Number(vals[i]))) continue;
+      if (out == null || Number(vals[i]) < out) out = Number(vals[i]);
+    }
+    return out;
+  }
+  function nanp10(v) {
+    var d = String(v == null ? '' : v).replace(/\D/g, '');
+    if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1);
+    if (d.length > 10) d = d.slice(-10);
+    return d.length === 10 ? d : '';
+  }
+  function c411MainPhone(html) {
+    var src = String(html || '');
+    var i = src.search(/BUSINESS\s+ADDRESS/i);
+    if (i < 0) return { c411Phone: '', c411Phone10: '' };
+    var slice = src.slice(i, i + 1400);
+    var m = slice.match(/<strong[^>]*>\s*PHONE\s*<\/strong>\s*([^<\n]+)/i);
+    var raw = m ? String(m[1] || '').replace(/\s+/g, ' ').trim() : '';
+    if (!raw) {
+      var pm = stripHtml(slice).match(/PHONE\s*(\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4})/i);
+      raw = pm ? pm[1].replace(/\s+/g, ' ').trim() : '';
+    }
+    var ten = nanp10(raw);
+    if (!ten) return { c411Phone: '', c411Phone10: '' };
+    return { c411Phone: raw, c411Phone10: ten };
+  }
+  function c411AuthAge(html, plain, maintained) {
+    var started = c411Started(html, plain);
+    var diff = c411ContactDiff(c411ContactSnaps(html));
+    var maintMonths = maintained ? maintained.months : null;
+    var recent90dChange = !/NO RECENT CONTACT CHANGES/i.test(plain) && /RECENT CONTACT CHANGES/i.test(plain);
+    var nameMonths = diff.nameChange ? diff.nameChange.monthsAgo : null;
+    // Pill age is DOT start or the latest rename. Maintained months are only a fallback.
+    var lifeMonths = c411MinMonths([started.startedMonths, nameMonths]);
+    var effectiveMonths = lifeMonths != null ? lifeMonths : maintMonths;
+    var majorChange5y = !!(
+      (nameMonths != null && nameMonths <= 60) ||
+      (started.startedMonths != null && maintMonths != null && maintMonths - started.startedMonths >= 12 && started.startedMonths <= 60) ||
+      recent90dChange
+    );
+    return {
+      startedDate: started.startedDate,
+      startedMonths: started.startedMonths,
+      nameChange: diff.nameChange,
+      addrChanges: diff.addrChanges,
+      phoneChanges: diff.phoneChanges,
+      recent90dChange: recent90dChange,
+      effectiveMonths: effectiveMonths,
+      majorChange5y: majorChange5y
+    };
+  }
+  function authAgeTip(fg) {
+    var parts = [];
+    var ch = fg && fg.nameChange;
+    if (ch && ch.date) parts.push('Renamed ' + authDateShort(ch.date) + ': ' + ch.fromName + ' -> ' + ch.toName);
+    if (fg && fg.startedDate) parts.push('DOT started ' + authDateShort(fg.startedDate));
+    if (fg && fg.authSince) {
+      var age = authAgeShort(fg.authMonths);
+      parts.push('MC active since ' + authDateShort(fg.authSince) + (age ? ' (' + age + ')' : ''));
+    }
+    if (fg && ((fg.addrChanges || 0) > 0 || (fg.phoneChanges || 0) > 0)) {
+      parts.push('Authority changes: ' + (fg.addrChanges || 0) + ' addr, ' + (fg.phoneChanges || 0) + ' phone');
+    }
+    var dirty = !!(fg && (fg.majorChange5y || fg.nameChange || fg.addrChanges || fg.phoneChanges));
+    if (!dirty) {
+      if (fg && fg.authSince) parts.push('Auth since ' + authSincePretty(fg.authSince));
+      parts.push('No major changes in 5+ yrs');
+    }
+    return parts.join(' · ') || 'Carrier411 operating authority is active';
+  }
   function parseC411Page(html) {
     if (String(html || '').indexOf(C411_LOGGED_OUT_MARK) === 0) return { ok: false, login: true, hasFg: false };
     var plain = stripHtml(html);
@@ -2769,6 +3329,9 @@
     if (countM) count = Number(countM[1]);
     var hasFg = idx >= 0 || (countM && count > 0);
 
+    var maintained = c411MaintSinceFallback(html, plain, c411Maintained(html, plain));
+    var age = c411AuthAge(html, plain, maintained);
+    var mainPhone = c411MainPhone(html);
     var authority = null;
     var authSlice = '';
     var ai = plain.search(/Operating Authority/i);
@@ -2807,11 +3370,29 @@
       items: shown,
       count: count || (hasFg ? 1 : 0),
       authority: authority,
+      authMonths: maintained ? maintained.months : null,
+      authKind: maintained ? maintained.kind : '',
+      authSince: maintained ? maintained.since : '',
+      startedDate: age.startedDate,
+      startedMonths: age.startedMonths,
+      nameChange: age.nameChange,
+      addrChanges: age.addrChanges,
+      phoneChanges: age.phoneChanges,
+      recent90dChange: age.recent90dChange,
+      effectiveMonths: age.effectiveMonths,
+      majorChange5y: age.majorChange5y,
+      c411Phone: mainPhone.c411Phone,
+      c411Phone10: mainPhone.c411Phone10,
       cargoAmt: cov.cargoAmt,
       bipdAmt: cov.bipdAmt,
       rating: rating,
+      name: pickC411Name(html, plain) || null,
       related: /RELATED COMPANIES DETECTED/i.test(plain),
-      loss: /UNJUSTIFIED LOSS OF FREIGHT/i.test(plain)
+      loss: /UNJUSTIFIED LOSS OF FREIGHT/i.test(plain),
+      dot: (function () {
+        var dm = plain.match(/USDOT\s+(\d+)/i);
+        return dm ? dm[1] : '';
+      })()
     };
   }
 
@@ -2870,7 +3451,8 @@
   }
   function refreshC411WrapsFromCache() {
     if (!/mail\.google|inbox\.google/i.test(location.hostname)) return;
-    var host = openThreadRoot() || document;
+    var host = openThreadRoot();
+    if (!host) return;
     var seen = {};
     function take(mc) {
       if (!mc || seen[mc]) return;
@@ -2920,6 +3502,12 @@
   }
   if (typeof GM_addValueChangeListener === 'function') {
     var c411RefreshSoon = 0;
+    GM_addValueChangeListener(C411_COOL_KEY, function () {
+      c411CoolUntilMem = null;
+    });
+    GM_addValueChangeListener(ORG_MC_NEED_KEY, function () {
+      orgMcNeedMem = null;
+    });
     GM_addValueChangeListener(C411_CACHE_KEY, function () {
       try {
         if (!c411CacheDirty) c411CacheMem = null;
@@ -3566,7 +4154,7 @@
       probeHwySession();
     }
     readHwyPageSession(true);
-    setInterval(readHwyPageSession, 1000);
+    setInterval(readHwyPageSession, 2500);
     window.addEventListener('pageshow', function () {
       readHwyPageSession(true);
     });
@@ -4056,6 +4644,10 @@
       }
       applyHwyExtras(result, detail);
       applyHwyConn(result, detail);
+      if (!cleanCarrierName(result.name)) {
+        var detailName = nameFromCarrierObj(detail);
+        if (detailName) result.name = detailName;
+      }
       result.phone = pickHwyPhone(detail) || result.phone || '';
       var moreDot = pickDot(detail);
       if (moreDot) result.dot = moreDot;
@@ -4301,7 +4893,7 @@
           return miss;
         }
         var result = {
-          name: best.legal_name || best.name || null,
+          name: nameFromCarrierObj(best) || null,
           assessment: pickAssessment(best),
           partialWhy: pickPartialReasons(best) || undefined,
           fleet: pickFleet(best),
@@ -4476,15 +5068,22 @@
       if (lines && lines.length) {
         var li;
         for (li = 0; li < lines.length; li++) {
-          fastTipEl.appendChild(el('div', lines[li].hi ? 'ss-tip-hwy' : '', lines[li].text || ''));
+          fastTipEl.appendChild(el('div', (li === 0 ? 'ss-tip-head' : '') + (lines[li].hi ? ' ss-tip-hwy' : ''), lines[li].text || ''));
         }
-      } else fastTipEl.textContent = plain;
+      } else {
+        var bits = String(plain || '').split('\n');
+        if (bits.length > 1) {
+          fastTipEl.appendChild(el('div', 'ss-tip-head', bits[0]));
+          fastTipEl.appendChild(el('div', '', bits.slice(1).join('\n')));
+        } else fastTipEl.textContent = plain;
+      }
       (document.documentElement || document.body).appendChild(fastTipEl);
       var tw = fastTipEl.offsetWidth || 200;
       var th = fastTipEl.offsetHeight || 40;
       var left = r.left;
       if (left + tw > window.innerWidth - 8) left = Math.max(8, window.innerWidth - tw - 8);
       var top = r.bottom + 4;
+      if (top + th > window.innerHeight - 8) top = Math.max(8, r.top - th - 4);
       fastTipEl.style.left = Math.round(left) + 'px';
       fastTipEl.style.top = Math.round(top) + 'px';
     }
@@ -4514,7 +5113,12 @@
       (document.body || document.documentElement).appendChild(connTipEl);
     }
     connTipAnchor = anchor;
-    connTipEl.textContent = text;
+    while (connTipEl.firstChild) connTipEl.removeChild(connTipEl.firstChild);
+    var tipBits = String(text || '').split('\n');
+    if (tipBits.length > 1) {
+      connTipEl.appendChild(el('div', 'ss-tip-head', tipBits[0]));
+      connTipEl.appendChild(el('div', '', tipBits.slice(1).join('\n')));
+    } else connTipEl.textContent = text;
     connTipEl.className = wrap ? 'ss-conn-tip ss-conn-tip-wrap' : 'ss-conn-tip';
     connTipEl.style.display = 'block';
     var r = anchor.getBoundingClientRect();
@@ -4524,6 +5128,7 @@
     if (left + tw > window.innerWidth - 8) left = window.innerWidth - tw - 8;
     if (left < 8) left = 8;
     var top = r.bottom + 4;
+    if (top + th > window.innerHeight - 8) top = Math.max(8, r.top - th - 4);
     connTipEl.style.left = left + 'px';
     connTipEl.style.top = top + 'px';
   }
@@ -4544,6 +5149,84 @@
     },
     true
   );
+  var authAgeCard = null;
+  function hideAuthAgeCard() {
+    if (authAgeCard && authAgeCard.parentNode) authAgeCard.parentNode.removeChild(authAgeCard);
+    authAgeCard = null;
+  }
+  function authBoldLine(label, rest) {
+    var row = el('div', 'ss-auth-line');
+    row.appendChild(el('b', '', label));
+    row.appendChild(document.createTextNode(rest));
+    return row;
+  }
+  function showAuthAgeCard(anchor, fg, mc) {
+    if (!anchor || !fg) return;
+    hideFastTip();
+    hideAuthAgeCard();
+    var card = el('div', 'ss-auth-card');
+    var underYears = Number(loadThresh().authAgeYears);
+    if (!isFinite(underYears) || underYears < 0) underYears = 1;
+    var months = fg.effectiveMonths != null && fg.effectiveMonths !== '' ? Number(fg.effectiveMonths) : Number(fg.authMonths);
+    var underAge = months != null && !isNaN(months) && months < underYears * 12;
+    var head = el('div', 'ss-auth-head ' + (fg.majorChange5y || underAge ? 'ss-auth-bad' : 'ss-auth-ok'));
+    if (fg.majorChange5y) head.textContent = '\u26a0 Major change within 5 years';
+    else if (underAge) {
+      var yr = String(underYears);
+      head.textContent = '\u26a0 Authority under ' + yr + ' year' + (Number(underYears) === 1 ? '' : 's');
+    } else head.textContent = '\u2713 Clean authority (no major changes in 5 years)';
+    card.appendChild(head);
+    var ch = fg.nameChange;
+    if (ch && ch.date) {
+      card.appendChild(authBoldLine('Renamed ', authDateShort(ch.date) + ': ' + ch.fromName + ' \u2192 ' + ch.toName));
+    }
+    var dates = el('div', 'ss-auth-line');
+    var wrote = false;
+    if (fg.startedDate) {
+      dates.appendChild(el('b', '', 'DOT started: '));
+      dates.appendChild(document.createTextNode(authDateShort(fg.startedDate)));
+      wrote = true;
+    }
+    if (fg.authSince) {
+      if (wrote) dates.appendChild(document.createTextNode(' \u00b7 '));
+      dates.appendChild(el('b', '', 'MC active since: '));
+      var age = authAgeShort(fg.authMonths);
+      dates.appendChild(document.createTextNode(authDateShort(fg.authSince) + (age ? ' (' + age + ')' : '')));
+      wrote = true;
+    }
+    if (wrote) card.appendChild(dates);
+    if ((fg.addrChanges || 0) > 0 || (fg.phoneChanges || 0) > 0) {
+      var ac = fg.addrChanges || 0;
+      var pc = fg.phoneChanges || 0;
+      card.appendChild(authBoldLine('Authority history: ', ac + ' address change' + (ac === 1 ? '' : 's') + ', ' + pc + ' phone change' + (pc === 1 ? '' : 's')));
+    }
+    var dirty = !!(fg.majorChange5y || fg.nameChange || fg.addrChanges || fg.phoneChanges);
+    var hash = dirty ? '#contactchangealert' : '#authority';
+    var foot = el('div', 'ss-auth-foot');
+    foot.appendChild(document.createTextNode('Click pill \u2192 opens '));
+    foot.appendChild(el('span', 'ss-auth-url', 'carrier411.com/manager/companydetail.cfm?docket=' + docketFromMc(mc) + hash));
+    card.appendChild(foot);
+    var caret = el('span', 'ss-auth-caret');
+    card.appendChild(caret);
+    (document.body || document.documentElement).appendChild(card);
+    var r = anchor.getBoundingClientRect();
+    var cardW = card.offsetWidth || 280;
+    var cardH = card.offsetHeight || 80;
+    var below = r.bottom + 10 + cardH <= window.innerHeight - 8 || r.top < cardH + 16;
+    card.classList.add(below ? 'ss-auth-below' : 'ss-auth-above');
+    var top = below ? r.bottom + 10 : Math.max(8, r.top - cardH - 10);
+    if (top + cardH > window.innerHeight - 8) top = Math.max(8, window.innerHeight - cardH - 8);
+    var left = r.left;
+    if (left + cardW > window.innerWidth - 8) left = Math.max(8, window.innerWidth - cardW - 8);
+    if (left < 8) left = 8;
+    card.style.left = Math.round(left) + 'px';
+    card.style.top = Math.round(top) + 'px';
+    var caretLeft = r.left + r.width / 2 - left - 6;
+    if (caretLeft < 12) caretLeft = 12;
+    if (caretLeft > cardW - 20) caretLeft = cardW - 20;
+    caret.style.left = Math.round(caretLeft) + 'px';
+    authAgeCard = card;
+  }
   function bindHoverTip(el, text) {
     if (!el) return el;
     el._ssTip = text || '';
@@ -4562,6 +5245,7 @@
     'scroll',
     function () {
       if (connTipAnchor) hideConnTip();
+      hideAuthAgeCard();
       if (tipAnchorStillHot()) return;
       hideFastTip();
     },
@@ -5182,7 +5866,7 @@
     if (hwyLogo) {
       bindHoverTip(
         hwyLogo,
-        state.hwy && state.hwy.name ? state.hwy.name + ' (open Highway)' : 'Open Highway'
+        carrierDisplayName(mc, state) ? carrierDisplayName(mc, state) + ' (open Highway)' : 'Open Highway'
       );
     }
   }
@@ -5245,22 +5929,46 @@
     }
     var order = loadSettings().c411;
     var i;
+    var fgOn = false;
+    for (i = 0; i < order.length; i++) if (order[i].id === 'fg' && order[i].on) fgOn = true;
+    if (fgOn) {
+      if (state.fg.hasFg) {
+        var d0 = compactFgDate(state.fg.date);
+        addPill(c411Hit, 'hwy-mc-fail ss-fgbad', d0 ? 'FG ' + d0 : 'FG', fgTipText(state.fg));
+      } else {
+        addPill(c411Hit, 'hwy-mc-partial ss-fgok', 'No FG', 'No FreightGuard reports');
+      }
+    }
+    if (state.fg.authority === 'active' || (state.fg.authMonths != null && state.fg.authMonths !== '') || (state.fg.effectiveMonths != null && state.fg.effectiveMonths !== '')) {
+      var months = state.fg.effectiveMonths != null && state.fg.effectiveMonths !== '' ? state.fg.effectiveMonths : state.fg.authMonths;
+      var ageTxt = authAgeLabel(months);
+      var redUnder = Number(loadThresh().authAgeYears);
+      if (!isFinite(redUnder) || redUnder < 0) redUnder = 1;
+      var ageCls = (months != null && months !== '' && Number(months) < redUnder * 12) || state.fg.majorChange5y ? 'hwy-mc-fail' : 'hwy-mc-pass';
+      var agePill = addPill(c411Hit, ageCls, ageTxt);
+      var dirty = !!(state.fg.majorChange5y || state.fg.nameChange || state.fg.addrChanges || state.fg.phoneChanges);
+      var ageLink = document.createElement('a');
+      ageLink.className = agePill.className;
+      ageLink.textContent = agePill.textContent;
+      if (agePill.getAttribute('data-ss-short')) ageLink.setAttribute('data-ss-short', agePill.getAttribute('data-ss-short'));
+      ageLink.href = C411_URL + encodeURIComponent(docketFromMc(mc)) + (dirty ? '#contactchangealert' : '#authority');
+      ageLink.target = '_blank';
+      ageLink.rel = 'noopener noreferrer';
+      ageLink.setAttribute('data-ss-auth-age', '1');
+      ageLink.addEventListener('mouseenter', function () {
+        showAuthAgeCard(ageLink, state.fg, mc);
+      });
+      ageLink.addEventListener('mouseleave', hideAuthAgeCard);
+      ageLink.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+      });
+      c411Hit.replaceChild(ageLink, agePill);
+    }
     for (i = 0; i < order.length; i++) {
       if (!order[i].on) continue;
       var id = order[i].id;
       if (id === 'fg') {
-        if (state.fg.hasFg) {
-          var d = compactFgDate(state.fg.date);
-          var txt = d ? 'FG ' + d : 'FG';
-          addPill(
-            c411Hit,
-            'hwy-mc-fail ss-fgbad',
-            txt,
-            fgTipText(state.fg)
-          );
-        } else {
-          addPill(c411Hit, 'hwy-mc-partial ss-fgok', 'No FG', 'No FreightGuard reports');
-        }
+        continue;
       } else if (id === 'rating') {
         var rp = ratingPill(state.fg.rating);
         if (!rp) {
@@ -5299,16 +6007,123 @@
       el.closest('.gmail_quote, .gmail_extra, .gmail_attr, blockquote.gmail_quote, .adL')
     );
   }
+  function inOpenThreadMail(el) {
+    if (!el || !el.closest) return false;
+    if (
+      el.closest(
+        'tr.zA, [contenteditable="true"], [g_editable="true"], [role="dialog"], #compose-dialog, #reply-editor, form[role="search"], [role="search"]'
+      )
+    ) {
+      return false;
+    }
+    if (
+      el.closest(
+        'h2.hP, h2[data-thread-perm-id], h2[data-legacy-thread-id], .h7, div.kv, .adn, .gs, [data-legacy-message-id], [data-message-id], div.a3s, div.ii.gt, .iA.g6, .nH.a98, .nH.ao8'
+      )
+    ) {
+      return true;
+    }
+    // view=lg is the classic original-message page. It has none of the thread wrappers above.
+    return isFullMessageView();
+  }
+  function isOffTargetSurface(el) {
+    if (!el || !el.closest) return false;
+    // Gmail mounts the open conversation inside .nH.bkK. That pane is the reading
+    // surface, so thread messages there stay scannable. Compose, search, and nav stay excluded.
+    if (inOpenThreadMail(el)) return false;
+    return !!el.closest(
+      'form[role="search"], [role="search"], input[name="q"], textarea, ' +
+        '[contenteditable="true"], [g_editable="true"], div.Am.Al, div.editable, ' +
+        '[contenteditable="true"] .gmail_signature, [g_editable="true"] .gmail_signature, ' +
+        '[aria-label="New Message"], [aria-label^="Message Body"], [aria-label^="Message body"], ' +
+        '[aria-label="Message Body"], [aria-label="Message body"], ' +
+        '[role="dialog"], [role="navigation"], nav, aside, ' +
+        '[role="textbox"][g_editable="true"], [role="textbox"][aria-label="Message Body"], ' +
+        '[role="textbox"][aria-label="Message body"], .nH.Hd, ' +
+        '.nH.oy8, .aeN, .bkK, .dw, #compose-dialog, #reply-editor, #chat-box'
+    );
+  }
+  function isIntendedMailSurface(el) {
+    if (!el) return false;
+    if (el.id === 'ss-intel-bar' || (el.closest && el.closest('#ss-intel-bar, #ss-hwy-c411-panel, #ss-hwy-c411-set-wrap, #ss-ss-callout, #ss-mc-lookup-pop, #ss-mc-lookup-btn, .ss-fast-tip, .ss-conn-tip'))) {
+      return true;
+    }
+    if (isOffTargetSurface(el)) return false;
+    if (el.closest && el.closest('tr.zA')) return false;
+    if (el.closest && el.closest('.gmail_signature')) return false;
+    if (
+      el.closest &&
+      (el.closest('h2.hP, h2[data-thread-perm-id], h2[data-legacy-thread-id]') ||
+        el.closest('.h7') ||
+        el.closest('div.kv') ||
+        el.closest('.adn') ||
+        el.closest('.gs') ||
+        el.closest('[data-legacy-message-id]') ||
+        el.closest('.ii.gt') ||
+        el.closest('div.a3s') ||
+        el.closest('.iA.g6'))
+    ) {
+      return true;
+    }
+    // The original-message page is the reading surface even though it has no .adn/.a3s wrapper.
+    // Without this, a painted bar is treated as stray and removed after the body is marked scanned.
+    return isFullMessageView();
+  }
+  function sweepStrayUi() {
+    if (scrollBusy()) {
+      scrollScanNeeded = true;
+      return;
+    }
+    var sel = '.hwy-mc-wrap, .ss-rate-wrap, .ss-intel-msg, .ss-intel-card, mark.ss-eq-hi, tr.ss-intel-tr, .ss-intel-host';
+    var nodes = document.querySelectorAll(sel);
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (!n || n.id === 'ss-intel-bar' || (n.closest && n.closest('#ss-intel-bar, #ss-mc-lookup-pop'))) continue;
+      if (inComposeOrSignature(n)) continue;
+      if (
+        isIntendedMailSurface(n) &&
+        !(
+          n.closest &&
+          n.closest('[contenteditable="true"], [g_editable="true"], #compose-dialog, #reply-editor') &&
+          !(n.closest('#ss-mc-lookup-pop, #ss-hwy-c411-panel, #ss-intel-bar'))
+        )
+      ) {
+        continue;
+      }
+      try {
+        if (n.classList && n.classList.contains('hwy-mc-wrap')) {
+          try {
+            stripChips(n);
+          } catch (eS) {}
+          unwrapToText(n);
+        } else if (n.classList && (n.classList.contains('ss-rate-wrap') || (n.matches && n.matches('mark.ss-eq-hi')))) {
+          unwrapToText(n);
+        } else {
+          dropNode(n);
+        }
+      } catch (eDrop) {}
+    }
+  }
   function isShown(el) {
     if (!el || !el.getBoundingClientRect) return false;
-    if (el.closest && el.closest('[aria-hidden="true"]')) return false;
-    var r = el.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2) return false;
-    try {
-      var st = window.getComputedStyle(el);
-      if (st.display === 'none' || st.visibility === 'hidden') return false;
-    } catch (e) {}
-    return true;
+    var memo = memoTask();
+    if (!memo.shown) memo.shown = new Map();
+    if (memo.shown.has(el)) return memo.shown.get(el);
+    var ok = true;
+    if (el.hidden || (el.closest && el.closest('[hidden], [aria-hidden="true"]'))) ok = false;
+    else {
+      var r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) ok = false;
+      else {
+        try {
+          var st = window.getComputedStyle(el);
+          if (st.display === 'none' || st.visibility === 'hidden') ok = false;
+        } catch (e) {}
+      }
+    }
+    memo.shown.set(el, ok);
+    return ok;
   }
   // openThreadRoot and gmailThreadId walk the page and force layout. They are called many times
   // per scan, so each answer is kept until the current task ends (Gmail cannot change the page
@@ -5316,7 +6131,7 @@
   var taskMemo = null;
   function memoTask() {
     if (!taskMemo) {
-      taskMemo = { root: undefined, tids: new Map() };
+      taskMemo = { root: undefined, tids: new Map(), shown: new Map(), ign: new Map(), msgs: new Map(), view: new Map(), cut: new Map(), fullMcs: null };
       var clear = function () {
         taskMemo = null;
       };
@@ -5330,34 +6145,214 @@
     if (memo.root === undefined || (memo.root && !memo.root.isConnected)) memo.root = findOpenThreadRoot();
     return memo.root;
   }
-  function findOpenThreadRoot() {
-    var h2s = document.querySelectorAll('h2.hP');
+  var THREAD_SUBJ_SEL = 'h2.hP, h2[data-thread-perm-id], h2[data-legacy-thread-id]';
+  function threadSubjectIn(root) {
+    if (!root || !root.querySelector) return null;
+    return root.querySelector(THREAD_SUBJ_SEL);
+  }
+  function threadSubjectEl() {
+    var list = document.querySelectorAll(THREAD_SUBJ_SEL);
     var i;
-    var h2 = null;
-    for (i = 0; i < h2s.length; i++) {
-      if (isShown(h2s[i])) {
-        h2 = h2s[i];
-        break;
+    var hidden = null;
+    for (i = 0; i < list.length; i++) {
+      if (inInboxList(list[i])) continue;
+      if (isShown(list[i])) return list[i];
+      if (!hidden) hidden = list[i];
+    }
+    var main = document.querySelector('[role="main"]');
+    if (!main) return null;
+    var heads = main.querySelectorAll('h2');
+    for (i = 0; i < heads.length; i++) {
+      if (inInboxList(heads[i])) continue;
+      if (heads[i].closest && heads[i].closest('tr.zA, [role="dialog"], [contenteditable="true"]')) continue;
+      if (isShown(heads[i])) return heads[i];
+    }
+    return null;
+  }
+  function paneHasNoConversation() {
+    var scope = document.querySelector('[role="main"]') || document.body;
+    if (!scope || !scope.querySelectorAll) return false;
+    var nodes = scope.querySelectorAll('div, span, td');
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (!n) continue;
+      var text = '';
+      try {
+        text = String(n.textContent || '');
+      } catch (eTxt) {
+        continue;
+      }
+      if (text.length > 64) continue;
+      if (!/^\s*No conversations selected\.?\s*$/i.test(text)) continue;
+      if (isShown(n)) return true;
+    }
+    return false;
+  }
+  function threadRootHidden(root) {
+    if (!root || !root.isConnected) return true;
+    if (!isShown(root)) return true;
+    try {
+      if (Number(window.getComputedStyle(root).opacity) === 0) return true;
+    } catch (eOp) {}
+    return false;
+  }
+  function threadAnchorGone(root) {
+    if (paneHasNoConversation()) return true;
+    if (threadRootHidden(root)) return true;
+    if (root.hidden || (root.closest && root.closest('[hidden], [aria-hidden="true"]'))) return true;
+    if (!root.getBoundingClientRect) return true;
+    var r = root.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return true;
+    return false;
+  }
+  // Closing the reading pane can hide the thread with visibility/opacity and leave its
+  // layout box in place. That does not change the hash or the pane size, so the bar has
+  // to be cleared from the close mutation itself.
+  function dropBarIfThreadClosed() {
+    if (isPaused() || isFullMessageView()) return false;
+    if (!document.getElementById('ss-intel-bar') && !threadIntelBars().length) return false;
+    var root = sumGeo && sumGeo.root;
+    if ((root && threadAnchorGone(root)) || paneHasNoConversation()) {
+      dropClosedThreadBars();
+      return true;
+    }
+    return false;
+  }
+  function mutationMayCloseThread(m) {
+    if (!m) return false;
+    if (m.type === 'attributes') return true;
+    var j;
+    if (m.addedNodes) {
+      for (j = 0; j < m.addedNodes.length; j++) {
+        var added = m.addedNodes[j];
+        if (!added) continue;
+        var text = '';
+        try {
+          text = String(added.textContent || '');
+        } catch (eAdd) {}
+        if (text.length <= 64 && /No conversations selected/i.test(text)) return true;
       }
     }
-    if (!h2) return null;
-    var n = h2.parentElement;
+    if (m.removedNodes && m.removedNodes.length) {
+      for (j = 0; j < m.removedNodes.length; j++) {
+        var gone = m.removedNodes[j];
+        if (!gone || gone.nodeType !== 1) continue;
+        if (gone.id === 'ss-intel-bar' || isOurUiNode(gone)) continue;
+        if (gone.matches && gone.matches('.nH.a98, .nH.bkK, h2.hP, .adn, .a3s, [data-legacy-message-id]')) return true;
+        if (gone.querySelector && gone.querySelector('h2.hP, .adn, div.a3s, [data-legacy-message-id]')) return true;
+      }
+    }
+    return false;
+  }
+  function dropClosedThreadBars() {
+    dropNode(document.getElementById('ss-intel-bar'));
+    dropThreadIntelBars();
+    if (sumGeo) {
+      sumGeo.root = null;
+      sumGeo.subj = null;
+      sumGeo.pane = null;
+      sumGeo.dy = null;
+    }
+  }
+  function threadHasMessages(n) {
+    return !!(
+      n &&
+      n.querySelector &&
+      (n.querySelector('.h7') ||
+        n.querySelector('.adn') ||
+        n.querySelector('div.kv .iA.g6') ||
+        n.querySelector('.gs div.a3s, .gs .iA.g6, [data-legacy-message-id] div.a3s, [data-message-id] div.a3s, div.a3s'))
+    );
+  }
+  function climbThreadRoot(start) {
+    var n = start;
     var best = null;
     while (n && n !== document.body) {
-      if (n.getAttribute && n.getAttribute('role') === 'main') break;
-      var hasMsg =
-        n.querySelector &&
-        (n.querySelector('.h7') ||
-          n.querySelector('.adn.ads') ||
-          n.querySelector('div.kv .iA.g6'));
-      if (hasMsg) best = n;
+      if (n.getAttribute && n.getAttribute('role') === 'main') {
+        if (!best && threadHasMessages(n)) best = n;
+        break;
+      }
+      if (isOffTargetSurface(n) && n !== start) break;
+      if (threadHasMessages(n)) best = n;
       var listRows = n.querySelectorAll && n.querySelectorAll('tr.zA');
       if (listRows && listRows.length > 1) break;
-      var other = n.querySelectorAll && n.querySelectorAll('h2.hP');
+      var other = n.querySelectorAll && n.querySelectorAll(THREAD_SUBJ_SEL);
       if (other && other.length > 1) break;
       n = n.parentElement;
     }
-    return best || h2.closest('.nH.a98') || h2.closest('.nH.ao8') || h2.parentElement;
+    return best;
+  }
+  function findOpenThreadRoot() {
+    if (isFullMessageView()) return document.body || document.documentElement;
+    var h2 = threadSubjectEl();
+    var root = null;
+    if (h2) {
+      root = climbThreadRoot(h2.parentElement) || h2.closest('.nH.a98') || h2.closest('.nH.ao8') || h2.parentElement;
+    }
+    if (!root || !threadHasMessages(root)) {
+      var main = document.querySelector('[role="main"]') || document.body;
+      var bodies = main.querySelectorAll('div.a3s, div.ii.gt');
+      var i;
+      for (i = 0; i < bodies.length; i++) {
+        if (inInboxList(bodies[i]) || isOffTargetSurface(bodies[i]) || !isShown(bodies[i])) continue;
+        root = climbThreadRoot(bodies[i]) || bodies[i].parentElement;
+        break;
+      }
+    }
+    if (root && isOffTargetSurface(root) && !threadHasMessages(root)) return null;
+    if (threadAnchorGone(root)) return null;
+    return root || null;
+  }
+  function mailSearchHasFullMessage(search) {
+    var q = String(search || '');
+    return /(?:^|[?&])view=lg(?:&|$)/.test(q) || /(?:^|[?&])permmsgid=/.test(q);
+  }
+  function parentMailWindowReadable() {
+    if (window === window.top) return false;
+    try {
+      void window.top.location.href;
+      void window.top.document;
+      return true;
+    } catch (eTop) {
+      return false;
+    }
+  }
+  function isFullMessageView() {
+    var host = String(location.hostname || '');
+    var mailHost = /mail\.google\.com/i.test(host);
+    // view=lg can render the message in a sandboxed srcdoc/about:blank frame.
+    // That frame has no hostname, the parent cannot read it, and the frame must paint itself.
+    var framedBlank = window !== window.top && !host;
+    if (!mailHost && !framedBlank) return false;
+    // A same-origin parent harvests this frame and paints the bar. Painting here too
+    // would duplicate it. A sandboxed frame cannot be read by the parent, so it paints itself.
+    if (parentMailWindowReadable()) return false;
+    if (mailHost && mailSearchHasFullMessage(location.search)) return true;
+    if (window === window.top) return false;
+    try {
+      if (mailSearchHasFullMessage(window.top.location.search)) return true;
+    } catch (eParent) {}
+    return !document.querySelector('tr.zA, h2.hP, [role="main"]');
+  }
+  function watchFullMessageFrames() {
+    if (!mailSearchHasFullMessage(location.search) && window === window.top && !isFullMessageView()) return;
+    var frames = document.querySelectorAll('iframe');
+    var i;
+    for (i = 0; i < frames.length; i++) {
+      var frame = frames[i];
+      if (!frame || frame.getAttribute('data-ss-frame') === '1') continue;
+      frame.setAttribute('data-ss-frame', '1');
+      frame.addEventListener('load', function () {
+        kickScan();
+      });
+    }
+  }
+  function inComposeOrSignature(el) {
+    if (!el || !el.closest) return false;
+    return !!el.closest(
+      '[contenteditable="true"], [g_editable="true"], .gmail_signature, [aria-label="New Message"], [aria-label="Message Body"], [aria-label="Message body"], #compose-dialog, #reply-editor, div.Am.Al'
+    );
   }
   function hwyPageUrl(mc) {
     var st = mcStore[mc];
@@ -5485,10 +6480,23 @@
     window.open(hwyPageUrl(mc), '_blank', 'noopener');
   }
   var barPaintQueued = false;
+  var barPaintTimer = 0;
+  var lastBarPaintAt = 0;
+  function cancelPaintBar() {
+    barPaintQueued = false;
+    if (barPaintTimer) {
+      clearTimeout(barPaintTimer);
+      barPaintTimer = 0;
+    }
+  }
   function schedulePaintBar() {
     if (isPaused()) return;
     // Background tab: skip. kickScan repaints when the tab is shown again.
     if (document.hidden) return;
+    if (scrollBusy()) {
+      scrollScanNeeded = true;
+      return;
+    }
     if (barPaintQueued) return;
     barPaintQueued = true;
     var done = false;
@@ -5496,17 +6504,24 @@
       if (done) return;
       done = true;
       barPaintQueued = false;
+      barPaintTimer = 0;
+      if (document.hidden || isPaused()) return;
+      lastBarPaintAt = Date.now();
       paintBar();
     };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(kick);
-    setTimeout(kick, 48);
+    // Coalesce Highway/Carrier411 bursts on long threads so each reply does not
+    // rebuild every per-email card. First paint stays on the next frame.
+    var burst = Date.now() - lastBarPaintAt < 240;
+    if (!burst && typeof requestAnimationFrame === 'function') requestAnimationFrame(kick);
+    barPaintTimer = setTimeout(kick, burst ? 180 : 48);
   }
   // When Highway says carrier MC X has DOT D, and D was wrapped as an MC in the same email
   // (for example "Acme 3456789 MC ... MC 123456"), unwrap D. Uses data already loaded.
   function unwrapDotTwins(mc, st) {
     var d = st && st.hwy && st.hwy.dot ? normMc(st.hwy.dot) : '';
     if (!d || d === mc) return false;
-    var list = document.querySelectorAll('.hwy-mc-wrap[data-hwy-mc="' + d + '"]');
+    var twinHost = openThreadRoot() || document;
+    var list = twinHost.querySelectorAll('.hwy-mc-wrap[data-hwy-mc="' + d + '"]');
     var changed = false;
     var i;
     for (i = 0; i < list.length; i++) {
@@ -5544,11 +6559,15 @@
       node.closest('div.kv') ||
       node.closest('.adn') ||
       node.closest('.adf') ||
-      node.closest('.gs')
+      node.closest('.gs') ||
+      node.closest('[data-legacy-message-id]')
     );
   }
   function inInboxList(el) {
     return !!(el && el.closest && el.closest('tr.zA'));
+  }
+  function skipScanNode(el) {
+    return !el || inInboxList(el) || isOffTargetSurface(el);
   }
   function messageBodyBox(msg) {
     if (!msg || !msg.querySelector) return msg;
@@ -5656,7 +6675,7 @@
       }
     }
     if (!root) return out;
-    addAll(root.querySelector('h2.hP'));
+    addAll(threadSubjectIn(root));
     var msgs = expandedMessages(root);
     var j;
     for (j = 0; j < msgs.length; j++) addAll(msgs[j]);
@@ -5697,19 +6716,14 @@
   function applyUiMode() {
     syncModeClass();
     if (isPaused()) return;
-    // Switching display mode: drop the other kind of bar right away, then repaint.
-    if (summaryMode()) {
-      var r0 = openThreadRoot();
-      (r0 || document).querySelectorAll('.ss-intel-msg').forEach(function (n) {
-        if (n.id !== 'ss-intel-bar') dropNode(n);
-      });
-      (r0 || document).querySelectorAll('tr.ss-intel-tr, .ss-intel-host').forEach(function (n) {
-        if (!n.querySelector('.ss-intel-msg')) dropNode(n);
-      });
-    } else {
-      dropNode(document.getElementById('ss-intel-bar'));
-    }
+    // Summary mode may show one thread bar or per-email bars. paintBar keeps the
+    // right set. Dropping every per-email bar here rebuilt the whole 54-message
+    // thread on each scan.
+    if (!summaryMode()) dropNode(document.getElementById('ss-intel-bar'));
     schedulePaintBar();
+    try {
+      if (lookupMcNum) paintMcLookupBar();
+    } catch (eLu) {}
   }
   function setDisplayMode(v) {
     var s = loadSettings();
@@ -5769,8 +6783,14 @@
   }
   function clearIntel(root) {
     var host = root && root.querySelectorAll ? root : document;
-    host.querySelectorAll('.ss-intel-msg').forEach(dropNode);
-    host.querySelectorAll('tr.ss-intel-tr, .ss-intel-host').forEach(dropNode);
+    host.querySelectorAll('.ss-intel-msg').forEach(function (n) {
+      if (n.closest && n.closest('#ss-mc-lookup-pop, #ss-hwy-c411-panel')) return;
+      dropNode(n);
+    });
+    host.querySelectorAll('tr.ss-intel-tr, .ss-intel-host').forEach(function (n) {
+      if (n.closest && n.closest('#ss-mc-lookup-pop, #ss-hwy-c411-panel')) return;
+      dropNode(n);
+    });
   }
   function textCap(node, max) {
     max = max || 2500;
@@ -5801,23 +6821,69 @@
     if (msg.classList && (msg.classList.contains('kv') || msg.classList.contains('kQ'))) return false;
     return false;
   }
+  var MSG_NODE_SEL = '.h7, div.kv, .adn.ads, .gs, [data-legacy-message-id], [data-message-id]';
+  function isThreadMessageEl(el) {
+    if (!el || !el.matches || inInboxList(el)) return false;
+    if (el.matches('.h7, div.kv, .adn.ads')) return true;
+    if (!el.matches('.gs, [data-legacy-message-id], [data-message-id]')) return false;
+    return !!(
+      el.querySelector &&
+      el.querySelector('div.a3s, div.ii.gt, .iA.g6, span.gD, [email], tr.acZ')
+    );
+  }
+  function collectThreadMessages(root) {
+    if (!root || !root.querySelectorAll) return [];
+    var memo = memoTask();
+    if (memo.msgs && memo.msgs.has(root)) return memo.msgs.get(root).slice();
+    var raw = root.querySelectorAll(MSG_NODE_SEL);
+    var out = [];
+    var i;
+    for (i = 0; i < raw.length; i++) {
+      var eln = raw[i];
+      if (!isThreadMessageEl(eln)) continue;
+      var nested = false;
+      var p = eln.parentElement;
+      while (p && p !== root) {
+        if (isThreadMessageEl(p)) {
+          nested = true;
+          break;
+        }
+        p = p.parentElement;
+      }
+      if (!nested) out.push(eln);
+    }
+    if (!out.length && (root === document.body || isFullMessageView())) {
+      out.push(root);
+    }
+    if (!out.length) {
+      var bodies = root.querySelectorAll('div.a3s');
+      for (i = 0; i < bodies.length; i++) {
+        var body = bodies[i];
+        if (inInboxList(body) || isOffTargetSurface(body)) continue;
+        var host =
+          (body.closest &&
+            (body.closest('[data-legacy-message-id]') ||
+              body.closest('[data-message-id]') ||
+              body.closest('.adn') ||
+              body.closest('.gs') ||
+              body.closest('.h7') ||
+              body.closest('div.kv'))) ||
+          body.parentElement;
+        if (host && out.indexOf(host) < 0) out.push(host);
+      }
+    }
+    if (memo.msgs) memo.msgs.set(root, out);
+    return out.slice();
+  }
   function expandedMessages(root) {
     if (!root || !root.querySelectorAll) return [];
     var out = [];
-    var list = root.querySelectorAll('.h7, div.kv');
+    var list = collectThreadMessages(root);
     var i;
     for (i = 0; i < list.length; i++) {
       if (isExpandedMsg(list[i])) out.push(list[i]);
     }
     if (out.length) return out;
-    list = root.querySelectorAll('.adn.ads');
-    for (i = 0; i < list.length; i++) {
-      if (isShown(list[i])) out.push(list[i]);
-    }
-    if (out.length) return out;
-    list = root.querySelectorAll('.h7');
-    if (list.length) return [list[list.length - 1]];
-    list = root.querySelectorAll('.adn.ads');
     if (list.length) return [list[list.length - 1]];
     return out;
   }
@@ -5825,7 +6891,7 @@
     n = Math.round(Number(n));
     if (!isFinite(n)) return 10;
     if (n < 10) return 10;
-    if (n > 80) return 80;
+    if (n > 90) return 90;
     return n;
   }
   function messageWindowDepth() {
@@ -5834,7 +6900,7 @@
   }
   function threadMessageNodes(root) {
     if (!root || !root.querySelectorAll) return [];
-    var list = root.querySelectorAll('.h7, div.kv');
+    var list = collectThreadMessages(root);
     var n = list.length;
     var depth = messageWindowDepth();
     var start = n > depth ? n - depth : 0;
@@ -5861,11 +6927,19 @@
     for (i = start; i < n; i++) consider(list[i]);
     return out;
   }
+  var viewMap = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var viewStamp = 0;
   function msgInViewport(msg) {
     if (!msg || !msg.getBoundingClientRect) return false;
+    if (viewMap && viewMap.has(msg)) {
+      var cached = viewMap.get(msg);
+      if (cached && cached.stamp === viewStamp) return cached.hit;
+    }
     var r = msg.getBoundingClientRect();
     var vh = window.innerHeight || 800;
-    return r.bottom > -80 && r.top < vh + 80 && r.height > 0;
+    var hit = r.bottom > -80 && r.top < vh + 80 && r.height > 0;
+    if (viewMap) viewMap.set(msg, { stamp: viewStamp, hit: hit });
+    return hit;
   }
   function hotMessages(root) {
     var exp = expandedMessages(root);
@@ -5965,10 +7039,14 @@
   }
   function scheduleIdleDrain() {
     if (isPaused() || idleHandle || !idleQueue.length || document.hidden) return;
+    if (scrollBusy()) {
+      scrollScanNeeded = true;
+      return;
+    }
     idleHandle = setTimeout(function () {
       idleHandle = 0;
       drainIdleScan();
-    }, 320);
+    }, 90);
   }
   var idlePaintBatch = 0;
   function drainIdleScan() {
@@ -5978,47 +7056,60 @@
       return;
     }
     if (document.hidden) return;
+    if (scrollBusy()) {
+      scrollScanNeeded = true;
+      return;
+    }
     if (scanning) {
       scheduleIdleDrain();
       return;
     }
-    var msg = null;
-    while (idleQueue.length && !msg) {
-      msg = idleQueue.shift();
-      if (!msg || !msg.isConnected) msg = null;
-      else if (msg.getAttribute && msg.getAttribute('data-ss-scanned') === '1') msg = null;
+    var budget = 4;
+    var did = 0;
+    scanning = true;
+    try {
+      obs.disconnect();
+      while (idleQueue.length && did < budget) {
+        var msg = idleQueue.shift();
+        if (!msg || !msg.isConnected) continue;
+        if (msg.getAttribute && msg.getAttribute('data-ss-scanned') === '1') continue;
+        processOneMessage(msg);
+        did++;
+      }
+    } catch (eIdle) {
+    } finally {
+      scanning = false;
+      armObserver();
     }
-    if (!msg) {
+    if (!did) {
       if (idlePaintBatch) {
         idlePaintBatch = 0;
         applyUiMode();
       }
       return;
     }
-    scanning = true;
-    try {
-      obs.disconnect();
-      processOneMessage(msg);
-    } catch (eIdle) {
-    } finally {
-      scanning = false;
-      armObserver();
-    }
-    idlePaintBatch++;
-    if (!idleQueue.length || idlePaintBatch >= 3) {
+    idlePaintBatch += did;
+    if (!idleQueue.length || idlePaintBatch >= 12) {
       idlePaintBatch = 0;
       applyUiMode();
     }
     if (idleQueue.length) scheduleIdleDrain();
   }
   function processOneMessage(msg) {
-    if (!msg) return;
+    if (!msg || skipScanNode(msg)) return;
     var scopes = [];
     function add(node) {
       if (!node) return;
+      if (skipScanNode(node)) return;
       if (node.closest && node.closest('tr.zA, .ss-intel-msg, #ss-intel-bar, .hwy-mc-wrap, mark.ss-eq-hi')) return;
       if (scopes.indexOf(node) >= 0) return;
       scopes.push(node);
+    }
+    if (isFullMessageView() && (msg === document.body || !msg.querySelector('div.a3s, div.ii.gt, .iA.g6'))) {
+      processScope(msg);
+      wrapRatesInScope(msg);
+      if (msg.setAttribute) msg.setAttribute('data-ss-scanned', '1');
+      return;
     }
     if (msg.querySelectorAll) {
       var bodies = msg.querySelectorAll('div.a3s, div.ii.gt');
@@ -6032,6 +7123,14 @@
         if (snip) add(snip);
       }
     }
+    if (!scopes.length) {
+      var probe = messageBodyBox(msg) || msg;
+      var probeText = '';
+      try {
+        probeText = unquotedMessageText(probe);
+      } catch (eProbe) {}
+      if (MC_TEST.test(probeText) || MC_AFTER_TEST.test(probeText)) add(probe);
+    }
     var i;
     for (i = 0; i < scopes.length; i++) processScope(scopes[i]);
     for (i = 0; i < scopes.length; i++) wrapRatesInScope(scopes[i]);
@@ -6042,6 +7141,7 @@
       wrapRatesInScope(q);
     }
     if (msg.setAttribute) msg.setAttribute('data-ss-scanned', '1');
+    scanGen++;
   }
   function headerColCount(acz) {
     if (!acz) return 4;
@@ -6110,10 +7210,15 @@
     if (w.getAttribute && w.getAttribute('data-ss-quoted') === '1') return true;
     return inQuoted(w);
   }
+  var mcsMsgMemo = typeof WeakMap === 'function' ? new WeakMap() : null;
   function mcsInMessage(msg, unquotedOnly) {
     var seen = {};
     var out = [];
     if (!msg || !msg.querySelectorAll) return out;
+    if (mcsMsgMemo) {
+      var cached = mcsMsgMemo.get(msg);
+      if (cached && cached.gen === scanGen && cached.unq === !!unquotedOnly) return cached.mcs.slice();
+    }
     msg.querySelectorAll('.hwy-mc-wrap[data-hwy-mc]').forEach(function (w) {
       var mc = w.getAttribute('data-hwy-mc');
       if (!mc || seen[mc] || shouldIgnore(mc)) return;
@@ -6122,6 +7227,7 @@
       seen[mc] = true;
       out.push(mc);
     });
+    if (mcsMsgMemo) mcsMsgMemo.set(msg, { gen: scanGen, unq: !!unquotedOnly, mcs: out.slice() });
     return out;
   }
   function emailsFromAttr(el) {
@@ -6255,36 +7361,62 @@
     }
     return uniqMcs(extra);
   }
+  var cutEpoch = 0;
+  var cutSeen = -1;
+  var cutFull = null;
+  var cutMemo = {};
+  function bumpCutEpoch() {
+    cutEpoch++;
+    cutFull = null;
+    cutMemo = {};
+  }
+  function expandedMcList() {
+    if (cutSeen === cutEpoch && cutFull) return cutFull;
+    var full = loadIgnoreList().slice();
+    var sawExpanded = false;
+    var root = openThreadRoot();
+    var bodies = root && root.querySelectorAll ? root.querySelectorAll('div.a3s') : [];
+    for (var b = 0; b < bodies.length; b++) {
+      if (!isShown(bodies[b])) continue;
+      sawExpanded = true;
+      var hits = findMcMatchesJoined(unquotedMessageText(bodies[b]));
+      for (var h = 0; h < hits.length; h++) if (hits[h].mc) full.push(normMc(hits[h].mc));
+      var bw = bodies[b].querySelectorAll('.hwy-mc-wrap[data-hwy-mc]');
+      for (var x = 0; x < bw.length; x++) {
+        if (inQuoted(bw[x])) continue;
+        full.push(normMc(bw[x].getAttribute('data-hwy-mc')));
+      }
+    }
+    cutSeen = cutEpoch;
+    cutFull = { full: full, sawExpanded: sawExpanded };
+    cutMemo = {};
+    return cutFull;
+  }
   function snippetIsCutOff(sb, mc) {
     try {
       if (!sb) return false;
       var t = String(sb.textContent || '');
       var n = normMc(mc);
       if (!n) return false;
+      var key = n + '\n' + t;
+      if (cutSeen === cutEpoch && Object.prototype.hasOwnProperty.call(cutMemo, key)) return cutMemo[key];
       var at = t.lastIndexOf(n);
-      if (at < 0 || !/^[\s\u2026.]*$/.test(t.slice(at + n.length))) return false;
-      var full = loadIgnoreList().slice();
-      var sawExpanded = false;
-      var root = openThreadRoot();
-        // Expanded emails only; inline badges already placed by the script count too (the text
-        // reader skips its own .hwy-mc-wrap nodes).
-        var bodies = root && root.querySelectorAll ? root.querySelectorAll('div.a3s') : [];
-        for (var b = 0; b < bodies.length; b++) {
-          if (!isShown(bodies[b])) continue;
-          sawExpanded = true;
-          var hits = findMcMatchesJoined(unquotedMessageText(bodies[b]));
-          for (var h = 0; h < hits.length; h++) if (hits[h].mc) full.push(normMc(hits[h].mc));
-          var bw = bodies[b].querySelectorAll('.hwy-mc-wrap[data-hwy-mc]');
-          for (var x = 0; x < bw.length; x++) {
-            if (inQuoted(bw[x])) continue;
-            full.push(normMc(bw[x].getAttribute('data-hwy-mc')));
+      var cut = false;
+      if (at >= 0 && /^[\s\u2026.]*$/.test(t.slice(at + n.length))) {
+        var info = expandedMcList();
+        var i;
+        for (i = 0; i < info.full.length; i++) {
+          if (info.full[i] && info.full[i].length > n.length && info.full[i].indexOf(n) === 0) {
+            cut = true;
+            break;
           }
         }
-      for (var i = 0; i < full.length; i++) {
-        if (full[i] && full[i].length > n.length && full[i].indexOf(n) === 0) return true;
+        // No expanded email yet: hold the snippet MC until the full number can be checked.
+        if (!cut && !info.sawExpanded) cut = true;
       }
-      // 2026.50.2.11: no expanded email in the thread yet, so it can't be ruled out: hold it (don't paint).
-      return !sawExpanded;
+      if (cutSeen !== cutEpoch) expandedMcList();
+      cutMemo[key] = cut;
+      return cut;
     } catch (eCut) {
       return false;
     }
@@ -6337,16 +7469,30 @@
     }
     return out;
   }
+  var scanGen = 1;
+  var mcMemo = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var learnGen = -1;
+  var learnRoot = null;
   function barMcsForMessage(msg) {
+    if (mcMemo && msg) {
+      var hit = mcMemo.get(msg);
+      if (hit && hit.gen === scanGen) return hit.mcs.slice();
+    }
     var from = messageFromAddr(msg);
     var own = mcsInMessage(msg, true);
     if (!own.length) own = mcsFromMessageText(msg);
     var tid = gmailThreadId(openThreadRoot() || msg);
-    if (isSelfOrCoworkerAddr(from)) return uniqMcs(own.concat(assignedMcsForTeamMessage(msg, tid)));
-    return uniqMcs(own.concat(assignedMcsForAddr(from, tid)).concat(quotedMcsFromMessage(msg)));
+    var mcs = isSelfOrCoworkerAddr(from)
+      ? uniqMcs(own.concat(assignedMcsForTeamMessage(msg, tid)))
+      : uniqMcs(own.concat(assignedMcsForAddr(from, tid)).concat(quotedMcsFromMessage(msg)));
+    if (mcMemo && msg) mcMemo.set(msg, { gen: scanGen, mcs: mcs.slice() });
+    return mcs;
   }
   function learnMcsFromThread(root) {
     if (!root || !root.querySelectorAll) return;
+    if (learnGen === scanGen && learnRoot === root) return;
+    learnGen = scanGen;
+    learnRoot = root;
     var tid = gmailThreadId(root);
     if (!tid) return;
     var fromUnquoted = {};
@@ -6609,9 +7755,11 @@
     var card = el('div', 'ss-intel-card ' + riskClass(st, fromAddr));
     card.setAttribute('data-ss-mc', mc);
     var head = el('span', 'ss-intel-row');
-    var name = (st.hwy && st.hwy.name) || 'MC ' + mc;
+    var name = carrierDisplayName(mc, st) || 'MC ' + mc;
     if (withMin) head.appendChild(minimizeBtn());
     var nameEl = el('span', 'ss-intel-name', name);
+    nameEl.setAttribute('data-ss-full-name', name);
+    bindHoverTip(nameEl, name);
     head.appendChild(nameEl);
     var copyBtn = copyIconBtn('Copy Carrier + MC/DOT');
     copyBtn.addEventListener('click', function (ev) {
@@ -6619,7 +7767,7 @@
       ev.stopPropagation();
       var cur = ensureMc(mc);
       copyCarrierToClipboard(
-        (cur.hwy && cur.hwy.name) || 'MC ' + mc,
+        carrierDisplayName(mc, cur) || 'MC ' + mc,
         mc,
         cur.hwy && cur.hwy.dot,
         copyBtn,
@@ -6649,6 +7797,8 @@
         ev.stopPropagation();
       });
       head.appendChild(phA);
+      var phoneMark = phoneMatchMark(st);
+      if (phoneMark) head.appendChild(phoneMark);
     }
     // $ amount only when this carrier has a bid (rate found in the email); no placeholder otherwise.
     if (rateAmt != null) {
@@ -6682,10 +7832,12 @@
     if (srcOn('hwy')) pills.appendChild(hwyHit);
     var c411Hit = el('span', 'hwy-c411-hit');
     c411Hit.addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('a[data-ss-auth-age]')) return;
       ev.preventDefault();
       ev.stopPropagation();
       markC411Clicked(mc);
       var fgSt = mcStore[mc];
+      var challenged = !!(fgSt && fgSt.fg && (fgSt.fg.challenge || fgSt.fg.error));
       if (fgSt && (!fgSt.fg || fgSt.fg.login || fgSt.fg.error)) {
         fgSt._gotFg = false;
         fgSt.fg = null;
@@ -6694,12 +7846,420 @@
         } catch (eLoad) {}
         ensureMc(mc);
       }
-      window.open(C411_URL + encodeURIComponent(docketFromMc(mc)), '_blank', 'noopener,noreferrer');
+      if (!challenged) window.open(C411_URL + encodeURIComponent(docketFromMc(mc)), '_blank', 'noopener,noreferrer');
     });
     paintC411Pills(c411Hit, st, mc, false);
     if (srcOn('c411')) pills.appendChild(c411Hit);
     card.appendChild(pills);
+    if (shareIconOn()) card.appendChild(shareSnapshotBtn(mc, msg, fromAddr));
     return card;
+  }
+  function shareIconBtn() {
+    var b = el('button', 'ss-share-btn');
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Copy image');
+    var svg = svgEl('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('path', { d: 'M12 3v12' }));
+    svg.appendChild(svgEl('path', { d: 'M8 7l4-4 4 4' }));
+    svg.appendChild(svgEl('path', { d: 'M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6' }));
+    b.appendChild(svg);
+    bindHoverTip(b, 'Copy image. Alt-click or Shift-click to save.');
+    return b;
+  }
+  function snapshotDot(st) {
+    var hwyDot = st && st.hwy && st.hwy.dot ? digits(st.hwy.dot) : '';
+    if (hwyDot) return hwyDot;
+    return st && st.fg && st.fg.dot ? digits(st.fg.dot) : '';
+  }
+  function snapshotDomainLine(db) {
+    if (!db || !db.text) return '';
+    var t = String(db.text);
+    if (t === 'Domain') return 'Domain: Match';
+    if (/^Domain\b/.test(t)) return t;
+    return 'Domain: ' + t;
+  }
+  function snapshotLines(mc, msg, fromAddr) {
+    var st = ensureMc(mc);
+    var hwy = (st && st.hwy) || {};
+    var fg = (st && st.fg) || {};
+    var lines = [
+      carrierDisplayName(mc, st) || 'MC ' + mc,
+      'MC ' + mc
+    ];
+    var dot = snapshotDot(st);
+    if (dot) lines.push('DOT ' + dot);
+    if (hwy.phone) lines.push(String(hwy.phone));
+    if (srcOn('hwy')) {
+      lines.push('Highway: ' + (hwy.assessment || (hwy.login ? 'Sign in' : 'Pending')));
+      if (hwy.fleet != null && hwy.fleet !== '') lines.push('Units: ' + hwy.fleet);
+      lines.push('Safety: ' + (hwy.safety == null || hwy.safety === '' ? '?' : formatSafety(hwy.safety)));
+      lines.push('Connection: ' + (connKind(hwy.connStatus) === 'connected' ? 'Connected' : 'Not connected'));
+      var domainLine = snapshotDomainLine(domainBadgeFor(fromAddr || '', hwy));
+      if (domainLine) lines.push(domainLine);
+    }
+    if (srcOn('c411')) {
+      var fgText = 'Pending';
+      if (fg.login) fgText = 'Sign in';
+      else if (fg.error) fgText = 'Retry';
+      else if (fg.hasFg) fgText = 'FreightGuard' + (fg.date ? ' ' + fg.date : '');
+      else if (fg.ok) fgText = 'No FG';
+      lines.push('Carrier411: ' + fgText);
+    }
+    return lines;
+  }
+  function snapRoundRect(ctx, x, y, w, h, r) {
+    var rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+  function snapPillStyle(cls) {
+    cls = String(cls || '');
+    if (/\bss-fgbad\b/.test(cls)) return { bg: '#b3433a', fg: '#fff', bd: '#b3433a', h: 24, fs: 13, fw: '800', pad: 11 };
+    if (/\bss-verdict\b/.test(cls) && /\bhwy-mc-pass\b/.test(cls)) return { bg: '#2e7d4f', fg: '#fff', bd: '#2e7d4f', h: 24, fs: 13, fw: '800', pad: 11, upper: true };
+    if (/\bss-verdict\b/.test(cls) && /\bhwy-mc-fail\b/.test(cls)) return { bg: '#b3433a', fg: '#fff', bd: '#b3433a', h: 24, fs: 13, fw: '800', pad: 11, upper: true };
+    if (/\bss-verdict\b/.test(cls) && /\bhwy-mc-partial\b/.test(cls)) return { bg: '#c98a1a', fg: '#fff', bd: '#c98a1a', h: 24, fs: 13, fw: '800', pad: 11, upper: true };
+    if (/\bss-fgok\b/.test(cls)) return { bg: '#e3f1e8', fg: '#2e7d4f', bd: '#c3e0cc', h: 18, fs: 11, fw: '500', pad: 7 };
+    if (/\bhwy-mc-dnu\b/.test(cls)) return { bg: '#f6e3e0', fg: '#9c3a33', bd: '#ecd0cb', h: 20, fs: 12, fw: '800', pad: 8 };
+    if (/\bhwy-mc-fail\b|\bhwy-mc-units-low\b|\bhwy-mc-noconn\b|\bhwy-mc-fg\b/.test(cls)) return { bg: '#f6e3e0', fg: '#9c3a33', bd: '#ecd0cb', h: 20, fs: 12, fw: '700', pad: 8 };
+    if (/\bhwy-mc-basic-mid\b|\bhwy-mc-unmatch\b|\bhwy-mc-conn\b/.test(cls)) return { bg: '#fbf0da', fg: '#9a6712', bd: '#f0dcaf', h: 20, fs: 12, fw: '700', pad: 8 };
+    if (/\bhwy-mc-wait\b/.test(cls)) return { bg: '#f1f3f4', fg: '#5f6368', bd: '#e3e6e8', h: 20, fs: 12, fw: '700', pad: 8 };
+    return { bg: '#e3f1e8', fg: '#2e7d4f', bd: '#c3e0cc', h: 20, fs: 12, fw: '700', pad: 8 };
+  }
+  function collectSnapshotChips(mc, msg, fromAddr) {
+    var st = ensureMc(mc);
+    var host = el('div', 'ss-intel-msg ss-v1-host');
+    host.style.cssText = 'position:absolute;left:-12000px;top:0;visibility:hidden;pointer-events:none;';
+    var card = el('div', 'ss-intel-card');
+    var pills = el('span', 'ss-intel-pills');
+    var hwyHit = el('span', 'hwy-mc-hit');
+    var c411Hit = el('span', 'hwy-c411-hit');
+    if (srcOn('hwy')) {
+      paintHwyPills(hwyHit, st, fromAddr, false, msg, mc, false);
+      pills.appendChild(hwyHit);
+    }
+    if (srcOn('c411')) {
+      paintC411Pills(c411Hit, st, mc, false);
+      pills.appendChild(c411Hit);
+    }
+    card.appendChild(pills);
+    host.appendChild(card);
+    document.body.appendChild(host);
+    function readHit(hit) {
+      var out = [];
+      if (!hit) return out;
+      var nodes = hit.querySelectorAll('.hwy-mc-pill');
+      var i;
+      for (i = 0; i < nodes.length; i++) {
+        var p = nodes[i];
+        var text = String(p.textContent || '').replace(/\s+/g, ' ').replace(/\s*▾\s*$/, '').trim();
+        var cls = p.className || '';
+        if (/^Retry$/i.test(text) || /^Sign in to Carrier411$/i.test(text)) {
+          text = 'C411 N/A';
+          cls = 'hwy-mc-pill hwy-mc-wait';
+        }
+        out.push({
+          text: text,
+          cls: cls,
+          check: !!p.querySelector('.hwy-check'),
+          x: !!p.querySelector('.hwy-x')
+        });
+      }
+      return out;
+    }
+    var model = { hwy: srcOn('hwy') ? readHit(hwyHit) : [], c411: srcOn('c411') ? readHit(c411Hit) : [] };
+    if (srcOn('c411') && !model.c411.length) {
+      model.c411.push({ text: 'C411 N/A', cls: 'hwy-mc-pill hwy-mc-wait', check: false, x: false });
+    }
+    if (host.parentNode) host.parentNode.removeChild(host);
+    return model;
+  }
+  var snapLogoImgs = {};
+  function loadSnapLogo(src, cb) {
+    var img = snapLogoImgs[src];
+    if (img && img.complete) {
+      cb(img.naturalWidth ? img : null);
+      return;
+    }
+    if (!img) {
+      img = new Image();
+      snapLogoImgs[src] = img;
+      img.src = src;
+    }
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      cb(img.naturalWidth ? img : null);
+    }
+    img.addEventListener('load', finish);
+    img.addEventListener('error', finish);
+    if (img.complete) finish();
+  }
+  function withSnapLogos(cb) {
+    var left = 2;
+    var hwyImg = null;
+    var c411Img = null;
+    function one() {
+      left -= 1;
+      if (!left) cb(hwyImg, c411Img);
+    }
+    loadSnapLogo(HWY_LOGO, function (im) {
+      hwyImg = im;
+      one();
+    });
+    loadSnapLogo(C411_LOGO, function (im) {
+      c411Img = im;
+      one();
+    });
+  }
+  function measureSnapPill(ctx, pill) {
+    var stl = snapPillStyle(pill.cls);
+    var label = stl.upper ? String(pill.text || '').toUpperCase() : String(pill.text || '');
+    ctx.font = stl.fw + ' ' + stl.fs + 'px Roboto, Arial, sans-serif';
+    var extra = pill.check || pill.x ? 16 : 0;
+    return { w: Math.ceil(ctx.measureText(label).width) + stl.pad * 2 + extra, h: stl.h, stl: stl, label: label };
+  }
+  function drawSnapPill(ctx, pill, x, y) {
+    var m = measureSnapPill(ctx, pill);
+    snapRoundRect(ctx, x, y, m.w, m.h, m.h / 2);
+    ctx.fillStyle = m.stl.bg;
+    ctx.fill();
+    ctx.strokeStyle = m.stl.bd;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    var tx = x + m.stl.pad;
+    if (pill.check || pill.x) {
+      ctx.fillStyle = m.stl.fg;
+      ctx.font = '700 11px Roboto, Arial, sans-serif';
+      ctx.fillText(pill.check ? '✓' : '✕', tx, y + m.h / 2 + 4);
+      tx += 14;
+    }
+    ctx.fillStyle = m.stl.fg;
+    ctx.font = m.stl.fw + ' ' + m.stl.fs + 'px Roboto, Arial, sans-serif';
+    ctx.fillText(m.label, tx, y + m.h / 2 + m.stl.fs / 2 - 1);
+    return m.w;
+  }
+  function renderCarrierSnapshot(mc, msg, fromAddr, hwyImg, c411Img) {
+    var st = ensureMc(mc);
+    var name = carrierDisplayName(mc, st) || 'MC ' + mc;
+    var mcLine = padMcLine(mc) || 'MC ' + mc;
+    var dot = snapshotDot(st);
+    var phone = st && st.hwy && st.hwy.phone ? String(st.hwy.phone) : '';
+    var phoneMark = phoneMatchMark(st);
+    var phoneMarkTxt = phoneMark ? phoneMark.textContent : '';
+    var chips = collectSnapshotChips(mc, msg, fromAddr);
+    var scale = 2;
+    var pad = 14;
+    var shadowPad = 10;
+    var gap = 6;
+    var logo = 16;
+    var canvas = document.createElement('canvas');
+    var ctx = canvas.getContext('2d');
+    ctx.font = '800 16px Roboto, Arial, sans-serif';
+    var nameW = Math.ceil(ctx.measureText(name).width);
+    ctx.font = '800 12px Roboto, Arial, sans-serif';
+    var mcW = Math.ceil(ctx.measureText(mcLine).width) + 14;
+    var idW = mcW;
+    if (dot) {
+      ctx.font = '600 13px Roboto, Arial, sans-serif';
+      idW += 10 + Math.ceil(ctx.measureText('DOT ' + dot).width);
+    }
+    ctx.font = '500 13px Roboto, Arial, sans-serif';
+    var phoneW = phone ? Math.ceil(ctx.measureText(phone).width) : 0;
+    if (phone && phoneMarkTxt) phoneW += 14;
+    var phoneBeside = !!(phone && idW + 12 + phoneW <= Math.max(nameW, 280));
+    if (phoneBeside) idW += 12 + phoneW;
+    var chipW = 0;
+    var chipH = 24;
+    function addChipGroup(list, hasLogo) {
+      if (!list.length && !hasLogo) return;
+      if (chipW) chipW += 11;
+      if (hasLogo) chipW += logo + gap;
+      var i;
+      for (i = 0; i < list.length; i++) {
+        var m = measureSnapPill(ctx, list[i]);
+        chipW += m.w + (i ? gap : 0);
+        if (m.h > chipH) chipH = m.h;
+      }
+    }
+    addChipGroup(chips.hwy, srcOn('hwy'));
+    addChipGroup(chips.c411, srcOn('c411'));
+    var innerW = Math.max(nameW, idW, chipW, phone && !phoneBeside ? phoneW : 0);
+    var cardW = innerW + pad * 2;
+    var yName = pad + 16;
+    var yIds = yName + 20;
+    var yPhone = phone && !phoneBeside ? yIds + 18 : yIds;
+    var yChips = yPhone + 12;
+    var cardH = yChips + chipH + pad;
+    canvas.width = Math.round((cardW + shadowPad * 2) * scale);
+    canvas.height = Math.round((cardH + shadowPad * 2) * scale);
+    ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, cardW + shadowPad * 2, cardH + shadowPad * 2);
+    ctx.save();
+    ctx.shadowColor = 'rgba(60,64,67,0.18)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 3;
+    snapRoundRect(ctx, shadowPad, shadowPad, cardW, cardH, 14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.restore();
+    snapRoundRect(ctx, shadowPad + 0.5, shadowPad + 0.5, cardW - 1, cardH - 1, 14);
+    ctx.strokeStyle = '#dadce0';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    var x0 = shadowPad + pad;
+    ctx.fillStyle = '#111111';
+    ctx.font = '800 16px Roboto, Arial, sans-serif';
+    ctx.fillText(name, x0, yName + shadowPad);
+    var x = x0;
+    var idY = yIds + shadowPad;
+    snapRoundRect(ctx, x, idY - 14, mcW, 18, 9);
+    ctx.fillStyle = '#e8f0fe';
+    ctx.fill();
+    ctx.fillStyle = '#0b57d0';
+    ctx.font = '800 12px Roboto, Arial, sans-serif';
+    ctx.fillText(mcLine, x + 7, idY);
+    x += mcW;
+    if (dot) {
+      ctx.fillStyle = '#80868b';
+      ctx.font = '500 13px Roboto, Arial, sans-serif';
+      ctx.fillText('·', x + 4, idY);
+      x += 12;
+      ctx.fillStyle = '#3c4043';
+      ctx.font = '600 13px Roboto, Arial, sans-serif';
+      ctx.fillText('DOT ' + dot, x, idY);
+      x += Math.ceil(ctx.measureText('DOT ' + dot).width);
+    }
+    if (phoneBeside) {
+      ctx.fillStyle = '#80868b';
+      ctx.font = '500 13px Roboto, Arial, sans-serif';
+      ctx.fillText('·', x + 4, idY);
+      ctx.fillStyle = '#202124';
+      ctx.fillText(phone, x + 14, idY);
+      if (phoneMarkTxt) {
+        ctx.fillStyle = phoneMarkTxt === '\u2713' ? '#1a6d38' : '#b91c1c';
+        ctx.font = '800 13px Roboto, Arial, sans-serif';
+        ctx.fillText(phoneMarkTxt, x + 16 + Math.ceil(ctx.measureText(phone).width), idY);
+      }
+    } else if (phone) {
+      ctx.fillStyle = '#5f6368';
+      ctx.font = '500 12px Roboto, Arial, sans-serif';
+      ctx.fillText(phone, x0, yPhone + shadowPad);
+      if (phoneMarkTxt) {
+        ctx.fillStyle = phoneMarkTxt === '\u2713' ? '#1a6d38' : '#b91c1c';
+        ctx.font = '800 13px Roboto, Arial, sans-serif';
+        ctx.fillText(phoneMarkTxt, x0 + 4 + Math.ceil(ctx.measureText(phone).width), yPhone + shadowPad);
+      }
+    }
+    var cy = yChips + shadowPad;
+    x = x0;
+    function drawGroup(list, img, show) {
+      if (!show) return;
+      if (x > x0) {
+        ctx.strokeStyle = '#dadce0';
+        ctx.beginPath();
+        ctx.moveTo(x + 4.5, cy + 2);
+        ctx.lineTo(x + 4.5, cy + chipH - 2);
+        ctx.stroke();
+        x += 11;
+      }
+      if (img) ctx.drawImage(img, x, cy + (chipH - logo) / 2, logo, logo);
+      else {
+        snapRoundRect(ctx, x, cy + (chipH - logo) / 2, logo, logo, 3);
+        ctx.fillStyle = '#e8f0fe';
+        ctx.fill();
+      }
+      x += logo + gap;
+      var i;
+      for (i = 0; i < list.length; i++) {
+        var m = measureSnapPill(ctx, list[i]);
+        drawSnapPill(ctx, list[i], x, cy + (chipH - m.h) / 2);
+        x += m.w + gap;
+      }
+    }
+    drawGroup(chips.hwy, hwyImg, srcOn('hwy'));
+    drawGroup(chips.c411, c411Img, srcOn('c411'));
+    canvas.setAttribute('data-ss-snapshot', '1');
+    return canvas;
+  }
+  function downloadSnapshot(blob, mc) {
+    var a = document.createElement('a');
+    var url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = 'MC-' + mc + '-snapshot.png';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 1000);
+  }
+  function showShareToast(anchor, text) {
+    var old = document.querySelector('.ss-share-toast');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var tip = el('div', 'ss-share-toast', text);
+    document.body.appendChild(tip);
+    var r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: 16, bottom: 16, top: 16 };
+    tip.style.left = Math.max(8, Math.round(r.left)) + 'px';
+    tip.style.top = Math.max(8, Math.round(r.bottom + 6)) + 'px';
+    setTimeout(function () {
+      if (tip.parentNode) tip.parentNode.removeChild(tip);
+    }, 1600);
+  }
+  function shareSnapshotBtn(mc, msg, fromAddr) {
+    var b = shareIconBtn();
+    b.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var save = !!(ev.altKey || ev.shiftKey);
+      withSnapLogos(function (hwyImg, c411Img) {
+      var canvas = renderCarrierSnapshot(mc, msg, fromAddr, hwyImg, c411Img);
+      function done(blob) {
+        if (!blob) return;
+        var stNow = ensureMc(mc);
+        var plain = carrierClipboardText(
+          carrierDisplayName(mc, stNow) || 'MC ' + mc,
+          mc,
+          snapshotDot(stNow),
+          stNow.hwy && stNow.hwy.mcList
+        );
+        window.__ssLastSnapshot = { mc: mc, size: blob.size, type: blob.type, text: plain, lines: snapshotLines(mc, msg, fromAddr), dataUrl: canvas.toDataURL('image/png') };
+        if (save || !navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof ClipboardItem !== 'function') {
+          downloadSnapshot(blob, mc);
+          showShareToast(b, 'Saved image');
+          return;
+        }
+        var png = blob.type === 'image/png' ? blob : new Blob([blob], { type: 'image/png' });
+        window.__ssLastSnapshot.pngBytes = png.size;
+        try {
+          navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(
+            function () {
+              showShareToast(b, 'Copied image!');
+            },
+            function () {
+              downloadSnapshot(png, mc);
+              showShareToast(b, 'Saved image');
+            }
+          );
+        } catch (eClip) {
+          downloadSnapshot(png, mc);
+          showShareToast(b, 'Saved image');
+        }
+      }
+      if (canvas.toBlob) canvas.toBlob(done, 'image/png');
+      else done(null);
+      });
+    });
+    return b;
   }
   function uniqMcs(mcs) {
     var out = [];
@@ -6728,6 +8288,7 @@
       threshSig(),
       hwy.assessment || '',
       hwy.name || '',
+      shareIconOn() ? 'share1' : 'share0',
       hwy.phone || '',
       hwy.fleet == null ? '' : hwy.fleet,
       hwy.safety == null ? '' : hwy.safety,
@@ -6749,6 +8310,13 @@
       fg.type || '',
       fg.login ? '1' : '0',
       fg.error ? '1' : '0',
+      fg.authority || '',
+      fg.authMonths == null ? '' : fg.authMonths,
+      fg.effectiveMonths == null ? '' : fg.effectiveMonths,
+      fg.c411Phone10 || '',
+      sessionC411 === false ? '0' : '1',
+      fg.majorChange5y ? '1' : '0',
+      fg.authSince || '',
       (found.truckPlates || []).join(','),
       (found.trailerPlates || []).join(','),
       (found.truckVins || []).join(','),
@@ -6765,8 +8333,42 @@
     if (!hit || hit.login || hit.error) return;
     st.fg = hit;
   }
-  function fillMsgBar(bar, msg, mcs, rateAmt) {
-    mcs = uniqMcs(mcs);
+  function phoneMatchMark(st) {
+    var hwyPhone = st && st.hwy && st.hwy.phone;
+    var fg = st && st.fg;
+    if (!hwyPhone || !fg || fg.login || fg.error || sessionC411 === false) return null;
+    if (!srcOn('c411')) return null;
+    var hwy10 = nanp10(hwyPhone);
+    var c41110 = fg.c411Phone10 || nanp10(fg.c411Phone);
+    if (!hwy10 || !c41110 || !fg.c411Phone) return null;
+    var ok = hwy10 === c41110;
+    var mark = el('span', 'ss-phone-match ' + (ok ? 'ss-phone-ok' : 'ss-phone-bad'), ok ? '\u2713' : '\u2715');
+    var hwyShow = formatHwyPhone(hwy10) || String(hwyPhone);
+    var c411Show = fg.c411Phone || formatHwyPhone(c41110);
+    bindHoverTip(
+      mark,
+      ok
+        ? 'Phone matches Carrier411: ' + c411Show
+        : 'Phone mismatch \u2014 Highway: ' + hwyShow + ' \u00b7 Carrier411: ' + c411Show
+    );
+    mark.setAttribute('data-ss-phone-match', ok ? '1' : '0');
+    return mark;
+  }
+  function fillMsgBar(bar, msg, mcs, rateAmt, keepIgnored) {
+    if (keepIgnored) {
+      var kept = [];
+      var seenK = {};
+      var ki;
+      for (ki = 0; ki < (mcs || []).length; ki++) {
+        var km = normMc(mcs[ki]);
+        if (!km || seenK[km]) continue;
+        seenK[km] = true;
+        kept.push(km);
+      }
+      mcs = kept;
+    } else {
+      mcs = uniqMcs(mcs);
+    }
     var hi;
     for (hi = 0; hi < mcs.length; hi++) hydrateFgFromCache(mcs[hi]);
     var sig = mcs
@@ -6782,6 +8384,174 @@
       bar.appendChild(buildMsgCard(msg, mc, rateAmt, idx === 0));
     });
     bar.setAttribute('data-ss-sig', sig);
+  }
+
+  var lookupMcNum = '';
+  function lookupHostMsg(mc) {
+    var root = openThreadRoot();
+    if (root && root.querySelectorAll) {
+      var wraps = root.querySelectorAll('.hwy-mc-wrap[data-hwy-mc="' + mc + '"]');
+      var wi;
+      for (wi = wraps.length - 1; wi >= 0; wi--) {
+        var msg = messageRoot(wraps[wi]);
+        if (msg) return msg;
+      }
+    }
+    return document.body;
+  }
+  function lookupPanel() {
+    return document.getElementById('ss-hwy-c411-panel');
+  }
+  function lookupResultHost() {
+    var panel = lookupPanel();
+    if (!panel) return null;
+    var host = panel.querySelector('.ss-lu-result');
+    if (host) return host;
+    var row = panel.querySelector('.ss-lu-row');
+    if (!row || !row.parentNode) return null;
+    host = el('div', 'ss-lu-result');
+    row.parentNode.insertBefore(host, row.nextSibling);
+    return host;
+  }
+  function closeMcLookup() {
+    lookupMcNum = '';
+    var leftover = document.getElementById('ss-mc-lookup-pop');
+    if (leftover && leftover.parentNode) leftover.parentNode.removeChild(leftover);
+    var panel = lookupPanel();
+    if (panel) {
+      var host = panel.querySelector('.ss-lu-result');
+      if (host && host.parentNode) host.parentNode.removeChild(host);
+      var err0 = panel.querySelector('.ss-lu-err');
+      if (err0) err0.textContent = '';
+    }
+  }
+  function fitLookupResult(card) {
+    if (!card || !card.querySelector) return;
+    var row = card.querySelector('.ss-intel-row');
+    var nameEl = card.querySelector('.ss-intel-name');
+    var phone = card.querySelector('.ss-intel-phone');
+    var share = card.querySelector('.ss-share-btn');
+    card.classList.toggle('ss-lu-share', !!share);
+    if (row && phone && !row.querySelector('.ss-lu-phone')) {
+      var sep = phone.previousElementSibling;
+      var wrap = el('span', 'ss-lu-phone');
+      if (sep && sep.classList && sep.classList.contains('ss-intel-sep')) row.insertBefore(wrap, sep);
+      else row.insertBefore(wrap, phone);
+      if (sep && sep.classList && sep.classList.contains('ss-intel-sep')) wrap.appendChild(sep);
+      wrap.appendChild(phone);
+      var mark = wrap.nextElementSibling;
+      if (!mark || !mark.classList || !mark.classList.contains('ss-phone-match')) mark = phone.nextElementSibling;
+      if (mark && mark.classList && mark.classList.contains('ss-phone-match')) wrap.appendChild(mark);
+    }
+    if (nameEl) {
+      nameEl.style.maxWidth = '100%';
+      var full = nameEl.getAttribute('data-ss-full-name') || nameEl.textContent || '';
+      nameEl.textContent = full;
+    }
+    var pills = card.querySelector('.ss-intel-pills');
+    if (pills) pills.style.zoom = '';
+    if (row) row.style.zoom = '';
+    var c411 = card.querySelector('.hwy-c411-hit');
+    var hwy = card.querySelector('.hwy-mc-hit');
+    if (c411 && hwy && c411.getBoundingClientRect().top > hwy.getBoundingClientRect().top + 4) {
+      c411.style.borderLeft = '0';
+      c411.style.paddingLeft = '0';
+      c411.style.marginLeft = '0';
+    }
+    var phoneWrap = card.querySelector('.ss-lu-phone');
+    var nameNow = card.querySelector('.ss-intel-name');
+    if (phoneWrap && nameNow) {
+      var sepNow = phoneWrap.querySelector('.ss-intel-sep');
+      var wrapped = phoneWrap.getBoundingClientRect().top > nameNow.getBoundingClientRect().top + 4;
+      if (sepNow) sepNow.style.display = wrapped ? 'none' : '';
+    }
+  }
+  function paintMcLookupBar() {
+    if (!lookupMcNum) return;
+    var body = lookupResultHost();
+    if (!body) return;
+    var msg = lookupHostMsg(lookupMcNum);
+    var bar = body.querySelector('.ss-intel-msg');
+    if (!bar) {
+      bar = el('div', 'ss-intel-msg ss-v1-host');
+      body.appendChild(bar);
+    }
+    var rate = null;
+    try {
+      if (msg && msg !== document.body) {
+        rate = rateForBarMessage(msg, senderRateMap(openThreadRoot()));
+      }
+    } catch (eRate) {}
+    fillMsgBar(bar, msg, [lookupMcNum], rate, true);
+    fitLookupResult(bar.querySelector('.ss-intel-card'));
+    if (body.firstChild !== bar) body.insertBefore(bar, body.firstChild);
+    var err = lookupPanel() && lookupPanel().querySelector('.ss-lu-err');
+    var card = bar.querySelector('.ss-intel-card');
+    if (err) {
+      if (!card) err.textContent = 'Lookup did not return a carrier card.';
+      else {
+        var st = mcStore[lookupMcNum] || {};
+        var hwy = st.hwy || {};
+        var fg = st.fg || {};
+        var hwyOk = !!(hwy && (hwy.name || hwy.assessment || hwy.id) && !hwy.error && !hwy.login);
+        if (hwy.login || (fg.login && !hwyOk)) err.textContent = 'Sign in to finish this lookup.';
+        else if (hwy.error && !hwyOk) err.textContent = 'Lookup failed. Try again.';
+        else err.textContent = '';
+      }
+    }
+    if (card && !body.querySelector('.ss-lu-clear')) {
+      var clear = el('button', 'ss-lu-clear', 'Clear');
+      clear.type = 'button';
+      clear.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeMcLookup();
+      });
+      body.appendChild(clear);
+    } else if (card) {
+      var clearNow = body.querySelector('.ss-lu-clear');
+      if (clearNow && clearNow.previousSibling !== bar) body.appendChild(clearNow);
+    }
+  }
+  function submitMcLookup(raw) {
+    var mc = normMc(raw);
+    var panel = lookupPanel();
+    var err = panel && panel.querySelector('.ss-lu-err');
+    if (!mc || mc.length < 4) {
+      if (err) err.textContent = 'Enter an MC number.';
+      return;
+    }
+    if (err) err.textContent = '';
+    lookupMcNum = mc;
+    ensureMc(mc);
+    var st = mcStore[mc];
+    if (st && st.subs && !st._ssLookupSub) {
+      st._ssLookupSub = true;
+      st.subs.push(function () {
+        if (lookupMcNum === mc) paintMcLookupBar();
+      });
+    }
+    paintMcLookupBar();
+  }
+  function openMcLookup(prefill) {
+    if (!isPanelOpen()) {
+      try {
+        openPanel();
+      } catch (eOpen) {}
+    }
+    var panel = lookupPanel();
+    var field = panel && panel.querySelector('.ss-lu-row input');
+    if (field && prefill) field.value = String(prefill);
+    if (prefill) submitMcLookup(prefill);
+    else if (field) {
+      try {
+        field.focus();
+      } catch (eF) {}
+    }
+  }
+  function ensureLookupBtn() {
+    var leftover = document.getElementById('ss-mc-lookup-btn');
+    if (leftover && leftover.parentNode) leftover.parentNode.removeChild(leftover);
   }
   // Header: pause button first (top-left), then the Highway carrier name (hwy.name = legal_name || name).
 
@@ -6830,7 +8600,7 @@
   // style): right edge = pane's right edge (minus its scrollbar), top = just under whatever sits above
   // the thread inside the pane (the toolbar row). Recomputed on resize, scroll, pane resize and repaint
   // (rAF-batched; no polling).
-  var sumGeo = { root: null, subj: null, pane: null, dy: null, right: 0, contentTop: null, needFull: false, thread: '', raf: 0, wired: false, ro: null };
+  var sumGeo = { root: null, subj: null, pane: null, dy: null, right: 0, contentTop: null, needFull: false, thread: '', raf: 0, wired: false, ro: null, freeKey: '', freeTop: null };
   function sumFindPane(root, subj) {
     var n = subj || root;
     var de = document.documentElement;
@@ -6886,16 +8656,35 @@
   }
   // Scan upward from yFrom: the highest y with nothing in [x0, x1] on any row between it and yFrom.
   function sumScanFreeTop(x0, x1, yFrom, yMin) {
+    var key =
+      Math.round(x0) +
+      ':' +
+      Math.round(x1) +
+      ':' +
+      Math.round(yFrom) +
+      ':' +
+      Math.round(yMin) +
+      ':' +
+      String(location.hash || '');
+    if (sumGeo.freeKey === key && sumGeo.freeTop != null) return sumGeo.freeTop;
     var y;
     var x;
     var last = yFrom;
     var vh = document.documentElement.clientHeight;
-    for (y = Math.min(yFrom, vh - 2); y >= Math.max(yMin, 1); y -= 3) {
-      for (x = x0; x <= x1; x += 22) {
-        if (sumPointHasContent(x, y)) return last;
+    // Coarser steps than the old 3px/22px grid: same placement band, far fewer layout hits
+    // on long threads and multi-tab Gmail.
+    for (y = Math.min(yFrom, vh - 2); y >= Math.max(yMin, 1); y -= 8) {
+      for (x = x0; x <= x1; x += 36) {
+        if (sumPointHasContent(x, y)) {
+          sumGeo.freeKey = key;
+          sumGeo.freeTop = last;
+          return last;
+        }
       }
       last = y;
     }
+    sumGeo.freeKey = key;
+    sumGeo.freeTop = last;
     return last;
   }
   // Horizontal bounds of the reading column: the widest ancestor of the subject that starts at (or left of)
@@ -6905,7 +8694,7 @@
     if (pane) {
       var p = pane.getBoundingClientRect();
       var prr = Math.min(p.left + pane.clientWidth, de.clientWidth);
-      if (prr - p.left > 300 && p.left <= sr.left + 2) return { left: p.left, right: prr };
+      if (prr - p.left > 120 && p.left <= sr.left + 2) return { left: p.left, right: prr };
     }
     var cands = [];
     var n = subj;
@@ -6945,14 +8734,31 @@
     }
     return best;
   }
+  function nmSafeFloor(level) {
+    return level === 'ss-short' || level === 'ss-min' ? 18 : 36;
+  }
   function placeSumBar(bar, root, full) {
-    if (!bar || !root || !root.isConnected) return;
+    if (!bar) return;
+    if (threadAnchorGone(root)) {
+      dropClosedThreadBars();
+      return;
+    }
     var g = sumGeo;
     var de = document.documentElement;
-    var subj = root.querySelector('h2.hP');
+    var subj = threadSubjectIn(root);
+    // A hidden or zero-size subject makes the column bounds collapse to 0, and the bar is dropped.
+    // view=lg pages can carry such a heading while the message itself is fully visible.
+    if (subj) {
+      var subjBox = subj.getBoundingClientRect();
+      if (!isShown(subj) || subjBox.width < 2 || subjBox.height < 2) subj = null;
+    }
     var tkey = sumThreadKey(root);
     if (full || g.root !== root || g.subj !== subj || g.thread !== tkey || (g.pane && !g.pane.isConnected)) {
-      if (g.root !== root || g.thread !== tkey || (g.pane && !g.pane.isConnected)) g.contentTop = null;
+      if (g.root !== root || g.thread !== tkey || (g.pane && !g.pane.isConnected)) {
+        g.contentTop = null;
+        g.freeKey = '';
+        g.freeTop = null;
+      }
       full = true;
       g.root = root;
       g.subj = subj;
@@ -6986,8 +8792,21 @@
     var col = sumColumnBounds(subj || root, de, pane);
     var rightEdge = col.right;
     var leftEdge = col.left;
+    if (pane) {
+      var paneBox = pane.getBoundingClientRect();
+      if (paneBox.width > 80) {
+        leftEdge = Math.max(leftEdge, paneBox.left);
+        rightEdge = Math.min(rightEdge, paneBox.left + pane.clientWidth);
+      }
+    }
     // Stay inside the thread root as well (1.10 aligned to it).
     if (rr.width > 300 && rr.right < rightEdge && rr.right > leftEdge + 300) rightEdge = rr.right;
+    if (isFullMessageView() && (rightEdge - leftEdge <= 120 || pr.height <= 40)) {
+      var bodyBox = (root.getBoundingClientRect && root.getBoundingClientRect()) || { top: 0, height: de.clientHeight };
+      leftEdge = 0;
+      rightEdge = de.clientWidth;
+      if (pr.height <= 40) pr = { top: bodyBox.top, left: 0, right: de.clientWidth, width: de.clientWidth, height: Math.max(bodyBox.height, de.clientHeight) };
+    }
     var ok = pr.height > 40 && rightEdge - leftEdge > 120 && !document.hidden;
     var first = bar.querySelector('.ss-intel-card');
     if (full || g.dy == null) {
@@ -7000,7 +8819,7 @@
         chipW = moreEl.offsetWidth + 3;
         if (!hadShort) bar.classList.remove('ss-short');
       }
-      var avail = Math.max(240, Math.round(rightEdge - leftEdge - 16));
+      var avail = Math.max(120, Math.round(rightEdge - leftEdge - 16));
       // The subject (first content in the thread, measured at scroll 0) limits how far down the card may reach.
       var contentTop = subj ? subj.getBoundingClientRect().top : rr.top;
       var scrolled = pane ? pane.scrollTop > 1 : (window.pageYOffset || 0) > 1;
@@ -7012,8 +8831,7 @@
       var levels = ['', 'ss-tight', 'ss-short', 'ss-min'];
       var li;
       var chosen = levels[levels.length - 1];
-      bar.style.setProperty('display', 'none', 'important');
-      bar.style.removeProperty('display');
+      bar.style.visibility = 'hidden';
       for (li = 0; li < levels.length; li++) {
         bar.classList.remove('ss-tight', 'ss-short', 'ss-tiny', 'ss-min', 'ss-thin');
         if (levels[li]) bar.classList.add(levels[li]);
@@ -7022,7 +8840,7 @@
         var need = 0;
         var cds = bar.querySelectorAll('.ss-intel-card');
         var ci;
-        var nameFloor = levels[li] === 'ss-short' ? 10 : 32;
+        var nameFloor = nmSafeFloor(levels[li]);
         for (ci = 0; ci < cds.length; ci++) {
           var nmE = cds[ci].querySelector('.ss-intel-name');
           need = Math.max(need, cds[ci].scrollWidth - Math.max(0, (nmE ? nmE.offsetWidth : 0) - nameFloor));
@@ -7034,8 +8852,13 @@
         }
       }
       if (chosen === 'ss-min' && rightEdge - leftEdge >= 560) chosen = 'ss-short';
-      bar.classList.remove('ss-tight', 'ss-short', 'ss-tiny', 'ss-min', 'ss-thin');
+      bar.classList.remove('ss-tight', 'ss-short', 'ss-tiny', 'ss-min', 'ss-thin', 'ss-sum-wrap');
       if (chosen) bar.classList.add(chosen);
+      var oneLineNeed = 0;
+      var oneCards = bar.querySelectorAll('.ss-intel-card');
+      var oc;
+      for (oc = 0; oc < oneCards.length; oc++) oneLineNeed = Math.max(oneLineNeed, oneCards[oc].scrollWidth);
+      if (oneLineNeed > avail && rightEdge - leftEdge < 900) bar.classList.add('ss-sum-wrap');
       bar.style.maxWidth = avail + 'px';
       bar.style.setProperty('--ss-bw', Math.max(160, avail - (chosen === 'ss-short' ? chipW : moreW)) + 'px');
       var h = first ? first.getBoundingClientRect().height : 22;
@@ -7043,10 +8866,10 @@
       var padRoom = Math.max(0, Math.min(14, Math.round(contentTop - pr.top - 3)));
       var w = Math.min(bar.offsetWidth || avail, avail);
       var x0 = Math.round(Math.max(leftEdge + 8, x1 - w));
-      bar.style.setProperty('display', 'none', 'important');
+      bar.style.visibility = 'hidden';
       var pagerBottom = sumPagerTextBottom(contentTop);
       var freeTop = pagerBottom != null ? pagerBottom - 1 : sumScanFreeTop(x0, x1, Math.round(pr.top) - 1, Math.round(pr.top) - 70);
-      bar.style.removeProperty('display');
+      bar.style.visibility = '';
       var placed = null;
       var pi;
       for (pi = 0; pi < 2 && !placed; pi++) {
@@ -7058,9 +8881,22 @@
       g.dy = topAbs - pr.top;
       g.right = Math.max(0, Math.round(de.clientWidth - rightEdge + 8));
     }
-    bar.style.top = Math.round((pr.top + g.dy) / BAR_ZOOM[barSizeValue()]) + 'px';
-    bar.style.right = Math.round(g.right / BAR_ZOOM[barSizeValue()]) + 'px';
-    bar.style.visibility = ok ? '' : 'hidden';
+    // Sizes already include --ss-z. Dividing by the old CSS zoom pushed the bar down and left.
+    var topPx = Math.round(pr.top + g.dy);
+    // A full-message page can compute a top at or above the viewport edge. Keep the bar pinned
+    // instead of dropping it after the body was already marked scanned.
+    if (isFullMessageView() && topPx <= 0) topPx = 9;
+    if (!ok || topPx <= 0) {
+      dropClosedThreadBars();
+      return;
+    }
+    bar.style.top = topPx + 'px';
+    bar.style.right = Math.round(g.right) + 'px';
+    if (rightEdge - leftEdge > 80) {
+      var clampW = Math.max(120, Math.round(rightEdge - leftEdge - 16));
+      bar.style.maxWidth = clampW + 'px';
+    }
+    bar.style.visibility = bar.querySelector('.ss-intel-card') ? 'visible' : 'hidden';
   }
   function scheduleSumPlace(full) {
     var g = sumGeo;
@@ -7072,7 +8908,12 @@
       var f = !!g.needFull;
       g.needFull = false;
       var bar = document.getElementById('ss-intel-bar');
-      if (bar && g.root) placeSumBar(bar, g.root, f);
+      if (!bar) return;
+      if (threadAnchorGone(g.root)) {
+        dropClosedThreadBars();
+        return;
+      }
+      placeSumBar(bar, g.root, f);
     };
     g.raf = 1;
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
@@ -7084,6 +8925,7 @@
     window.addEventListener(
       'scroll',
       function () {
+        noteScroll();
         scheduleSumPlace(false);
       },
       { capture: true, passive: true }
@@ -7194,7 +9036,11 @@
   function threadIntelBars() {
     var out = [];
     var all = document.querySelectorAll('.ss-intel-msg');
-    for (var i = 0; i < all.length; i++) if (all[i].id !== 'ss-intel-bar') out.push(all[i]);
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].id === 'ss-intel-bar') continue;
+      if (all[i].closest && all[i].closest('#ss-hwy-c411-panel, #ss-mc-lookup-pop')) continue;
+      out.push(all[i]);
+    }
     return out;
   }
   function dropThreadIntelBars() {
@@ -7204,7 +9050,7 @@
     for (var j = 0; j < hosts.length; j++) if (!hosts[j].querySelector('.ss-intel-msg')) dropNode(hosts[j]);
   }
   function clearSumBarForNav(fromClick) {
-    if (!summaryMode() || isPaused()) return;
+    if (isPaused()) return;
     var bar = document.getElementById('ss-intel-bar');
     if (!bar) {
       var tb = threadIntelBars();
@@ -7237,8 +9083,7 @@
     } catch (eRoot) {
       sumNavClearedRoot = null;
     }
-    dropNode(bar);
-    dropThreadIntelBars();
+    dropClosedThreadBars();
   }
   function sumNavBlocks(root) {
     if (!sumNavHold) return false;
@@ -7256,7 +9101,16 @@
     // The old thread is still in the DOM. Keep the bar hidden while the URL points elsewhere
     // (another thread, or the list).
     var nowHash = String(location.hash || '');
-    if (nowHash !== sumNavHold.hash) return true;
+    if (nowHash !== sumNavHold.hash) {
+      // A reused thread pane can keep the same key after the URL changes. Do not
+      // hide the bar forever: release the hold once the navigation window ends.
+      if (Date.now() - sumNavHold.t > SUM_NAV_HOLD_MS) {
+        sumNavHold = null;
+        return false;
+      }
+      setTimeout(schedulePaintBar, SUM_NAV_HOLD_MS - (Date.now() - sumNavHold.t) + 50);
+      return true;
+    }
     setTimeout(schedulePaintBar, SUM_NAV_HOLD_MS - (Date.now() - sumNavHold.t) + 50);
     // URL unchanged (row click before Gmail updates the URL, or a click that did not navigate):
     // hold briefly, then let the normal scan repaint.
@@ -7290,7 +9144,7 @@
       'click',
       function (ev) {
         try {
-          if (!summaryMode() || isPaused()) return;
+          if (isPaused()) return;
           var t = ev.target;
           if (!t || !t.closest) return;
           if (t.closest('#ss-intel-bar, #ss-hwy-c411-panel, #ss-ss-callout')) return;
@@ -7312,8 +9166,122 @@
       true
     );
   }
+  function reflowIntelToPane() {
+    var root = openThreadRoot();
+    if (!root || !root.getBoundingClientRect) return;
+    var rr = root.getBoundingClientRect();
+    var maxW = rr.width > 80 ? Math.max(120, Math.round(rr.width - 8)) : 0;
+    if (!maxW) return;
+    var bars = root.querySelectorAll('.ss-intel-msg');
+    var i;
+    for (i = 0; i < bars.length; i++) {
+      if (bars[i].id === 'ss-intel-bar') continue;
+      bars[i].style.maxWidth = maxW + 'px';
+    }
+    var hosts = root.querySelectorAll('tr.ss-intel-tr td, .ss-intel-host');
+    for (i = 0; i < hosts.length; i++) {
+      hosts[i].style.maxWidth = maxW + 'px';
+      hosts[i].removeAttribute('data-ss-w');
+    }
+    var sum = document.getElementById('ss-intel-bar');
+    if (sum) scheduleSumPlace(true);
+  }
+  function mcsFromRootText(root) {
+    var chunks = [];
+    function addText(node) {
+      if (!node || inInboxList(node) || isOffTargetSurface(node)) return;
+      var t = '';
+      try {
+        t = String(node.innerText || node.textContent || '');
+      } catch (eT) {}
+      if (t) chunks.push(t.slice(0, 8000));
+    }
+    if (!root) return [];
+    if (isFullMessageView()) addText(document.body);
+    else {
+      var bodies = root.querySelectorAll ? root.querySelectorAll('div.a3s, div.ii.gt, .iA.g6, blockquote, .gmail_quote') : [];
+      var i;
+      var harvestedLen = 0;
+      // Newest messages first so a long thread still reaches the carrier MC
+      // before the harvest budget is spent on older quoted history.
+      for (i = bodies.length - 1; i >= 0 && harvestedLen < 60000; i--) {
+        var before = chunks.length;
+        addText(bodies[i]);
+        if (chunks.length > before) harvestedLen += chunks[chunks.length - 1].length;
+      }
+      if (!chunks.length) addText(root);
+    }
+    try {
+      var frames = document.querySelectorAll('iframe');
+      for (var f = 0; f < frames.length; f++) {
+        var doc = null;
+        try {
+          doc = frames[f].contentDocument;
+        } catch (eF) {}
+        if (doc && doc.body) addText(doc.body);
+      }
+    } catch (eFr) {}
+    var hits = findMcMatchesJoined(chunks.join('\n'));
+    var out = [];
+    var seen = {};
+    for (var h = 0; h < hits.length; h++) {
+      var mc = hits[h] && hits[h].mc;
+      if (!mc || seen[mc] || shouldIgnore(mc)) continue;
+      seen[mc] = true;
+      out.push(mc);
+    }
+    return out;
+  }
+  var multiBarQueue = [];
+  var multiBarTimer = 0;
+  var multiCarrierPaint = false;
+  function paintOneMultiBar(msg, mcs, rate, root) {
+    var host = messageHeaderHost(msg);
+    if (!host) return null;
+    var bar = msg.querySelector('.ss-intel-msg');
+    if (bar && bar.id === 'ss-intel-bar') bar = null;
+    if (!bar) {
+      bar = el('div', 'ss-intel-msg ss-v1-host');
+      host.appendChild(bar);
+    } else if (bar.parentNode !== host) {
+      host.appendChild(bar);
+    }
+    fillMsgBar(bar, msg, mcs, rate);
+    bar._ssNav = { key: sumThreadKey(root), hash: String(location.hash || '') };
+    return bar;
+  }
+  function scheduleMultiBarDrain() {
+    if (multiBarTimer || !multiBarQueue.length) return;
+    multiBarTimer = setTimeout(drainMultiBars, 32);
+  }
+  function drainMultiBars() {
+    multiBarTimer = 0;
+    if (isPaused() || document.hidden) {
+      multiBarQueue = [];
+      return;
+    }
+    if (scrollBusy()) {
+      scheduleMultiBarDrain();
+      return;
+    }
+    var n = 0;
+    while (multiBarQueue.length && n < 4) {
+      var job = multiBarQueue.shift();
+      if (!job || !job.msg || !job.msg.isConnected) continue;
+      paintOneMultiBar(job.msg, job.mcs, job.rate, job.root);
+      n++;
+    }
+    if (multiBarQueue.length) scheduleMultiBarDrain();
+    else {
+      try {
+        reflowIntelToPane();
+      } catch (eMulti) {}
+    }
+  }
   function paintBar() {
+    bumpCutEpoch();
     syncModeClass();
+    multiCarrierPaint = false;
     if (isPaused()) return;
     var sumMode = summaryMode();
     if (!sumMode) dropNode(document.getElementById('ss-intel-bar'));
@@ -7323,9 +9291,10 @@
       dropThreadIntelBars();
       return;
     }
-    if (!root) {
-      dropNode(document.getElementById('ss-intel-bar'));
+    if (!root || threadAnchorGone(root)) {
+      dropClosedThreadBars();
       clearIntel(document);
+      if (lookupMcNum) paintMcLookupBar();
       return;
     }
     var msgs = threadScanMessages(root);
@@ -7345,7 +9314,7 @@
     learnMcsFromThread(root);
     unwrapCutSnippetBadges(root);
     var rateMap = senderRateMap(root);
-    var subjMcs = mcsInMessage(root.querySelector('h2.hP'), true);
+    var subjMcs = mcsInMessage(threadSubjectIn(root), true);
     var sumItems = [];
     var sumSeen = {};
     var perMsgMcs = [];
@@ -7406,32 +9375,60 @@
       sumItems = sumItems.filter(function (it) {
         return !threadCutSnippetMc(it.mc);
       });
+      if (!sumItems.length) {
+        var harvested = mcsFromRootText(root);
+        var hi;
+        for (hi = 0; hi < harvested.length; hi++) {
+          sumItems.push({
+            mc: harvested[hi],
+            msg: msgs[msgs.length - 1] || root,
+            rate: null,
+            pos: msgs[msgs.length - 1] || root,
+            pk: hi
+          });
+        }
+      }
       // 2026.50.2.8: 2+ distinct carrier MCs in this thread -> per-email bars (like "Per-email badges"),
       // no summary bar. 0 or 1 -> the single summary bar as before.
-      var multiCarrier = sumItems.length >= 2;
+      // view=lg is one original message with no per-email host. A second MC in the quoted history
+      // used to switch to a per-email bar on <body>, and the stray sweep then removed that bar.
+      var multiCarrier = sumItems.length >= 2 && !isFullMessageView();
+      multiCarrierPaint = multiCarrier;
       if (multiCarrier) {
         dropNode(document.getElementById('ss-intel-bar'));
+        var paintedMulti = 0;
+        multiBarQueue = [];
         for (var pm = 0; pm < perMsgMcs.length; pm++) {
           var pmsg = perMsgMcs[pm].msg;
           var pmcs = perMsgMcs[pm].mcs.filter(function (mc) {
             return !threadCutSnippetMc(mc);
           });
-          var phost = messageHeaderHost(pmsg);
           var pbar = pmsg.querySelector('.ss-intel-msg');
           if (pbar && pbar.id === 'ss-intel-bar') pbar = null;
-          if (!pmcs.length || !phost) {
+          if (!pmcs.length) {
             if (pbar) dropNode(pbar);
             continue;
           }
-          if (!pbar) {
-            pbar = el('div', 'ss-intel-msg ss-v1-host');
-            phost.appendChild(pbar);
-          } else if (pbar.parentNode !== phost) {
-            phost.appendChild(pbar);
+          // Off-screen messages keep an existing bar and get a new one after the visible rows.
+          if (!msgInViewport(pmsg)) {
+            if (pbar) {
+              keep.push(pbar);
+              paintedMulti++;
+            } else {
+              multiBarQueue.push({ msg: pmsg, mcs: pmcs, rate: rateForBarMessage(pmsg, rateMap), root: root });
+            }
+            continue;
           }
-          fillMsgBar(pbar, pmsg, pmcs, rateForBarMessage(pmsg, rateMap));
-          pbar._ssNav = { key: sumThreadKey(root), hash: String(location.hash || '') };
-          keep.push(pbar);
+          var painted = paintOneMultiBar(pmsg, pmcs, rateForBarMessage(pmsg, rateMap), root);
+          if (painted) {
+            keep.push(painted);
+            paintedMulti++;
+          }
+        }
+        if (multiBarQueue.length) scheduleMultiBarDrain();
+        if (!paintedMulti && !multiBarQueue.length) {
+          var fallbackBar = paintSummaryBar(root, sumItems, latestOutsideSender(root));
+          if (fallbackBar) keep.push(fallbackBar);
         }
       } else {
         var sumBar = paintSummaryBar(root, sumItems, latestOutsideSender(root));
@@ -7439,12 +9436,22 @@
       }
     }
     root.querySelectorAll('.ss-intel-msg').forEach(function (n) {
-      if (keep.indexOf(n) < 0) dropNode(n);
+      if (keep.indexOf(n) >= 0) return;
+      // A multi-carrier paint keeps bars on messages that are still in this thread,
+      // including rows that are off screen until the next visible pass.
+      if (multiCarrierPaint) {
+        var hostMsg = messageRoot(n);
+        if (hostMsg && root.contains(hostMsg)) return;
+      }
+      dropNode(n);
     });
     root.querySelectorAll('tr.ss-intel-tr, .ss-intel-host').forEach(function (n) {
       if (!n.querySelector('.ss-intel-msg')) dropNode(n);
     });
     wrapRatesInOpenThread();
+    try {
+      reflowIntelToPane();
+    } catch (eReflow) {}
   }
 
   function isSkippable(node) {
@@ -7460,6 +9467,7 @@
     var tag = eln.tagName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'INPUT') return true;
     if (eln.isContentEditable) return true;
+    if (isOffTargetSurface(eln)) return true;
     return false;
   }
 
@@ -7831,7 +9839,7 @@
   function collectTextNodes(root) {
     var all = [];
     function walk(node, isRoot) {
-      if (!node || all.length >= 400) return;
+      if (!node || all.length >= 2500) return;
       if (node.nodeType === 1) {
         var cls = node.className ? String(node.className) : '';
         if (!isRoot && SKIP_WALK.test(cls)) return;
@@ -7889,7 +9897,7 @@
     return id + '|' + len;
   }
   function processScope(root) {
-    if (!root) return;
+    if (!root || skipScanNode(root)) return;
     var hasWrap = root.querySelector && root.querySelector('.hwy-mc-wrap');
     if (hasWrap && root.getAttribute && root.getAttribute('data-ss-scanned') === '1') return;
     var memoKey = hasWrap ? '' : scanMemoKey(root);
@@ -8172,7 +10180,7 @@
   }
   function wrapRatesInScope(root) {
     if (!root || !root.querySelector) return;
-    if (inInboxList(root)) return;
+    if (skipScanNode(root)) return;
     var mc = messageMcForRates(root) || rateMcFromOwnScope(root);
     // No MC for this email or thread: leave the rate unlinked instead of borrowing a card from
     // another email on the page.
@@ -8224,12 +10232,12 @@
     if (!root || !root.querySelectorAll) return;
     var msgs = threadScanMessages(root);
     if (!msgs.length) msgs = hotMessages(root);
-    var nodes = root.querySelectorAll('div.a3s, div.ii.gt, h2.hP, .iA.g6');
+    var nodes = root.querySelectorAll('div.a3s, div.ii.gt, h2.hP, h2[data-thread-perm-id], .iA.g6');
     var i;
     var n = nodes.length;
     for (i = 0; i < n; i++) {
       var node = nodes[i];
-      if (inInboxList(node)) continue;
+      if (skipScanNode(node)) continue;
       if (!nodeInScanMessages(node, msgs) && !(node.classList && node.classList.contains('hP'))) continue;
       if (!isShown(node) && !(node.classList && node.classList.contains('hP'))) continue;
       if (node.classList && node.classList.contains('g6')) {
@@ -8284,7 +10292,7 @@
     return map;
   }
   function subjectRateAmount() {
-    var h = document.querySelector('h2.hP');
+    var h = threadSubjectEl();
     if (!h) return null;
     var hits = findRateMatches(h.textContent || '');
     return hits.length ? hits[0].n : null;
@@ -8362,8 +10370,8 @@
   function processRoot(root) {
     if (isPaused()) return;
     if (!root || !root.querySelectorAll) return;
-    var subj = root.querySelector('h2.hP');
-    if (subj) {
+    var subj = threadSubjectIn(root);
+    if (subj && !skipScanNode(subj)) {
       processScope(subj);
       wrapRatesInScope(subj);
     }
@@ -8396,12 +10404,14 @@
       });
     } catch (eKeep) {}
     Object.keys(mcStore).forEach(function (mc) {
-      if (keep[mc] || inflight[mc] || c411Inflight[mc] || hwyExtrasInflight[mc]) return;
+      if (keep[mc] || inflight[mc] || c411Inflight[mc] || hwyExtrasInflight[mc] || mc === lookupMcNum) return;
       delete mcStore[mc];
     });
   }
   function unwrapToText(node) {
     if (!node || !node.parentNode) return;
+    // Compose and .gmail_signature are left exactly as Gmail and the signature wrote them.
+    if (inComposeOrSignature(node)) return;
     var txt = '';
     var link = node.querySelector && node.querySelector('.hwy-mc-link');
     txt = (link && link.textContent) || node.textContent || '';
@@ -8423,9 +10433,14 @@
     } catch (eCo) {}
     dropNode(document.getElementById('ss-intel-bar'));
     clearIntel(document);
-    document.querySelectorAll('mark.ss-eq-hi').forEach(unwrapToText);
-    document.querySelectorAll('.ss-rate-wrap').forEach(unwrapToText);
+    document.querySelectorAll('mark.ss-eq-hi').forEach(function (n) {
+      if (!inComposeOrSignature(n)) unwrapToText(n);
+    });
+    document.querySelectorAll('.ss-rate-wrap').forEach(function (n) {
+      if (!inComposeOrSignature(n)) unwrapToText(n);
+    });
     document.querySelectorAll('.hwy-mc-wrap').forEach(function (w) {
+      if (inComposeOrSignature(w)) return;
       try {
         stripChips(w);
       } catch (eStrip) {}
@@ -8499,6 +10514,7 @@
   function scanNow() {
     if (scanning) return;
     scanning = true;
+    bumpCutEpoch();
     try {
       obs.disconnect();
       if (isPaused()) {
@@ -8506,18 +10522,23 @@
         injectSettingsBtn();
         return;
       }
+      watchFullMessageFrames();
       var root = openThreadRoot();
-      if (root) {
+      if (root && !threadAnchorGone(root)) {
         processRoot(root);
         applyUiMode();
         pruneIdleMc(root);
       } else {
-        dropNode(document.getElementById('ss-intel-bar'));
+        dropClosedThreadBars();
         clearIntel(document);
         pruneIdleMc(null);
+        if (lookupMcNum) paintMcLookupBar();
       }
       injectSettingsBtn();
       maybeShowCallout();
+      try {
+        sweepStrayUi();
+      } catch (eSweep2) {}
     } catch (e) {
     } finally {
       scanning = false;
@@ -8552,6 +10573,31 @@
     schedIdle = false;
     scheduled = false;
   }
+  var lastScrollAt = 0;
+  var scrollFlush = 0;
+  var scrollScanNeeded = false;
+  var SCROLL_QUIET_MS = 640;
+  function scrollBusy() {
+    return Date.now() - lastScrollAt < SCROLL_QUIET_MS;
+  }
+  function noteScroll() {
+    lastScrollAt = Date.now();
+    viewStamp++;
+    scrollScanNeeded = true;
+    if (scrollFlush) return;
+    scrollFlush = setTimeout(function flushScroll() {
+      scrollFlush = 0;
+      if (scrollBusy()) {
+        scrollFlush = setTimeout(flushScroll, SCROLL_QUIET_MS - (Date.now() - lastScrollAt) + 20);
+        return;
+      }
+      if (!scrollScanNeeded || isPaused() || document.hidden) return;
+      scrollScanNeeded = false;
+      schedule();
+      scheduleIdleDrain();
+      schedulePaintBar();
+    }, SCROLL_QUIET_MS + 20);
+  }
   function schedule() {
     if (isPaused()) {
       injectSettingsBtn();
@@ -8562,6 +10608,10 @@
     var kick = function () {
       scheduled = false;
       schedHandle = 0;
+      if (scrollBusy()) {
+        scrollScanNeeded = true;
+        return;
+      }
       scanNow();
     };
     if (typeof requestIdleCallback === 'function') {
@@ -8862,6 +10912,19 @@
         row.appendChild(grip);
         row.appendChild(box);
         row.appendChild(name);
+        if (which === 'c411' && item.id === 'fg') {
+          row.className += ' ss-has-extra';
+          var ageExtra = el('div', 'ss-set-extra');
+          ageExtra.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+          });
+          ageExtra.addEventListener('mousedown', function (ev) {
+            ev.stopPropagation();
+          });
+          ageExtra.appendChild(labNum('Red Active under', makeNum(s.thresh.authAgeYears, 'authAgeYears', 1, 'any')));
+          ageExtra.appendChild(document.createTextNode('years'));
+          row.appendChild(ageExtra);
+        }
         if (which === 'hwy' && (item.id === 'units' || item.id === 'cargo' || item.id === 'safety')) {
           row.className += ' ss-has-extra';
           var extra = el('div', 'ss-set-extra');
@@ -8973,6 +11036,52 @@
       r2.appendChild(el('span', 'cs-lbl', 'Bar size'));
       r2.appendChild(segSwitch([[1, 'S'], [2, 'M'], [3, 'L']], barSizeValue(), setBarSize));
       quickSec.appendChild(r2);
+      var shareRow = el('div', 'cs-r cs-r2');
+      shareRow.setAttribute('data-ss-q', 'copy image share');
+      shareRow.appendChild(el('span', 'cs-lbl', 'Copy image'));
+      shareRow.appendChild(
+        segSwitch(
+          [[0, 'Off'], [1, 'On']],
+          s.shareIcon === true ? 1 : 0,
+          function (v) {
+            var next = loadSettings();
+            next.shareIcon = Number(v) === 1;
+            saveSettings(next);
+            try {
+              renderPanelLists();
+            } catch (eSh) {}
+          }
+        )
+      );
+      quickSec.appendChild(shareRow);
+      var lu = el('div', 'ss-lu-row');
+      var luIn = document.createElement('input');
+      luIn.type = 'text';
+      luIn.placeholder = 'Input MC number';
+      luIn.setAttribute('aria-label', 'Input MC number');
+      var luGo = el('button', '', 'Look up');
+      luGo.type = 'button';
+      function runLu(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openMcLookup(luIn.value);
+      }
+      luGo.addEventListener('click', runLu);
+      luIn.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') runLu(ev);
+      });
+      lu.appendChild(luIn);
+      lu.appendChild(luGo);
+      quickSec.appendChild(lu);
+      var luErr = el('div', 'ss-lu-err');
+      quickSec.appendChild(luErr);
+      if (lookupMcNum) paintMcLookupBar();
+      if (q) {
+        Array.prototype.forEach.call(quickSec.children, function (node) {
+          var hay = String(node.getAttribute('data-ss-q') || node.textContent || '').toLowerCase();
+          if (hay.indexOf(q) < 0) node.style.display = 'none';
+        });
+      }
     }
     var uiHost = panelEl._uiList || panelEl.querySelector('#ss-set-ui');
     if (uiHost) {
@@ -8986,7 +11095,7 @@
       range.type = 'range';
       range.className = 'ss-set-range';
       range.min = '10';
-      range.max = '80';
+      range.max = '90';
       range.step = '1';
       range.value = String(clampMsgDepth(s.msgDepth));
       range.setAttribute('aria-label', 'How many of the newest messages to check');
@@ -9016,7 +11125,7 @@
         el(
           'p',
           'ss-set-hint',
-          'Checks this many of the newest messages. 10 to 80. A message you open further up the thread is still checked.'
+          'Checks this many of the newest messages. 10 to 90. A message you open further up the thread is still checked.'
         )
       );
     }
@@ -9520,18 +11629,40 @@
     var co = document.getElementById('ss-ss-callout');
     if (co) placeSsCallout(co);
   }
+  var settingsBtnRetry = 0;
+  var settingsBtnTries = 0;
+  function scheduleSettingsBtnRetry() {
+    if (settingsBtnRetry || settingsBtnTries >= 24) return;
+    if (document.getElementById('ss-hwy-c411-set-btn')) return;
+    settingsBtnRetry = setTimeout(function () {
+      settingsBtnRetry = 0;
+      settingsBtnTries += 1;
+      try {
+        injectSettingsBtn();
+      } catch (eSet) {}
+      if (!document.getElementById('ss-hwy-c411-set-btn')) {
+        scheduleSettingsBtnRetry();
+      }
+    }, 350);
+  }
   function injectSettingsBtn() {
     bindSettingsClicks();
     var existing = document.getElementById('ss-hwy-c411-set-wrap');
     if (existing && existing.isConnected && existing.querySelector('img.ss-set-icon')) {
       var existImg = existing.querySelector('img.ss-set-icon');
       if (existImg && existImg.src !== SET_LOGO) existImg.src = SET_LOGO;
+      try {
+        ensureLookupBtn();
+      } catch (eLu0) {}
       syncMcBadge();
       pinOpenCallout();
       return true;
     }
     var slot = findSettingsSlot();
-    if (!slot || !slot.parent || !slot.before) return false;
+    if (!slot || !slot.parent || !slot.before) {
+      scheduleSettingsBtnRetry();
+      return false;
+    }
     var wrap = document.getElementById('ss-hwy-c411-set-wrap');
     if (
       wrap &&
@@ -9575,6 +11706,9 @@
     btn.appendChild(logo);
     wrap.appendChild(btn);
     slot.parent.insertBefore(wrap, slot.before);
+    try {
+      ensureLookupBtn();
+    } catch (eLu) {}
     syncMcBadge();
     pinOpenCallout();
     return !wrap.contains(slot.before);
@@ -9683,12 +11817,14 @@
       id === 'ss-hwy-c411-set-wrap' ||
       id === 'ss-hwy-c411-set-btn' ||
       id === 'ss-hwy-c411-panel' ||
-      id === 'ss-ss-callout'
+      id === 'ss-ss-callout' ||
+      id === 'ss-mc-lookup-pop' ||
+      id === 'ss-mc-lookup-btn'
     ) {
       return true;
     }
     var cls = n.className ? String(n.className) : '';
-    return /(hwy-mc-wrap|ss-rate-wrap|ss-intel-msg|ss-intel-host|ss-intel-tr|ss-intel-card|ss-fast-tip|ss-eq-hi)/.test(
+    return /(hwy-mc-wrap|ss-rate-wrap|ss-intel-msg|ss-intel-host|ss-intel-tr|ss-intel-card|ss-fast-tip|ss-eq-hi|ss-lu-)/.test(
       cls
     );
   }
@@ -9701,9 +11837,10 @@
     if (n.nodeType !== 1) return false;
     if (isOurUiNode(n)) return false;
     if (n.closest && n.closest('tr.zA')) return false;
-    if (n.matches && n.matches('.h7, .adn, div.kv, div.a3s, h2.hP')) return true;
-    if (n.querySelector && n.querySelector('.h7, .adn, div.kv, div.a3s, h2.hP')) return true;
-    if (n.childElementCount > 12) return true;
+    if (n.nodeType === 1 && isOffTargetSurface(n)) return false;
+    if (n.nodeType === 1 && (n.id === 'ss-dat-rates' || n.id === 'ss-dat-rates-btn' || (n.closest && n.closest('#ss-dat-rates, #ss-dat-rates-btn')))) return false;
+    if (n.matches && n.matches('.h7, .adn, .gs, div.kv, div.a3s, h2.hP, [data-legacy-message-id]')) return true;
+    if (n.querySelector && n.querySelector('.h7, .adn, .gs, div.kv, div.a3s, h2.hP, [data-legacy-message-id]')) return true;
     var s = textCap(n, 500);
     return /MC/i.test(s) || /\$\s*\d/.test(s) || /\d(?:\.\d{1,2})?\s*[kK]\b/.test(s);
   }
@@ -9735,8 +11872,31 @@
       var tgt = m.target;
       if (tgt && tgt.nodeType === 3) tgt = tgt.parentElement;
       if (tgt && tgt.isContentEditable) continue;
-      if (tgt && tgt.closest && tgt.closest('.hwy-mc-wrap, .ss-rate-wrap, .ss-intel-msg, .ss-intel-host, tr.ss-intel-tr, #ss-intel-bar, #ss-hwy-c411-panel, #ss-hwy-c411-set-wrap, #ss-ss-callout, .ss-fast-tip, mark.ss-eq-hi')) {
+      if (tgt && tgt.closest && tgt.closest('.hwy-mc-wrap, .ss-rate-wrap, .ss-intel-msg, .ss-intel-host, tr.ss-intel-tr, #ss-intel-bar, #ss-hwy-c411-panel, #ss-hwy-c411-set-wrap, #ss-ss-callout, #ss-mc-lookup-pop, #ss-mc-lookup-btn, .ss-fast-tip, mark.ss-eq-hi, #ss-dat-rates, #ss-dat-rates-btn, a[data-ss-load]')) {
         continue;
+      }
+      if (mutationMayCloseThread(m)) {
+        var closeRoot = sumGeo && sumGeo.root;
+        if (closeRoot && threadRootHidden(closeRoot)) {
+          dropClosedThreadBars();
+          return;
+        }
+        if (m.type !== 'attributes' && dropBarIfThreadClosed()) return;
+      }
+      if (m.addedNodes) {
+        for (j = 0; j < m.addedNodes.length; j++) {
+          var addedFrame = m.addedNodes[j];
+          if (addedFrame && addedFrame.nodeType === 1 && (addedFrame.tagName === 'IFRAME' || (addedFrame.querySelector && addedFrame.querySelector('iframe')))) {
+            watchFullMessageFrames();
+            kickScan();
+            return;
+          }
+        }
+      }
+      if (tgt && isOffTargetSurface(tgt)) continue;
+      if (scrollBusy()) {
+        scrollScanNeeded = true;
+        return;
       }
       if (m.type === 'attributes') {
         if (m.attributeName === 'class' && classExpandChanged(m.oldValue, tgt && tgt.className)) {
@@ -9748,19 +11908,35 @@
           return;
         }
         if (m.attributeName === 'aria-hidden') {
-          schedule();
-          return;
+          if (
+            tgt &&
+            tgt.closest &&
+            tgt.closest('.adn, .gs, .h7, div.kv, [data-legacy-message-id], div.a3s')
+          ) {
+            schedule();
+            return;
+          }
+          continue;
         }
         continue;
       }
       if (m.addedNodes) {
         for (j = 0; j < m.addedNodes.length; j++) {
           var n = m.addedNodes[j];
-          if (isOurUiNode(n)) continue;
+          if (isOurUiNode(n)) {
+            if (n.nodeType === 1 && n.id !== 'ss-intel-bar' && !isIntendedMailSurface(n)) {
+              try {
+                sweepStrayUi();
+              } catch (eSw) {}
+            }
+            continue;
+          }
+          if (n.nodeType === 1 && n.closest && (n.id === 'ss-dat-rates' || n.id === 'ss-dat-rates-btn' || n.closest('#ss-dat-rates, #ss-dat-rates-btn, a[data-ss-load]'))) continue;
+          if (n.nodeType === 1 && isOffTargetSurface(n)) continue;
           if (
             n.nodeType === 1 &&
             n.matches &&
-            n.matches('.h7, .adn, div.a3s, div.ii.gt, div.kv, .kQ')
+            n.matches('.h7, .adn, .gs, div.a3s, div.ii.gt, div.kv, .kQ, [data-legacy-message-id]')
           ) {
             kickExpandScan();
             return;
@@ -9771,7 +11947,11 @@
             var hostMsg =
               hostEl &&
               hostEl.closest &&
-              (hostEl.closest('.h7') || hostEl.closest('div.kv') || hostEl.closest('.adn'));
+              (hostEl.closest('.h7') ||
+                hostEl.closest('div.kv') ||
+                hostEl.closest('.adn') ||
+                hostEl.closest('.gs') ||
+                hostEl.closest('[data-legacy-message-id]'));
             if (scanRoot && hostMsg && !nodeInScanMessages(hostMsg, hotMessages(scanRoot))) {
               if (hostMsg.removeAttribute) hostMsg.removeAttribute('data-ss-scanned');
               enqueueIdleMsg(hostMsg);
@@ -9792,11 +11972,47 @@
       }
     }
   });
+  var strayObs = null;
+  function armStrayWatch() {
+    if (strayObs || !document.body || document.hidden) return;
+    strayObs = new MutationObserver(function (muts) {
+      var i;
+      var j;
+      for (i = 0; i < muts.length; i++) {
+        var added = muts[i].addedNodes;
+        if (!added) continue;
+        for (j = 0; j < added.length; j++) {
+          var n = added[j];
+          if (!n || n.nodeType !== 1) continue;
+          if (!isOurUiNode(n) && !(n.querySelector && n.querySelector('.hwy-mc-wrap, .ss-intel-card, .ss-rate-wrap'))) continue;
+          if (n.id === 'ss-intel-bar' || (n.closest && n.closest('#ss-intel-bar, #ss-hwy-c411-panel, #ss-hwy-c411-set-wrap'))) continue;
+          if (!isIntendedMailSurface(n)) {
+            try {
+              sweepStrayUi();
+            } catch (eSw2) {}
+            return;
+          }
+        }
+      }
+    });
+    strayObs.observe(document.body, { childList: true, subtree: true });
+  }
+  function disarmStrayWatch() {
+    if (!strayObs) return;
+    try {
+      strayObs.disconnect();
+    } catch (eDs) {}
+    strayObs = null;
+  }
   function armObserver() {
     try {
       obs.disconnect();
     } catch (e) {}
-    if (document.hidden) return;
+    if (document.hidden) {
+      disarmStrayWatch();
+      return;
+    }
+    armStrayWatch();
     if (isPaused()) {
       var wrap = document.getElementById('ss-hwy-c411-set-wrap');
       var host =
@@ -9812,12 +12028,14 @@
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'aria-expanded', 'aria-hidden'],
+      attributeFilter: ['class', 'style', 'hidden', 'aria-expanded', 'aria-hidden'],
       attributeOldValue: true
     };
     if (thread) {
       obs.observe(thread, threadOpts);
-      if (main && main !== thread) obs.observe(main, { childList: true, subtree: false });
+      var pane = (thread.closest && thread.closest('.nH.bkK')) || main;
+      if (pane && pane !== thread) obs.observe(pane, threadOpts);
+      else if (main && main !== thread) obs.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'] });
       return;
     }
     if (main) obs.observe(main, { childList: true, subtree: true });
@@ -9899,6 +12117,10 @@
       if (isPaused()) return;
       var c = document.getElementById('ss-ss-callout');
       if (c) placeSsCallout(c);
+      try {
+        reflowIntelToPane();
+      } catch (eRf) {}
+      schedulePaintBar();
     });
     if (isPaused()) {
       injectSettingsBtn();
@@ -9907,6 +12129,14 @@
       scanNow();
       armObserver();
     }
+    scheduleSettingsBtnRetry();
+    window.addEventListener(
+      'scroll',
+      function () {
+        noteScroll();
+      },
+      { capture: true, passive: true }
+    );
     window.addEventListener('hashchange', kickScan);
     window.addEventListener('popstate', kickScan);
     document.addEventListener(
@@ -9923,12 +12153,23 @@
       true
     );
     document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && lookupMcNum) {
+        closeMcLookup();
+        return;
+      }
       if (ev.key === 'Escape' && panelEl) closePanel();
     });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
         persistCaches();
         obs.disconnect();
+        disarmStrayWatch();
+        cancelIdleDrain();
+        cancelPaintBar();
+        if (c411PaintTimer) {
+          clearInterval(c411PaintTimer);
+          c411PaintTimer = 0;
+        }
         return;
       }
       if (isPaused()) {
