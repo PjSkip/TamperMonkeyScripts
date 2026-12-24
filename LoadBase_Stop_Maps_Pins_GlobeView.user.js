@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         LoadBase Stop Maps Pins + Globe View
 // @namespace    ShipSierra-Scripts
-// @version      2026.52.3.7
-// @description  Maps pins, miles/ETA/arrival, Alvys load# links, Globe View, Rain Viewer radar, Cloud View, vehicle speed, US timezone lines.
+// @version      2026.52.4.0
+// @description  Maps pins, local arrival time, miles, idle time, Alvys load# links, Globe View, Rain Viewer radar, Cloud View, vehicle speed, US timezone lines.
 // @author       Ivan Karpenko
 // @match        https://app.loadbase.com/*
 // @grant        none
@@ -21,7 +21,7 @@
 (function () {
   "use strict";
   if (window.__lbBuild) return;
-  window.__lbBuild = "2026.52.3.6";
+  window.__lbBuild = "2026.52.4.0";
 
   const TICK_MS = 5_000;
   const SYNC_GAP_MS = 120;
@@ -59,11 +59,13 @@
     .ss-maps-pin svg { width:18px; height:18px; display:block; pointer-events:none; }
     .ss-miles-to-delivery { margin:6px 0 4px; padding:8px 10px; border-radius:10px; color:#334155;
       font-size:13px; line-height:1.35; border:1px solid rgba(100,140,190,.35);
-      border-left:3px solid #3b82f6; background:rgba(239,246,255,.9); }
+      background:rgba(239,246,255,.9); }
     .ss-miles-to-delivery p { margin:0; }
     .ss-miles-to-delivery p.ss-main { font-size:15px; font-weight:600; color:#0f172a; }
     .ss-miles-to-delivery p.ss-fresh { color:#15803d; font-weight:600; }
     .ss-miles-to-delivery p.ss-stale { color:#76828f; }
+    .ss-miles-to-delivery p.ss-small { font-size:11px; color:#76828f; }
+    .ss-miles-to-delivery p[title] { cursor:help; }
     .ss-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:2px;
       font-size:9px; font-weight:700; letter-spacing:.05em; color:#6b8aad; white-space:nowrap; }
     .ss-head button { padding:2px 8px; border:0; border-radius:99px; cursor:pointer; font-size:11px; font-weight:600;
@@ -80,6 +82,14 @@
       background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:transform .15s; }
     .ss-row button[aria-checked=true] { background:#3b82f6; }
     .ss-row button[aria-checked=true]::after { transform:translateX(13px); }
+    #ss-weather { display:flex; }
+    #ss-weather button { width:32px; height:32px; padding:0; border:0; border-radius:99px; cursor:pointer; background:none;
+      display:grid; place-items:center; color:#626d7a; transition:background .2s, color .2s; }
+    #ss-weather button:hover { color:#3f4955; }
+    #ss-weather svg { width:22px; height:22px; pointer-events:none; }
+    #ss-weather path + path { stroke:currentColor; transition:stroke .2s; }
+    #ss-weather button[aria-pressed=true] { color:#fff; background:linear-gradient(#8796ab,#62728a); }
+    #ss-weather button[aria-pressed=true] path + path { stroke:#6fd3ff; }
     #ss-credit { position:absolute; left:8px; bottom:28px; z-index:6; padding:2px 6px; border-radius:4px;
       font:11px/1.2 Helvetica,Arial,sans-serif; color:#fff; background:rgba(15,23,42,.55); pointer-events:none; }
     .ss-square { position:relative; width:256px; height:256px; pointer-events:none; }
@@ -152,6 +162,7 @@
 
   const newLoad = (id) => ({
     id, item: null, reached: new Set(), target: null, askedAt: 0, busy: false, list: null, listAt: 0, fixes: [], seenAt: 0, quickTries: 0, quickTimer: 0, measured: false, speed: lastSpeeds.get(id) || null,
+    still: null, driveFrom: 0, droveAt: 0,
     route: null, routing: false,
   });
 
@@ -220,6 +231,9 @@
     return mk ? markerLL(mk) : null;
   }
 
+  const STILL_MILES = 0.1; // parked GPS wanders, but not this far
+  const YARD_MILES = 0.25; // moving around a yard is still the same stop
+
   // LoadBase sends no speed for real drivers, so it is measured between GPS positions.
   // Only a changed position counts as a new fix. "seenAt" is the latest report of any kind.
   function recordFix(me) {
@@ -229,12 +243,15 @@
     const t = Date.parse(me.item.last_updated || "");
     if (!ll || !t || t <= me.seenAt) return;
     me.seenAt = t;
+    if (!me.still || milesBetween(me.still, ll) > STILL_MILES) me.still = { ...ll, t };
     const last = me.fixes.at(-1);
     if (!last || milesBetween(last, ll) > 0.003) me.fixes = [...me.fixes, { ...ll, t }].slice(-20);
     const demo = Number(me.item.demo?.speed_mph ?? NaN); // only LoadBase's demo loads have it
     const [mph, sure] = demo >= 0 && demo <= 90 ? [demo, true] : measureMph(me);
     me.measured = sure;
     if (mph == null) return; // keep showing the last number
+    me.driveFrom = mph >= 15 ? me.driveFrom || t : 0;
+    if (isDriving(me)) me.droveAt = t;
     me.speed = { mph: mph < 4 ? 0 : Math.round(mph / 5) * 5, at: Date.now() };
     lastSpeeds.set(me.id, me.speed);
   }
@@ -253,11 +270,76 @@
     return mph <= 90 ? [mph, age(from) >= 8_000] : [null, false];
   }
 
+  // Steady speed for 20 seconds. A single GPS jump does not count as driving off.
+  const isDriving = (me) => !!me.driveFrom && me.seenAt - me.driveFrom >= 20_000;
+
+  // When the truck stopped moving, or null while it is driving. LoadBase logs every place it
+  // sat ("idles", in UTC), which survives a page refresh. It splits one visit when the truck
+  // crosses the yard, so neighbors are joined. The first minutes come from our own readings.
+  function idleSince() {
+    const { item, still, seenAt, droveAt } = load;
+    if (!still || isDriving(load)) return null;
+    let since = still.t;
+    let until = seenAt;
+    const utc = (text) => Date.parse(String(text).replace(" ", "T").replace(/Z?$/, "Z"));
+    const sat = (item.idles || [])
+      .map((i) => ({ ll: parseLL(i.latitude, i.longitude), from: utc(i.start_date), to: utc(i.end_date) }))
+      .filter((i) => i.ll && i.from && i.to > droveAt)
+      .sort((a, b) => b.to - a.to);
+    for (const { ll, from, to } of sat) {
+      if (milesBetween(still, ll) > YARD_MILES || until - to > 10 * 60_000) break;
+      since = Math.min(since, from);
+      until = from;
+    }
+    return seenAt - since >= 2 * 60_000 ? since : null;
+  }
+
+  function shortTime(ms) {
+    const mins = Math.max(1, Math.round(ms / 60_000));
+    const [d, h, m] = [Math.floor(mins / 1440), Math.floor(mins / 60) % 24, mins % 60];
+    return [d && d + (d === 1 ? " day" : " days"), h && h + " hr", !d && m && m + " min"].filter(Boolean).join(" ");
+  }
+
   function speedLine() {
-    const label = "\u{1F69A} Vehicle Speed: ";
-    if (!load.speed) return [label + "Calibrating", ""];
+    const truck = "\u{1F69A} ";
+    const since = idleSince();
+    if (since) {
+      const quiet = Date.now() - load.seenAt > 2 * 60_000;
+      return { text: truck + "Idle " + shortTime(load.seenAt - since), look: quiet ? "ss-stale" : "" };
+    }
+    if (!load.speed) return { text: truck + "Vehicle Speed: Calibrating" };
     const fresh = Date.now() - load.speed.at <= 30_000;
-    return [label + load.speed.mph + " mph", fresh ? "ss-fresh" : "ss-stale"];
+    return { text: truck + "Vehicle Speed: " + load.speed.mph + " mph", look: fresh ? "ss-fresh" : "ss-stale" };
+  }
+
+  // ---------------------------------------------------------------- Local arrival time
+
+  // LoadBase does not say which time zone a stop is in, so each stop's zone is looked up once.
+  const stopZones = new Map(); // "lat,lng" -> { zone, at }. No zone means the lookup failed.
+
+  function zoneOf(ll) {
+    const key = ll.lat.toFixed(2) + "," + ll.lng.toFixed(2);
+    const known = stopZones.get(key);
+    if (!known || (known.zone === null && Date.now() - known.at > 5 * 60_000)) {
+      stopZones.set(key, { zone: known ? null : undefined, at: Date.now() });
+      const [lat, lng] = key.split(",");
+      getJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&timezone=auto`, {
+        signal: AbortSignal.timeout(5000), referrerPolicy: "no-referrer",
+      }).then((reply) => {
+        stopZones.set(key, { zone: (reply && reply.timezone) || null, at: Date.now() });
+        queueSync();
+      });
+    }
+    return stopZones.get(key).zone; // undefined while the first lookup is running
+  }
+
+  // Without a zone this falls back to the time on this computer, labeled as such.
+  function clock(ms, timeZone) {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: timeZone || undefined, month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+    }).formatToParts(ms);
+    const get = (type) => parts.find((p) => p.type === type).value;
+    return { date: get("month") + "/" + get("day"), time: `${get("hour")}:${get("minute")} ${get("dayPeriod")} ${get("timeZoneName")}` };
   }
 
   // Asks for a new route when the stop changes, or the truck has moved a mile.
@@ -349,30 +431,38 @@
     if (pin.href !== href) pin.href = href;
   }
 
-  function etaLines(route) {
-    if (!route) return ["Calculating distance..."];
-    if (route.miles == null) return ["Distance unavailable"];
-    const mins = Math.max(1, Math.ceil(route.seconds / 60));
-    const unit = (n, word) => (n ? `${n} ${word}${n === 1 ? "" : "s"}` : "");
-    const when = new Date(Date.now() + route.seconds * 1000);
-    const pad = (n) => String(n).padStart(2, "0");
-    const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
-      .formatToParts(when).find((p) => p.type === "timeZoneName").value;
-    return [
-      `${route.miles.toLocaleString()} mile${route.miles === 1 ? "" : "s"} remaining`,
-      "ETA " + [unit(Math.floor(mins / 60), "hour"), unit(mins % 60, "minute")].filter(Boolean).join(" "),
-      `Arrival: ${when.getMonth() + 1}/${when.getDate()} @ ${pad(when.getHours())}:${pad(when.getMinutes())} ${zone}`,
-    ];
+  const TRUCK_MPH = 50; // a realistic average, with fuel and short stops
+
+  const milesText = (route) => `${route.miles.toLocaleString()} mile${route.miles === 1 ? "" : "s"}`;
+
+  function etaLines(route, zone) {
+    if (!route || (route.miles != null && zone === undefined)) return [{ text: "Calculating distance...", look: "ss-main" }];
+    if (route.miles == null) return [{ text: "Distance unavailable", look: "ss-main" }];
+    const now = Date.now();
+    const there = clock(now + route.seconds * 1000, zone);
+    const here = clock(now + route.seconds * 1000);
+    const lines = [{ text: `Arrives ${there.date}, ${there.time}`, look: "ss-main" }];
+    if (here.time !== there.time) {
+      lines.push({ text: (here.date === there.date ? "" : here.date + ", ") + here.time + " your time", look: "ss-small" });
+    }
+    lines.push({ text: `${milesText(route)} left \u00B7 ${shortTime(route.seconds * 1000)} nonstop` });
+    const slow = (route.miles / TRUCK_MPH) * 3600;
+    if (slow > route.seconds) {
+      const truck = clock(now + slow * 1000, zone);
+      lines.push({ text: `Truck ETA: ${truck.date}, ${truck.time}`, look: "ss-stale", hint: `Based on a ${TRUCK_MPH} mph average` });
+    }
+    return lines;
   }
 
   const place = (addr) => [addr.city, addr.state].filter(Boolean).join(", ");
 
   // Miles and ETA to the next stop, or where the truck is once every stop is done.
   function progressLines() {
-    const { stop, finished, away } = load.target;
-    if (!finished) return etaLines(load.route);
+    const { stop, finished, away, zone } = load.target;
+    if (!finished) return etaLines(load.route, zone);
     const name = place(stop) || "the last stop";
-    return [away <= REACHED_MILES ? "At " + name : `About ${away.toFixed(away < 10 ? 1 : 0)} miles from ${name}`];
+    const text = away <= REACHED_MILES ? "At " + name : `About ${away.toFixed(away < 10 ? 1 : 0)} miles from ${name}`;
+    return [{ text, look: "ss-main" }];
   }
 
   // LoadBase spells the truck's state out ("Texas") but abbreviates it for stops.
@@ -380,28 +470,70 @@
     "Alabama AL,Alaska AK,Arizona AZ,Arkansas AR,California CA,Colorado CO,Connecticut CT,Delaware DE,District of Columbia DC,Florida FL,Georgia GA,Hawaii HI,Idaho ID,Illinois IL,Indiana IN,Iowa IA,Kansas KS,Kentucky KY,Louisiana LA,Maine ME,Maryland MD,Massachusetts MA,Michigan MI,Minnesota MN,Mississippi MS,Missouri MO,Montana MT,Nebraska NE,Nevada NV,New Hampshire NH,New Jersey NJ,New Mexico NM,New York NY,North Carolina NC,North Dakota ND,Ohio OH,Oklahoma OK,Oregon OR,Pennsylvania PA,Rhode Island RI,South Carolina SC,South Dakota SD,Tennessee TN,Texas TX,Utah UT,Vermont VT,Virginia VA,Washington WA,West Virginia WV,Wisconsin WI,Wyoming WY"
   ).split(",").map((s) => [s.slice(0, -3), s.slice(-2)]));
 
-  // Ready to paste to a customer. Leaves out speed, which is only an estimate.
-  function updateText() {
+  const isDropOff = (stop) => /drop|deliver/i.test(stop.name || "") || Number(stop.stop_type_id) === 2;
+
+  // "Irving, TX (2 pickups) and Grapevine, TX to Manor, TX"
+  function laneText(stops) {
+    const side = (list, word) => {
+      const counts = new Map();
+      list.forEach((s) => place(s.address) && counts.set(place(s.address), (counts.get(place(s.address)) || 0) + 1));
+      const names = [...counts].map(([name, n]) => (n > 1 ? `${name} (${n} ${word})` : name));
+      return names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0];
+    };
+    const known = stops.filter((s) => s && s.address);
+    const from = side(known.filter((s) => !isDropOff(s)), "pickups");
+    const to = side(known.filter(isDropOff), "deliveries");
+    return from && to ? `${from} to ${to}` : "";
+  }
+
+  // The update for a customer, as [label, words, link]. Leaves out our own load number and
+  // the truck's speed, which is only an estimate.
+  function updateLines() {
     const at = (load.item && load.item.trackee_address) || {};
     const here = [at.street, at.city, STATES[at.state] || at.state].filter(Boolean).join(", ");
-    const { stop, finished } = load.target;
-    const number = $("[data-ss-load]")?.dataset.ssLoad;
-    const lines = [
-      number && "Load " + number,
-      here && "Current location: " + here,
-      !finished && place(stop) && "Next stop: " + place(stop),
-      ...(finished ? [] : progressLines()),
-    ];
-    // The same public page that LoadBase's Share Location button copies.
-    const link = "Tracking link: https://loadbase.com/tracking/" + encodeURIComponent(load.id);
-    return lines.filter(Boolean).join("\n") + "\n\n" + link;
+    const truck = driverLL();
+    const { stop, finished, zone, parkedAt } = load.target;
+    const route = !finished && load.route && load.route.miles != null ? load.route : null;
+    const status = parkedAt && `At ${isDropOff(parkedAt) ? "delivery" : "pickup"} in ${place(parkedAt.address)}`;
+    const eta = route && clock(Date.now() + route.seconds * 1000, zone);
+    return [
+      ["Lane", laneText(load.item.stops || [])],
+      ["Status", status && status + (route ? " (ETA assumes departure now)" : "")],
+      ["Current location", here, truck && "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(fmtLL(truck))],
+      ["Remaining", route && milesText(route)],
+      ["ETA to " + place(stop), eta && `${eta.date} at ${eta.time}`],
+    ].filter(([, words]) => words);
+  }
+
+  // Copies two versions at once: email gets links, a text message gets plain words.
+  // The page behind "View shipment" is the one LoadBase's Share Location button copies.
+  async function copyUpdate() {
+    const title = "Shipment Update";
+    const tracking = "https://loadbase.com/tracking/" + encodeURIComponent(load.id);
+    const lines = updateLines();
+    const plain = [title, "", ...lines.map(([label, words]) => `${label}: ${words}`), "", "Live tracking: " + tracking].join("\n");
+    const safe = (text) => make("i", { textContent: text }).innerHTML;
+    // The last character keeps phones from turning the arrow into an emoji.
+    const link = (words, url) => `<a href="${safe(url)}" style="color:#3a6ea5">${safe(words)} \u2197\uFE0E</a>`;
+    const row = (html) => `<div>${html}</div>`;
+    const html = [
+      row(`<b>${title}</b>`), row("<br>"),
+      ...lines.map(([label, words, url]) => row(`${safe(label)}: ${url ? link(words, url) : safe(words)}`)),
+      row("<br>"), row("Live tracking: " + link("View shipment", tracking)),
+    ].join("");
+    try {
+      const as = (type, text) => ({ [type]: new Blob([text], { type }) });
+      await navigator.clipboard.write([new ClipboardItem({ ...as("text/plain", plain), ...as("text/html", html) })]);
+    } catch (e) {
+      await navigator.clipboard.writeText(plain);
+    }
   }
 
   function copyButton() {
     const button = make("button", { type: "button", textContent: "Copy update" });
     button.addEventListener("click", async (e) => {
       e.stopPropagation();
-      const done = await navigator.clipboard.writeText(updateText()).then(() => true, () => false);
+      const done = await copyUpdate().then(() => true, () => false);
       button.textContent = done ? "Copied \u2713" : "Copy failed";
       setTimeout(() => (button.textContent = "Copy update"), 1500);
     });
@@ -411,8 +543,10 @@
   function paintEtaBox(row) {
     const col = $("div.flex.flex-col.flex-1", row);
     if (!col) return;
-    const lines = [...progressLines().map((text, i) => [text, i ? "" : "ss-main"]), speedLine()];
-    const key = lines.join("\n");
+    const lines = progressLines();
+    // The slower truck estimate goes last, below the live readings.
+    lines.splice(lines.at(-1).hint ? -1 : lines.length, 0, speedLine());
+    const key = JSON.stringify(lines);
 
     let box = $(".ss-miles-to-delivery", row);
     if (!box) {
@@ -421,7 +555,11 @@
     }
     if (box.dataset.ssText !== key) {
       box.dataset.ssText = key;
-      box.lastChild.replaceChildren(...lines.map(([textContent, className]) => make("p", { className, textContent })));
+      box.lastChild.replaceChildren(...lines.map(({ text, look = "", hint = "" }) => {
+        const p = make("p", { className: look, textContent: text });
+        if (hint) p.title = hint;
+        return p;
+      }));
       box.firstChild.lastChild.hidden = !load.target.finished && load.route?.miles == null; // nothing to copy yet
     }
     // Sits right below LoadBase's own ETA when there is one, otherwise last.
@@ -450,7 +588,13 @@
     const active = origin && dest && (!finished || isLive()) ? rows[at] : null;
     rows.forEach((row) => row !== active && $(".ss-miles-to-delivery", row)?.remove());
     if (!active) return;
-    load.target = { stop, finished, away: milesBetween(origin, dest) };
+    // The stop the truck is standing at: arrived, not departed, and still close by.
+    const parkedAt = stops.find((s, i) => {
+      const ll = s && s.address && rows[i] && parseLL(s.address.latitude, s.address.longitude);
+      const names = ll && (s.statuses || []).map((x) => x.name).join(" ") + " " + textOf(rows[i]);
+      return ll && /\barrived\b/i.test(names) && !/\bdeparted\b/i.test(names) && milesBetween(origin, ll) <= REACHED_MILES;
+    });
+    load.target = { stop, finished, parkedAt, zone: finished ? null : zoneOf(dest), away: milesBetween(origin, dest) };
     if (load.route && load.route.dest !== fmtLL(dest)) load.route = null;
     if (!finished) updateRoute(origin, dest);
     paintEtaBox(active);
@@ -534,6 +678,41 @@
       if (above.nextElementSibling !== row) above.after(row);
       above = row;
     }
+  }
+
+  // One tap for rain and clouds together, in its own capsule below LoadBase's zoom buttons.
+  // It borrows their classes, so it follows the site's look. Lit while either layer is on.
+  const WEATHER_SVG = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+    '<path fill="currentColor" d="M6.9 14.6a3.9 3.9 0 0 1-.5-7.8 5.5 5.5 0 0 1 10.5-.2 4 4 0 0 1 .3 8z"/>' +
+    '<path stroke-width="1.6" stroke-linecap="round" d="M8 17.3l-1.2 2.6M11.2 17.3L10 19.9M14.4 17.3l-1.2 2.6M17.6 17.3l-1.2 2.6"/></svg>';
+
+  function syncWeatherButton() {
+    let box = document.getElementById("ss-weather");
+    const column = isTrackingPage() && $("div.fixed.right-2.top-2 > div.flex.flex-col");
+    const zoom = column && $$(":scope > .glass-fill:not(#ss-weather)", column).at(-1);
+    // The globe has no weather layers, so there is nothing to switch there.
+    if (!zoom || globe.el) {
+      if (box) box.remove();
+      return;
+    }
+    if (!box) {
+      const button = make("button", { type: "button", innerHTML: WEATHER_SVG });
+      button.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const on = !(isOn(RAIN) || isOn(CLOUDS));
+        [RAIN, CLOUDS].forEach((key) => localStorage.setItem(key, String(on)));
+        sync();
+      });
+      box = make("div", { id: "ss-weather", className: zoom.className }, button);
+    }
+    const on = String(isOn(RAIN) || isOn(CLOUDS));
+    const button = box.firstChild;
+    if (button.getAttribute("aria-pressed") !== on) {
+      button.setAttribute("aria-pressed", on);
+      button.setAttribute("aria-label", "Rain and clouds");
+      button.title = on === "true" ? "Hide rain and clouds" : "Show rain and clouds";
+    }
+    if (zoom.nextElementSibling !== box) zoom.after(box);
   }
 
   // Picking LoadBase's "Standard" map also leaves Globe View.
@@ -922,7 +1101,7 @@
       return;
     }
     const map = getMap();
-    const show = allowed && map && window.google?.maps?.Polyline && map.getMapTypeId() === "roadmap";
+    const show = allowed && map && window.google?.maps?.Polyline;
     const target = show ? map : null;
     if (show) {
       zones.shapes = zones.shapes || TZ_LINES.map(([, color, text]) => {
@@ -1387,6 +1566,7 @@
     }
     attempt("Map menu", syncMenu);
     attempt("Globe View", () => syncGlobe(onTracking));
+    attempt("Weather button", syncWeatherButton);
     const flat = onTracking && !globe.el;
     attempt("Map layers", () => syncLayers(flat));
     attempt("Time zones", () => syncZones(flat));
