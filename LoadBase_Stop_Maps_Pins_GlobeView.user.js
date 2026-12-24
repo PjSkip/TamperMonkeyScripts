@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LoadBase Stop Maps Pins + Globe View
 // @namespace    ShipSierra-Scripts
-// @version      2026.52.4.0
+// @version      2026.52.4.1
 // @description  Maps pins, local arrival time, miles, idle time, Alvys load# links, Globe View, Rain Viewer radar, Cloud View, vehicle speed, US timezone lines.
 // @author       Ivan Karpenko
 // @match        https://app.loadbase.com/*
@@ -21,7 +21,7 @@
 (function () {
   "use strict";
   if (window.__lbBuild) return;
-  window.__lbBuild = "2026.52.4.0";
+  window.__lbBuild = "2026.52.4.1";
 
   const TICK_MS = 5_000;
   const SYNC_GAP_MS = 120;
@@ -498,7 +498,7 @@
     const eta = route && clock(Date.now() + route.seconds * 1000, zone);
     return [
       ["Lane", laneText(load.item.stops || [])],
-      ["Status", status && status + (route ? " (ETA assumes departure now)" : "")],
+      ["Status", status],
       ["Current location", here, truck && "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(fmtLL(truck))],
       ["Remaining", route && milesText(route)],
       ["ETA to " + place(stop), eta && `${eta.date} at ${eta.time}`],
