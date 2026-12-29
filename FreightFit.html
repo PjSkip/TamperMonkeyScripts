@@ -4,111 +4,135 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Freight Fit</title>
-<meta name="claude:search" content="A truck load planner for freight dispatch. Type or paste freight pieces with length, width, height and weight, and it picks the smallest vehicle that carries them, checking door openings, stacking limits, weight and pickup order. A see-through 3D truck on a blue panel shows the packed load, with a step-by-step slider and dock instructions to copy. Also known as a cubing tool, freight fit calculator or load optimizer.">
+<meta name="claude:search" content="A truck load planner for freight dispatch. Paste freight sizes, a truck's sizes, or both, and it says whether the load fits or picks the smallest vehicle that works, checking doors, stacking, weight and pickup order. A see-through 3D van, box truck or semi trailer on a blue panel shows the packed load. Includes a prompt to copy into any AI assistant and dock instructions to copy. Also known as a cubing tool, freight fit calculator or load optimizer.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#10151c);--ink:light-dark(#14181d,#eef2f6);--soft:light-dark(#55606c,#a9b4c0);--line:light-dark(#cfd6dd,#36414d);--field:light-dark(#fff,#1a222c);--blue:light-dark(#003f87,#04305f);--link:light-dark(#003f87,#8fc1ff);--red:#c8102e}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10151c);--ink:light-dark(#14181d,#eef2f6);--soft:light-dark(#55606c,#a9b4c0);--line:light-dark(#cfd6dd,#36414d);--field:light-dark(#fff,#1a222c);--blue:light-dark(#003f87,#04305f);--link:light-dark(#003f87,#8fc1ff);--red:#c8102e;--tap:36px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@media(pointer:coarse){:root{--tap:44px}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
-h1,h2,h3,p,ul,ol{margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul{margin:0}
 h1{font-size:26px;font-weight:800;line-height:1.1;margin-right:auto}
-h2{font-size:21px;font-weight:800;line-height:1.15}
+h2{font-size:17px;font-weight:800;line-height:1.2}
+h3{font-size:16px;font-weight:800}
 button,input,select,textarea{font:inherit;color:inherit}
-button{min-height:44px;padding:6px 14px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);font-weight:600;cursor:pointer}
+button{min-height:var(--tap);padding:4px 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);font-weight:600;cursor:pointer}
 button:hover{border-color:currentColor}
 button:disabled{opacity:.45;cursor:default}
 button.main{background:var(--blue);border-color:var(--blue);color:#fff}
-input:not([type=checkbox]):not([type=range]),select,textarea{width:100%;min-height:44px;padding:6px 8px;border:1.5px solid var(--line);border-radius:6px;background:var(--field)}
-input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:light-dark(#003f87,#6fb0ff);flex:none}
-:focus-visible{outline:3px solid #ff9d2e;outline-offset:2px}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.check{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+input:not([type=checkbox]):not([type=range]),select,textarea{width:100%;min-height:var(--tap);padding:3px 7px;border:1.5px solid var(--line);border-radius:6px;background:var(--field)}
+input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:light-dark(#003f87,#6fb0ff);flex:none}
+:focus-visible{outline:3px solid #ff9d2e;outline-offset:1px}
+[hidden]{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.check{display:inline-flex;gap:7px;align-items:center;min-height:var(--tap);cursor:pointer}
 .soft{color:var(--soft)}
+#top,#work{padding:14px max(16px,2.5vw);display:grid;gap:12px;align-content:start}
+#work{padding-bottom:28px}
 
-#work{padding:20px max(16px,3vw) 48px;display:grid;gap:28px;align-content:start}
-#work section{display:grid;gap:12px}
+/* paste box */
+#drop{display:grid;gap:8px}
+#ptext{resize:vertical;line-height:1.35;min-height:92px;border-width:2px;border-color:var(--link)}
+
+/* freight lines */
+.item{display:grid;grid-template-columns:28px minmax(70px,1fr) 42px 48px 48px 48px 58px 36px 86px 50px 28px;gap:5px;padding:4px 0;align-items:center}
+.item.head{padding:0;font-size:14px;color:var(--soft);border-bottom:1.5px solid var(--line)}
+.item .f{display:contents}.item .f>span{display:none}
+.item .turn{justify-self:center}
+.key{width:28px;height:30px;border-radius:5px;display:grid;place-items:center;font-weight:800;color:#14181d;border:1.5px solid #14181d}
+.item .x{padding:0;min-height:30px;font-size:18px;border-color:transparent;background:transparent}
+.item .bad{grid-column:2/-1;color:light-dark(#b00d27,#ff94a3);font-weight:600;font-size:15px}
+.item .bad:empty{display:none}
+#opts{gap:4px 16px}
+
+#need{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:10px;padding-block:9px;border-block:1.5px solid var(--line)}
+#need div{font-size:14px;color:var(--soft);line-height:1.25}
+#need b{display:block;font-size:20px;font-weight:800;color:var(--ink)}
+#watch{padding:0;list-style:none;display:grid;gap:6px}
+#watch li{padding-left:22px;position:relative}
+#watch li::before{content:"";position:absolute;left:0;top:4px;width:12px;height:12px;border-radius:3px;background:var(--link)}
+#watch li.stop::before{background:var(--red);border-radius:50%}
+#watch button{margin-left:6px}
+textarea.out{min-height:230px;line-height:1.4;resize:vertical}
+#more{border-bottom:1.5px solid var(--line)}
+details{border-top:1.5px solid var(--line)}
+summary{min-height:40px;display:flex;align-items:center;font-weight:800;cursor:pointer}
+summary::before{content:"+";width:20px;font-size:20px}details[open] summary::before{content:"\2212"}
+details>div{display:grid;gap:12px;padding-bottom:12px}
+.veh{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;padding-top:10px;border-top:1.5px solid var(--line);align-items:end}
+.veh label:not(.check){display:grid;font-size:14px;color:var(--soft)}
+.veh label:not(.check)>*{font-size:16px;color:var(--ink)}
+.veh .name{grid-column:span 2}
+.rules{padding-left:20px;display:grid;gap:3px;max-width:68ch}
 
 /* blue result panel */
-#panel{background:var(--blue);color:#fff;padding:18px max(16px,3vw) 20px;display:flex;flex-direction:column;gap:12px}
-#verdict{font-size:clamp(28px,4.4vw,42px);font-weight:800;line-height:1.05}
-#sub{font-size:17px;max-width:62ch}
-#view{position:relative;height:clamp(250px,44vw,420px);margin-inline:calc(-1*max(16px,3vw))}
+#panel{background:var(--blue);color:#fff;padding:14px max(16px,2.5vw) 14px;display:flex;flex-direction:column;gap:10px}
+#verdict{font-size:clamp(28px,3.6vw,40px);font-weight:800;line-height:1.05}
+#sub{font-size:17px;max-width:66ch;margin-top:3px}
+#proof{font-size:15px;color:#cfe0f5;margin-top:3px}
+#view{position:relative;height:clamp(230px,40vw,380px);margin-inline:calc(-1*max(16px,2.5vw))}
 #view canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
 #view canvas:active{cursor:grabbing}
 #noview{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
-#noview[hidden]{display:none}
 #panel button{background:transparent;color:#fff;border-color:#ffffff66}
 #panel button:hover,#panel button[aria-pressed=true]{border-color:#fff}
+#views{gap:5px}#views button{padding:3px 10px}
 #views button[aria-pressed=true]{background:#fff;color:#003f87}
-#views{gap:6px}#views button{padding:4px 12px}
-#steps{flex:1 1 200px;display:flex;gap:10px;align-items:center}
-#steps input{flex:1;min-height:44px;accent-color:#fff}
-#steps output{min-width:7.5em;text-align:right}
-#fleet{display:grid;gap:6px}
-#fleet button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:left;padding:8px 12px;font-weight:400;align-items:center}
-#fleet button[aria-pressed=true]{background:#ffffff1f}
+#steps{flex:1 1 180px;display:flex;gap:8px;align-items:center}
+#steps input{flex:1;min-height:var(--tap);accent-color:#fff}
+#steps output{min-width:6.6em;text-align:right}
+#fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px}
+#fleet button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;text-align:left;padding:6px 9px 8px;font-weight:400;align-content:start;line-height:1.25;position:relative;overflow:hidden}
+#fleet button[aria-pressed=true]{background:#ffffff24}
 #fleet b{font-weight:800}
-#fleet .tag{font-weight:800;padding:1px 10px;border-radius:4px;background:#fff;color:#003f87}
+#fleet .tag{font-weight:800;font-size:14px;padding:0 7px;border-radius:4px;background:#fff;color:#003f87;align-self:start}
 #fleet .no .tag{background:var(--red);color:#fff}
-#fleet .why{grid-column:1/-1;font-size:15px}
-#fleet .bar{grid-column:1/-1;height:6px;background:#ffffff2e;border-radius:3px;overflow:hidden}
-#fleet .bar i{display:block;height:100%;background:#fff}
-#fleet .no .bar i{background:#ff8496}
-
-/* freight lines */
-#lines{display:grid;gap:0}
-.item{display:grid;grid-template-columns:34px minmax(0,1fr) repeat(5,minmax(0,62px)) 44px;gap:8px;padding:12px 0;border-top:1.5px solid var(--line);align-items:end}
-.item label,.veh label{display:grid;gap:2px;font-size:14px;color:var(--soft)}
-.item label>*,.veh label>*{font-size:16px;color:var(--ink)}
-.key{width:34px;height:44px;border-radius:5px;display:grid;place-items:center;font-weight:800;font-size:19px;color:#14181d;border:1.5px solid #14181d}
-.item .more{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
-.item .more label{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--ink)}
-.item .more select{width:auto}
-.item .x{padding:0;font-size:20px}
-.item .bad{grid-column:2/-1;color:light-dark(#b00d27,#ff94a3);font-weight:600}
-.item .bad:empty{display:none}
-#paste{display:grid;gap:10px}#paste[hidden]{display:none}
-#watch{padding:0;list-style:none;display:grid;gap:8px}
-#watch li{padding-left:26px;position:relative}
-#watch li::before{content:"";position:absolute;left:0;top:5px;width:13px;height:13px;border-radius:3px;background:var(--link)}
-#watch li.stop::before{background:var(--red);border-radius:50%}
-#need{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-#need div{display:grid;align-content:start;font-size:15px;color:var(--soft)}
-#need b{font-size:clamp(20px,2.6vw,27px);font-weight:800;line-height:1.15;color:var(--ink)}
-#plan{min-height:260px;font-size:16px;line-height:1.45;resize:vertical}
-details{border-top:1.5px solid var(--line);padding-top:4px}
-summary{min-height:44px;display:flex;align-items:center;font-weight:800;font-size:18px;cursor:pointer}
-summary::before{content:"+";width:24px;font-size:22px}details[open] summary::before{content:"\2212"}
-details>div{display:grid;gap:14px;padding-bottom:12px}
-.veh{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-top:12px;border-top:1.5px solid var(--line);align-items:end}
-.veh .name{grid-column:span 2}
-.veh .check{color:var(--ink);font-size:15px;display:inline-flex}
-.rules{padding-left:20px;display:grid;gap:4px;max-width:68ch}
-h3{font-size:16px;font-weight:800}
-@media(max-width:620px){
- .item{grid-template-columns:repeat(5,minmax(0,1fr))}
- .item .key{grid-column:1}.item .nm{grid-column:2/5}.item .x{grid-column:5;grid-row:1;justify-self:end;width:44px}
- .item .bad,.item .more{grid-column:1/-1}
+#fleet .why{grid-column:1/-1;font-size:14px;color:#dbe7f6}
+#fleet i{position:absolute;left:0;bottom:0;height:4px;background:#fff}
+#fleet .no i{background:#ff8496}
+@media(max-width:640px){
+ .item{display:flex;flex-wrap:wrap;padding:8px 0;border-top:1.5px solid var(--line)}
+ .item.head{display:none}
+ .item .f{display:flex;align-items:center;gap:5px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);padding-left:7px;order:2;flex:1 1 calc(25% - 6px)}
+ .item .f>span{display:block;color:var(--soft);font-size:14px;flex:none}
+ .item .f input:not([type=checkbox]),.item .f select{border:0;padding-inline:0 2px;background:transparent;min-height:calc(var(--tap) - 3px)}
+ .item .key,.item .x{order:1}.item .x{flex:0 0 30px}
+ .item .nm.f{order:1;flex:1 1 calc(100% - 154px)}.item .q.f{order:1;flex:0 0 78px}
+ .item .tn,.item .st,.item .pk{order:3;flex:1 1 calc(33% - 6px)}.item .tn{min-height:var(--tap)}
+ .item .bad{order:4;flex:1 0 100%}
  #need{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #fleet{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #views{gap:4px}#views button{padding:3px 8px}
 }
-@media(min-width:1000px){
- main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);align-items:start}
- #panel{order:2;position:sticky;top:0;min-height:100vh;padding-inline:28px}
- #view{flex:1 1 300px;min-height:260px;height:auto;margin-inline:-28px}
+@media(min-width:1040px){
+ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-rows:auto 1fr;align-items:start}
+ #panel{grid-column:2;grid-row:1/3;position:sticky;top:0;height:100vh;min-height:600px;padding-inline:22px}
+ #view{flex:1 1 200px;min-height:200px;height:auto;margin-inline:-22px}
  #view canvas{position:absolute;inset:0}
- #work{padding-inline:28px}
+ #top,#work{padding-inline:22px;grid-column:1}#work{padding-top:0}
 }
 </style>
 </head>
 <body>
 <main>
+<div id="top">
+  <header class="row"><h1>Freight Fit</h1><button id="undo" disabled>Undo</button><button id="clear">Clear</button></header>
+
+  <div id="drop">
+    <label for="ptext"><b>Paste freight, a truck, or both.</b> <span class="soft">Broker emails and carrier bids work as they are.</span></label>
+    <textarea id="ptext" rows="4" placeholder="8 crates 48x48x38, 450 lbs each&#10;26 ft straight truck, 312x98x98, door 94x96"></textarea>
+    <div class="row"><button class="main" id="read">Check this load</button><button id="prompt">Copy AI prompt</button><button id="merge" hidden>Keep the old load too</button><span id="pmsg" class="soft" role="status"></span></div>
+  </div>
+
+</div>
+
 <div id="panel">
-  <div aria-live="polite"><h2 id="verdict">Working out the load</h2><p id="sub"></p></div>
+  <div aria-live="polite"><p id="verdict" role="heading" aria-level="2">Working out the load</p><p id="sub"></p><p id="proof"></p></div>
   <div id="view"><canvas id="cv" tabindex="0" aria-label="3D view of the loaded truck. Arrow keys turn it, plus and minus zoom."></canvas><p id="noview" hidden></p></div>
   <div class="row">
     <div class="row" id="views">
-      <button id="v-angle" data-v="angle">Angle</button><button id="v-side" data-v="side">Side</button><button id="v-top" data-v="top">Top</button><button id="v-door" data-v="door">Door</button>
+      <button id="v-front" data-v="front">Front</button><button id="v-angle" data-v="angle">Back</button><button id="v-side" data-v="side">Side</button><button id="v-top" data-v="top">Top</button><button id="v-door" data-v="door">Door</button>
       <button id="z-in" aria-label="Zoom in">+</button><button id="z-out" aria-label="Zoom out">&minus;</button>
     </div>
     <label id="steps"><span>Load</span><input type="range" id="step" min="0" max="1" value="1"><output id="stepout"></output></label>
@@ -117,33 +141,21 @@ h3{font-size:16px;font-weight:800}
 </div>
 
 <div id="work">
-  <header class="row">
-    <h1>Freight Fit</h1>
-    <button id="undo" disabled>Undo</button><button id="clear">Clear</button>
-  </header>
-
   <section>
-    <div class="row"><h2 style="margin-right:auto">Freight</h2><button id="showpaste" aria-expanded="false">Paste from email</button></div>
-    <div id="paste" hidden>
-      <label for="ptext">Paste any text with dimensions. One piece type per line works best.</label>
-      <textarea id="ptext" rows="5" placeholder="8 crates 48x48x40 @ 650 lbs, stackable&#10;PU 2&#10;4 skids 48x40x60 900 lbs each"></textarea>
-      <div class="row"><button class="main" id="addpaste">Add to list</button><button id="swappaste">Replace list</button><span id="pmsg" class="soft" role="status"></span></div>
-    </div>
-    <p class="soft" id="sample">Sample load. Clear it or type over it. Sizes are in inches; 5'6 works too.</p>
+    <p class="soft" id="sample">This is a sample load. Paste yours to replace it.</p>
     <div id="lines"></div>
-    <div class="row"><button class="main" id="add">Add freight</button><div class="row" id="forks"></div><label class="check"><input type="checkbox" id="o-dock">Needs a dock-high truck</label></div>
+    <div class="row" id="opts"><button id="add">Add a line</button><span class="row" id="forks" style="gap:4px 16px"></span><label class="check"><input type="checkbox" id="o-dock">Needs dock-high</label></div>
   </section>
 
-  <section><h2>Space this load needs</h2><div id="need"></div></section>
-  <section><h2>Watch for</h2><ul id="watch"></ul></section>
-  <section>
-    <div class="row"><h2 style="margin-right:auto">Dock instructions</h2><button id="copy">Copy</button></div>
-    <textarea id="plan" readonly aria-label="Dock instructions"></textarea>
-  </section>
+  <div id="need"></div>
+  <ul id="watch"></ul>
+  <div class="row"><button class="main" id="copy">Copy dock instructions</button></div>
 
-  <div>
+  <div id="more">
+  <details id="d-plan"><summary>Dock instructions</summary><div><textarea class="out" id="plan" readonly aria-label="Dock instructions"></textarea></div></details>
+  <details id="d-ai"><summary>AI prompt</summary><div><p>Give this to ChatGPT, Claude, Grok or any other assistant. It asks for the load and the truck, then writes a reply you paste in the box above.</p><textarea class="out" id="aitext" readonly aria-label="AI prompt"></textarea></div></details>
   <details id="d-fleet"><summary>Vehicle sizes</summary><div>
-    <p>These are typical sizes. Straight truck doors vary the most, so measure yours and type them in.</p>
+    <p>Van and straight truck sizes come from recent carrier bids, set on the cautious side: for most sizes, about four in five trucks were at least this big. The 53' trailer uses standard figures. All sizes are inches.</p>
     <div id="vehs"></div>
     <div class="row"><button id="addveh">Add vehicle</button><button id="resetveh">Reset sizes</button></div>
   </div></details>
@@ -155,10 +167,10 @@ h3{font-size:16px;font-weight:800}
     <label class="check"><input type="checkbox" id="o-door">Stacks go in already stacked, so they must clear the door</label>
   </div></details>
   <details id="d-rules"><summary>What it checks and what it doesn't</summary><div>
-    <h3>It checks</h3>
-    <ul class="rules"><li>Freight stays upright. "Can turn" only spins it 90 degrees on the floor.</li><li>Every piece clears the door opening, not just the walls and roof.</li><li>Pieces slide straight in from the door, so the load order really works.</li><li>Nothing sits on a lighter piece, hangs over an edge, or goes past its stack limit.</li><li>Each pickup loads tight to the nose and is never stacked on another pickup's freight.</li><li>With no forklift, pieces over 100 lb, or with no weight entered, stay on the floor.</li><li>In a van, freight stays between the wheel wells.</li></ul>
+    <h3>Every "fits" has passed these checks</h3>
+    <ul class="rules"><li>Each piece is inside the walls and clears the door opening, with the safety margin.</li><li>No two pieces overlap, and nothing hangs over an edge.</li><li>Nothing sits on a lighter piece or goes past its stack limit.</li><li>Freight stays upright. "Turn" only spins it 90 degrees on the floor.</li><li>Every piece can slide straight in from the door in load order.</li><li>Later pickups load behind earlier ones and never on top of them.</li><li>With no forklift, pieces over 100 lb, or with no weight, stay on the floor.</li><li>In a van, freight stays between the wheel wells.</li><li>Total weight is under the limit.</li></ul>
     <h3>You still need to check</h3>
-    <ul class="rules"><li>Axle weights on heavy loads.</li><li>Straps, load bars and blocking.</li><li>Liftgate rating against the heaviest piece.</li><li>Whether the packaging can take weight on top.</li><li>Hazmat rules.</li></ul>
+    <ul class="rules"><li>That the sizes you were given are right.</li><li>Axle weights on heavy loads.</li><li>Straps, load bars and blocking.</li><li>Liftgate rating against the heaviest piece.</li><li>Whether the packaging can take weight on top.</li></ul>
   </div></details>
   </div>
 </div>
@@ -166,18 +178,23 @@ h3{font-size:16px;font-weight:800}
 
 <script id="engine">
 // Packing engine: no page code in here, so it can be tested or reused by itself.
+// place/pack find a layout, floorBound proves how short any layout could be, and audit
+// re-checks a finished layout from the raw sizes without sharing code with the packer.
 const Engine=(()=>{
 const HAND_LB=100, MAX_PIECES=150;
 
-// "48", 4', 5'6", 4 ft -> inches. Anything unreadable is 0.
+// 48, 48.5, 48 1/2, 4', 5'6", 4 ft, 120 cm -> inches. Anything unreadable is 0.
 function inches(s){
-  s=String(s??'').trim().toLowerCase().replace(/,/g,'').replace(/[’′]/g,"'").replace(/[”″]|''/g,'"');
+  s=String(s??'').trim().toLowerCase().replace(/,/g,'').replace(/[’′]/g,"'").replace(/[”″]|''/g,'"').replace(/(\d)[\s-]+(\d)\/(\d+)/g,(_,a,b,c)=>+c?+a+b/c:'x');
   let m=s.match(/^(\d*\.?\d+)\s*(?:'|ft|feet)\s*(?:(\d*\.?\d+)\s*(?:"|in(?:ches)?)?)?$/);
   if(m)return +m[1]*12+ +(m[2]||0);
+  m=s.match(/^(\d*\.?\d+)\s*(cm|mm)$/);
+  if(m)return Math.ceil(m[1]/(m[2]==='cm'?2.54:25.4)*10-1e-6)/10;
   m=s.match(/^(\d*\.?\d+)\s*(?:"|in(?:ches)?)?$/);
   return m?+m[1]:0;
 }
-const pounds=s=>{const m=String(s??'').replace(/,/g,'').match(/^\s*(\d*\.?\d+)/);return m?+m[1]:0};
+const pounds=s=>{const m=String(s??'').replace(/,/g,'').toLowerCase().match(/^\s*(\d*\.?\d+)\s*(lbs?\.?|#|pounds?|kgs?\.?)?\s*$/);return m?(m[2]?.startsWith('k')?Math.ceil(m[1]*2.20462):+m[1]):0};
+const count=s=>/^\s*\d+\s*$/.test(s??'')?+s:0;
 const feet=(n,up=true)=>{n=Math.max(0,up?Math.ceil(n-.01):Math.floor(n+.01));const f=Math.floor(n/12),i=n%12;return f&&i?`${f} ft ${i} in`:f?`${f} ft`:`${i} in`};
 
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -186,15 +203,17 @@ const hit=(a,al,b,bl)=>a<b+bl-.01&&b<a+al-.01;
 // Slide a piece in from the door at this height and lane until it touches something.
 function slide(P,y,w,z,h){let x=0;for(const p of P)if(p.x+p.l>x&&hit(y,w,p.y,p.w)&&hit(z,h,p.z,p.h))x=p.x+p.l;return x}
 
-function place(it,P,g,mode,pref){
+// Best spot for one piece. want: null = either way round, false = as entered, true = turned.
+// wall: 0 = deepest spot, 1 or 2 = keep to that wall, which leaves a lane open beside it.
+function place(it,P,g,mode,want,wall){
   let best=null,bc=Infinity;
   const oris=[[it.l,it.w,false]];
   if(it.turn&&it.l!==it.w)oris.push([it.w,it.l,true]);
   for(const [dl,dw,turned] of oris){
     if(dw>Math.min(g.W,g.D)+.01)continue;
-    const bias=pref!==null&&pref!==turned&&oris.length>1?30:0;
+    const bias=want!==null&&want!==turned&&oris.length>1?1e5:0;
     const offer=(x,y,z,lv,cap)=>{
-      const c=(mode?x*1000+x+dl:(x+dl)*1000+x)+bias*1000+z*.01+y*.0001;
+      const c=(wall?(wall===1?y:g.W-y-dw)*1e6:0)+(mode?x*1000+x+dl:(x+dl)*1000+x)+bias*1e6+z*.01+y*.0001;
       if(c<bc){bc=c;best={it,x,y,z,l:dl,w:dw,h:it.h,turned,lv,cap}}
     };
     const ys=new Set([0,g.W-dw]);
@@ -204,7 +223,7 @@ function place(it,P,g,mode,pref){
     for(const b of P){
       const z=b.z+b.h;
       if(b.cap<=b.lv||b.it.pu!==it.pu||z+it.h>g.H+.01)continue;
-      if(((mode?b.x:b.x+dl)+bias)*1000>bc)continue;
+      if(!wall&&(mode?b.x:b.x+dl)*1000+bias*1e6>bc)continue;
       for(const y of new Set([b.y,b.y+b.w-dw])){
         if(y<-.01||y+dw>g.W+.01)continue;
         const s=slide(P,y,dw,z,it.h);
@@ -217,7 +236,7 @@ function place(it,P,g,mode,pref){
             area+=(Math.min(x+dl,p.x+p.l)-Math.max(x,p.x))*(Math.min(y+dw,p.y+p.w)-Math.max(y,p.y));
             lv=Math.max(lv,p.lv);cap=Math.min(cap,p.cap);
           }
-          if(ok&&lv+1<=cap&&area>=dl*dw*.98)offer(x,y,z,lv+1,cap);
+          if(ok&&lv+1<=cap&&area>=dl*dw*.999)offer(x,y,z,lv+1,cap);
         }
       }
     }
@@ -225,54 +244,108 @@ function place(it,P,g,mode,pref){
   return best;
 }
 
-// Pack pieces to the shortest floor length, one pickup at a time.
-// g = usable inches: W lane width, H stack height, D widest single piece the door takes.
-// The search is seeded, so the same freight always gives the same plan.
-function pack(items,g){
-  const done=[],ends={};
-  const by=[i=>i.l*i.w,i=>Math.max(i.l,i.w),i=>i.h,i=>i.wt,i=>i.w,i=>Math.min(i.l,i.w)];
-  for(const pu of [...new Set(items.map(i=>i.pu))].sort()){
-    const set=items.filter(i=>i.pu===pu),n=set.length,R=rng(7+n);
-    const tries=Math.max(6,Math.min(1200,Math.floor(45000/(n*n))));
-    let win=null,wc=Infinity;
-    for(let k=0;k<tries;k++){
-      const key=by[k%by.length],wob=k<12?0:.25+R()*.6,mode=k<12?(k>=6?1:0):(R()<.35?1:0),lean=k<12?null:R();
-      const lw={};
-      const ord=set.map(i=>({i,k:key(i)*(1+wob*((lw[i.line]??=R())-.5)+wob*.4*(R()-.5))})).sort((a,b)=>b.k-a.k);
-      const P=done.slice();let ok=true;
-      for(const {i} of ord){
-        const s=place(i,P,g,mode,lean===null||lean<.3?null:R()<lean);
-        if(!s){ok=false;break}
-        P.push(s);
-      }
-      if(!ok)continue;
-      let len=0,sum=0;for(const p of P){len=Math.max(len,p.x+p.l);sum+=p.x+p.l+p.z*.2}
-      const c=len*1000+sum/P.length;
-      if(c<wc-.001){wc=c;win=P}
-    }
-    if(!win)break;
-    done.splice(0,done.length,...win);
-    ends[pu]=Math.max(...done.map(p=>p.x+p.l));
+// No layout of these pieces can be shorter than this. Used to prove a "no".
+function floorBound(items,g){
+  if(!items.length)return 0;
+  const W=Math.min(g.W,1e4),top=Math.max(...items.map(i=>i.max));
+  const ways=items.map(i=>[[i.l,i.w],...(i.turn&&i.l!==i.w?[[i.w,i.l]]:[])].filter(o=>o[1]<=Math.min(g.W,g.D)+.01));
+  if(ways.some(o=>!o.length))return Infinity;
+  // widest total that pieces side by side can really reach
+  const sums=new Set([0]),cap=Math.round(W*10+.1);
+  for(const o of ways){const add=[];for(const s of sums)for(const [,w] of o){const t=s+Math.round(w*10);if(t<=cap)add.push(t)}for(const t of add)sums.add(t);if(sums.has(cap)||sums.size>4000)break}
+  const reach=sums.has(cap)||sums.size>4000?W:Math.max(...sums)/10+.05;
+  let area=0,vol=0,b=Math.max(...ways.map(o=>Math.min(...o.map(q=>q[0]))));
+  items.forEach(i=>{area+=i.l*i.w/i.max;vol+=i.l*i.w*i.h});
+  b=Math.max(b,area/reach,vol/(reach*g.H));
+  // dual feasible functions: count how much of the width a piece really uses up
+  for(let k=1;k<=6;k++){
+    const f=w=>{const t=(k+1)*w/(W+.02);return Math.abs(t-Math.round(t))<1e-6?w/W:Math.floor(t)/k};
+    b=Math.max(b,ways.reduce((s,o)=>s+Math.min(...o.map(([l,w])=>f(w)*l)),0)/top);
   }
-  return {placed:done,len:done.length?Math.max(...done.map(p=>p.x+p.l)):0,ends};
+  return b;
+}
+
+const lenOf=P=>P.reduce((m,p)=>Math.max(m,p.x+p.l),0);
+// Search for the shortest layout of one set of pieces behind what is already loaded.
+// Seeded and counted in steps, never in time, so the same freight always gives the same plan.
+function search(set,base,g,steps,goal){
+  const n=set.length,R=rng(7+n),many=new Set(set.map(i=>i.pu)).size>1;
+  const by=[i=>i.l*i.w,i=>Math.max(i.l,i.w),i=>i.h,i=>i.wt,i=>i.w,i=>Math.min(i.l,i.w)];
+  const run=(ord,want,mode,wall)=>{
+    const P=base.slice();
+    for(const i of ord){const s=place(set[i],P,g,mode,want[i],wall[i]);if(!s)return null;P.push(s)}
+    let sum=0;for(const p of P)sum+=p.x+p.l+p.z*.2;
+    return {P,c:lenOf(P)*1000+sum/P.length,ord,want,mode,wall};
+  };
+  const sorted=(key,wob)=>{
+    const lw={},k=set.map(i=>key(i)*(1+wob*((lw[i.line]??=R())-.5)+wob*.4*(R()-.5)));
+    return set.map((_,i)=>i).sort((a,b)=>(many?set[a].pu-set[b].pu:0)||k[b]-k[a]||a-b);
+  };
+  let win=null,cur=null,heat=0;const free=set.map(()=>null),deep=set.map(()=>0);
+  const round=Math.max(40,Math.floor(steps/6));
+  for(let s=0;s<steps;s++){
+    let t;
+    if(s<12)t=run(sorted(by[s%6],0),free,s<6?0:1,deep);
+    else if(!cur||s%round===12%round||s<steps*.12){ // fresh start
+      const lean=R();t=run(sorted(by[s%6],.25+R()*.6),lean<.4?free:set.map(()=>R()<.3?null:R()<lean),R()<.35?1:0,R()<.5?deep:set.map(()=>R()<.5?0:R()<.5?1:2));
+      if(t&&(s%round===12%round||!cur))cur=t,heat=1;
+    }else{ // nudge the current plan
+      const ord=cur.ord.slice(),want=cur.want.slice(),wall=cur.wall.slice();let mode=cur.mode;
+      for(let m=R()<.3?2:1;m--;){
+        const a=Math.floor(R()*n),b=Math.floor(R()*n),r=R();
+        if(r<.4){if(!many||set[ord[a]].pu===set[ord[b]].pu)[ord[a],ord[b]]=[ord[b],ord[a]]}
+        else if(r<.6){if(!many||set[ord[a]].pu===set[ord[b]].pu){const [x]=ord.splice(a,1);ord.splice(b,0,x);if(many)ord.sort((p,q)=>set[p].pu-set[q].pu)}}
+        else if(r<.78)wall[a]=Math.floor(R()*3);
+        else if(r<.95)want[a]=[null,false,true][Math.floor(R()*3)];
+        else mode=1-mode;
+      }
+      t=run(ord,want,mode,wall);heat=1-(s%round)/round;
+    }
+    if(!t)continue;
+    if(!cur||t.c<=cur.c||R()<Math.exp((cur.c-t.c)/(9000*heat*heat+1)))cur=t;
+    if(!win||t.c<win.c-.001){win=t;if(lenOf(win.P)<=goal+.01&&s>=12)break}
+  }
+  return win&&win.P;
+}
+
+// g = usable inches: W lane, H stack height, D widest single piece the door takes, L floor length.
+// Each pickup is packed tight to the nose first. If that runs too long, look for a plan
+// where an earlier pickup leaves a lane for a later one.
+function pack(items,g,effort=1){
+  const pus=[...new Set(items.map(i=>i.pu))].sort((a,b)=>a-b),bound=floorBound(items,g);
+  const steps=n=>Math.max(12,Math.min(20000,Math.round(effort*1.3e5/Math.pow(n,2.5))));
+  let done=[],lane=false;
+  for(const pu of pus){
+    const set=items.filter(i=>i.pu===pu);
+    const P=search(set,done,g,steps(set.length),pus.length===1?bound:floorBound(set,g));
+    if(!P)return {placed:[],len:0,ends:{},bound,lane};
+    done=P;
+  }
+  if(pus.length>1&&lenOf(done)>(g.L??Infinity)+.01&&lenOf(done)>bound+.01){
+    const P=search(items,[],g,steps(items.length)*2,Math.max(bound,g.L));
+    if(P&&lenOf(P)<lenOf(done)-.01){done=P;lane=true}
+  }
+  const ends={};for(const pu of pus)ends[pu]=lenOf(done.filter(p=>p.it.pu===pu));
+  return {placed:done,len:lenOf(done),ends,bound,lane};
 }
 
 function expand(lines,opt){
   const items=[],skipped=[];let cut=0;
   lines.forEach((n,i)=>{
-    const l=inches(n.l),w=inches(n.w),h=inches(n.h),q=Math.floor(pounds(n.q)),wt=pounds(n.wt);
+    const l=inches(n.l),w=inches(n.w),h=inches(n.h),q=count(n.q),wt=pounds(n.wt);
     if(!l||!w||!h||!q){skipped.push(i);return}
     for(let k=0;k<q;k++){
-      if(items.length>=MAX_PIECES){cut++;continue}
+      if(items.length>=MAX_PIECES){cut+=q-k;break}
       items.push({line:i,l,w,h,wt,turn:!!n.turn,max:+n.max||1,pu:+n.pu||1,floor:opt.fork?.[n.pu]===false&&(!wt||wt>HAND_LB)});
     }
   });
   return {items,skipped,cut};
 }
 
-function evaluate(items,v,opt,noStack){
-  const V={L:inches(v.L),W:inches(v.W),H:inches(v.H),dW:inches(v.dW),dH:inches(v.dH),wells:inches(v.wells),max:pounds(v.max)};
-  const side=inches(opt.side),head=inches(opt.head);
+const sizes=(v,opt)=>({L:inches(v.L),W:inches(v.W),H:inches(v.H),dW:inches(v.dW),dH:inches(v.dH),wells:inches(v.wells),max:pounds(v.max),side:inches(opt.side),head:inches(opt.head)});
+
+function evaluate(items,v,opt,effort=1,noStack){
+  const V=sizes(v,opt),{side,head}=V;
   const lane=V.wells?Math.min(V.W,V.wells):V.W;
   const W=lane-side, D=V.dW-side, across=Math.min(W,D), topIn=V.H-head, topDoor=V.dH-head;
   const why=[],out=[],good=[],seen=new Set(),blocked={};
@@ -288,64 +361,176 @@ function evaluate(items,v,opt,noStack){
     if(r){out.push(it);blocked[it.line]=r;if(!seen.has(it.line)){seen.add(it.line);why.push({line:it.line,text:r})}}
     else good.push(noStack?{...it,max:1}:it);
   }
-  const res=pack(good,{W,D,H:opt.doorStack===false?topIn:Math.min(topIn,topDoor)});
+  const res=pack(good,{W,D,L:V.L-side,H:opt.doorStack===false?topIn:Math.min(topIn,topDoor)},effort);
   const need=res.len?res.len+side:0, weight=items.reduce((s,i)=>s+i.wt,0);
-  if(need>V.L+.01)why.push({text:`needs ${feet(need)} of floor, has ${feet(V.L,false)}`});
-  if(weight>V.max)why.push({text:`${weight.toLocaleString('en-US')} lb, limit is ${V.max.toLocaleString('en-US')} lb`});
-  if(opt.dock&&!v.dock)why.push({text:'not dock-high'});
-  return {v,V,side,lane,out,blocked,why,ok:items.length>0&&!why.length,need,weight,...res};
+  let hard=why.length>0, close=false; // hard: a "no" that no layout can change
+  if(need>V.L+.01){
+    close=res.bound+side<=V.L+.01;
+    if(!close)hard=true;
+    why.push({text:`needs ${feet(need)} of floor, has ${feet(V.L,false)}`});
+  }
+  if(weight>V.max){hard=true;why.push({text:`${weight.toLocaleString('en-US')} lb, limit is ${V.max.toLocaleString('en-US')} lb`})}
+  if(opt.dock&&!v.dock){hard=true;why.push({text:'not dock-high'})}
+  const r={v,V,side,lane,out,blocked,why,hard,close:close&&!hard,need,weight,...res};
+  r.faults=why.length||!items.length?[]:audit(r.placed,items,v,opt);
+  if(r.faults.length)why.push({text:'the layout failed its own safety check'});
+  r.ok=items.length>0&&!why.length;
+  return r;
 }
 
-// Read freight out of pasted text.
+// Second opinion on a finished layout. Starts from the freight list and vehicle sizes and
+// replays the loading in order. Returns a list of problems, empty when the plan is sound.
+function audit(placed,items,v,opt){
+  const V=sizes(v,opt),e=.02,bad=new Set(),lane=V.wells>0&&V.wells<V.W?V.wells:V.W;
+  const roof=opt.doorStack===false?V.H:Math.min(V.H,V.dH),left=items.slice(),on=[];
+  if(placed.length!==items.length)bad.add('pieces missing');
+  let lbs=0;
+  for(const p of placed){
+    const k=left.findIndex(i=>i.line===p.it.line&&i.h===p.h&&((i.l===p.l&&i.w===p.w)||(i.turn&&i.l===p.w&&i.w===p.l)));
+    if(k<0){bad.add('wrong piece or turned when it may not be');continue}
+    const it=left.splice(k,1)[0],b={x0:p.x,x1:p.x+p.l,y0:p.y,y1:p.y+p.w,z0:p.z,z1:p.z+p.h,it,below:[]};lbs+=it.wt;
+    if(b.x0<-e||b.y0<-e||b.z0<-e||b.x1>V.L-V.side+e||b.y1>lane-V.side+e)bad.add('outside the walls');
+    if(b.z1>roof-V.head+e)bad.add('too tall');
+    if(p.w>V.dW-V.side+e||p.h>V.dH-V.head+e)bad.add("won't clear the door");
+    let held=0;
+    for(const o of on){
+      const ox=Math.min(b.x1,o.x1)-Math.max(b.x0,o.x0),oy=Math.min(b.y1,o.y1)-Math.max(b.y0,o.y0),oz=Math.min(b.z1,o.z1)-Math.max(b.z0,o.z0);
+      if(ox>e&&oy>e&&oz>e)bad.add('two pieces overlap');
+      if(oy>e&&oz>e&&o.x1>b.x1+e)bad.add('path from the door is blocked');
+      if(o.it.pu>it.pu)bad.add('pickups out of order');
+      if(ox>e&&oy>e&&Math.abs(o.z1-b.z0)<=e){held+=ox*oy;b.below.push(o)}
+      if(ox>e&&oy>e&&o.z0>=b.z1-e)bad.add('loaded under another piece');
+    }
+    if(b.z0>e){
+      if(held<p.l*p.w*.998)bad.add('piece not fully supported');
+      if(it.floor)bad.add('lifted with no forklift');
+      for(const o of b.below){if(o.it.wt&&it.wt>o.it.wt)bad.add('heavier piece on top');if(o.it.pu!==it.pu)bad.add('stacked on another pickup')}
+    }
+    on.push(b);
+  }
+  // every chain of pieces, bottom to top, must respect the lowest stack limit in it
+  const chain=(b,n,lim)=>{lim=Math.min(lim,b.it.max);if(n>lim)bad.add('stacked too high');for(const o of b.below)chain(o,n+1,lim)};
+  for(const b of on)chain(b,1,99);
+  if(lbs>V.max+e)bad.add('over weight');
+  return [...bad];
+}
+
+// Read freight and trucks out of pasted text: broker emails, carrier bids, or an AI's reply.
+const GOODS=/\b(?:crate|skid|pallet(?!s?\s*-?\s*jack)|plt|pcs?|piece|carton|ctn|drum|bundle|machine|case|tote|gaylord|box(?!\s*(?:truck|dim|size|van))|boxe)s?\b/i;
+const TRUCKY=/\b(?:trucks?|vans?|sprinter|trailer|straight|reefer|inside|interior|doors?|dock\s*-?\s*high|dh|box\s*(?:dim|size)\w*|payload|air\s*-?\s*ride)\b/i;
+// Lengths dispatchers quote -> usable inches seen in real carrier bids
+const NOMINAL={14:156,16:190,22:262,26:312,53:630};
 function parse(text){
-  const U='\\s*(?:"|\'\'|”|″|inches\\b|inch\\b|in\\b\\.?|\'|’|′|ft\\b|feet\\b|cm\\b|mm\\b)?\\s*(?:[lwhd]\\b)?\\.?\\s*';
-  const one=`(\\d+(?:\\.\\d+)?(?:\\s*(?:'|’|′|ft)\\s*\\d{1,2}(?:\\.\\d+)?(?!\\d|\\s*(?:lb|#|kg|pound)))?)(${U})`;
+  const U='\\s*(?:"|\'\'|”|″|inches\\b|inch\\b|in\\b\\.?|\'|’|′|ft\\b|feet\\b|cm\\b|mm\\b)?\\s*(?:(?:l|w|h|long|length|wide|width|high|height|tall)\\b)?\\.?\\s*';
+  const num=`\\d+(?:\\.\\d+)?(?:\\s*(?:'|’|′|ft)\\s*\\d{1,2}(?:\\.\\d+)?(?!\\d|\\s*(?:lb|#|kg|pound)))?`,one=`(${num})(${U})`;
   const D=new RegExp(`(?:\\b(\\d{1,3})\\s*[x×*]\\s*)?${one}[x×*]\\s*${one}[x×*]\\s*${one}`,'gi');
-  const WT=/(\d[\d,]*(?:\.\d+)?)\s*(lbs?\b\.?|pounds?\b|#|kgs?\b)/i;
-  const lines=[];let pu=1,missed=0;
+  const unit='(?:"|”|″|\'\'|\'|’|ft|feet|inches|in)?';
+  const LWH=new RegExp(`\\bl(?:ength)?\\s*[=:]\\s*(${num}\\s*${unit})[\\s,;|/x]*w(?:idth)?\\s*[=:]\\s*(${num}\\s*${unit})[\\s,;|/x]*h(?:eight)?\\s*[=:]\\s*(${num}\\s*${unit})`,'gi');
+  const WT=/(\d[\d,]*(?:\.\d+)?)\s*(lbs?\b\.?|ibs\b|pounds?\b|#|kgs?\b)/i;
+  const lines=[],trucks=[];let pu=1,missed=0,mode='',T=null,hold={},owe=null;
   const size=(n,u,all)=>{u=u.toLowerCase();const a=all.toLowerCase();
     if(/'|’|′|ft/.test(n))return inches(n.replace(/[’′]/g,"'").replace(/ft/i,"'"));
     if(/(^|[^'])['’′](?!['’′])|ft|feet/.test(u))return +n*12;
     if(/mm/.test(u)||/\bmm\b|\dmm/.test(a))return +n/25.4;
     if(/cm/.test(u)||/\bcm\b|\dcm/.test(a))return +n/2.54;
     return +n};
-  for(const raw of String(text).split(/\r?\n/)){
+  const three=(raw3,units)=>{ // put labeled sizes in L, W, H order
+    const v=raw3.map(([n,u])=>Math.ceil(size(n,u,units)*10-1e-6)/10); // round up, never down
+    const k=raw3.map(([,u])=>(u.toLowerCase().match(/(l|w|h|t)\w*\W*$/)||[])[1]?.replace('t','h'));
+    return new Set(k).size===3&&!k.includes(undefined)?['l','w','h'].map(c=>v[k.indexOf(c)]):v;
+  };
+  const lbs=(m)=>+m[1].replace(/,/g,'')*(/kg/i.test(m[2])?2.20462:1);
+  const stackOf=t=>{
+    if(/\b(?:non|not|no|do\s*n[o']?t|cannot|can'?t)[\s-]*(?:be\s*)?stack/i.test(t))return '1';
+    const m=t.match(/stack(?:able|ed|ing)?[^\d\n]{0,14}([2-9])\s*(?:high|max|tall)/i)||t.match(/\b([2-9])\s*high/i);
+    return m?String(Math.min(6,+m[1])):/stack/i.test(t)?'2':'';
+  };
+  const truck=()=>{if(!T){T={};trucks.push(T)}return T};
+  const doorOf=t=>{
+    let w=0,h=0,m;const put=(k,n)=>{n=+n;if(k==='w'){if(n>=36&&n<=104)w=n}else if(n>=36&&n<=116)h=n};
+    for(const x of t.matchAll(/(\d{2,3})\s*(?:"|”|in(?:ches)?)?\s*(?:at\s+the\s+)?doors?\s*(height|high|tall|width|wide)/gi))put(x[2][0].toLowerCase()==='w'?'w':'h',x[1]);
+    if(!w||!h)if(m=t.match(/doors?\b(?!\s*to)(.{2,60})/i)){
+      const free=[];
+      for(const x of m[1].matchAll(/(?:\b(w(?:idth|ide)?|h(?:eight|igh)?|tall)\W{0,3})?(\d{2,3})(?!\d)\s*(?:"|”|″|''|in(?:ches)?\b)?\s*(w(?:idth|ide)?\b|h(?:eight|igh)?\b|tall\b)?/gi)){
+        const k=(x[3]||x[1]||'')[0]?.toLowerCase();if(k)put(k==='w'?'w':'h',x[2]);else free.push(x[2]);if(free.length===2||(w&&h))break;
+      }
+      if(free.length===2&&!w&&!h){put('w',free[0]);put('h',free[1])}
+    }
+    return w&&h?[w,h]:null;
+  };
+  text=String(text).replace(LWH,(_,a,b,c)=>`${a} x ${b} x ${c}`);
+  for(const raw of text.split(/\r?\n/)){
     const line=raw.trim();if(!line)continue;
-    const stop=line.match(/^\W*(?:pu|pick\s*-?\s*up|stop)\s*#?\s*([1-3])\b/i);
-    if(stop)pu=+stop[1];
-    const hits=[...line.matchAll(D)];
-    if(!hits.length){if(/\d+\s*[x×*]\s*\d+/i.test(line))missed++;continue}
-    const rows=hits.map((m,i)=>{
-      const pre=line.slice(i?hits[i-1].index+hits[i-1][0].length:0,m.index),post=line.slice(m.index+m[0].length,hits[i+1]?.index??line.length);
-      return {m,pre,post,last:i===hits.length-1};
-    });
-    rows.forEach((r,i)=>{
-      const {m}=r,units=m[3]+m[5]+m[7];
+    if(/^\W*truck\w*\W*$/i.test(line)){mode='truck';T=null;continue}
+    if(/^\W*(?:freight|load|cargo|commodity)\W*$/i.test(line)){mode='';T=null;continue}
+    const stop=line.match(/^\W*(?:pu|pick\s*-?\s*up|stop)\s*#?\s*([1-3])\b(?!\s*[\/x×*.\d])/i);
+    if(stop){pu=+stop[1];mode='';owe=null}
+    const hits=[...line.matchAll(D)],goods=GOODS.test(line),trucky=mode==='truck'||(TRUCKY.test(line)&&!goods);
+    const asTruck=m=>{
+      const v=three([[m[2],m[3]],[m[4],m[5]],[m[6],m[7]]],m[3]+m[5]+m[7]),[l,w,h]=v;
+      if(l<96||w<48||w>104||h<44||h>116)return null;
+      return mode==='truck'||(!m[1]&&!goods&&(trucky||(l>=240&&w>=86&&h>=80)))?v:null;
+    };
+    const boxes=hits.map(asTruck);
+    if(trucky||boxes.some(Boolean)){
+      for(const b of boxes)if(b){if(T?.dims)T=null;truck().dims=b}
+      const f=line.match(/\b(1[0-9]|2[0-8]|40|48|53)(?:\.(\d))?\s*-?\s*(?:'|’|ft\b|foot\b|feet\b)\s*(?:(\d{1,2})\s*(?:"|”|in\b))?/i);
+      if(f&&!goods){
+        const n=+f[1],d=+(f[2]||0),want=f[3]?n*12+ +f[3]:d?Math.min((n+d/10)*12,n*12+d):NOMINAL[n]||n*12-2; // 21.6 ft may mean 21'6": take the shorter
+        if(T?.ft&&T.ft!==want&&!boxes.some(Boolean))T=null;
+        truck().ft=want;
+      }
+      const van=/\b(?:sprinter|cargo\s*van)\b/i.test(line);
+      if(van&&(T||mode==='truck'))truck().van=true;
+      if(T){
+        const d=doorOf(line),p=line.match(/(?:max\w*|payload|capacity|scale|cap)[^\d]{0,16}(\d[\d,]{3,6})/i);
+        if(d)T.door=d;if(p)T.max=+p[1].replace(/,/g,'');if(/dock\s*-?\s*high|\bdh\b/i.test(line))T.dock=true;
+      }
+      if(boxes.every(Boolean)||mode==='truck')continue;
+    }
+    const real=hits.filter((_,i)=>!boxes[i]);
+    if(!real.length){ // no sizes here: remember count, weight or stacking for the line they belong to
+      if(/\d+\s*[x×*]\s*\d+/i.test(line)&&!trucky)missed++;
+      const w=line.match(WT),c=line.match(/\b(\d{1,3})\s*(?:x\s*)?(?:(?!lbs?\b|ft\b|in\b)[a-z]+\s+)?(?:crate|skid|pallet(?!s?\s*-?\s*jack)|plt|pcs?|piece|carton|ctn|drum|bundle|boxe?)s?\b/i),st=stackOf(line);
+      if(owe){
+        if(w&&!owe.wt){const v=lbs(w),q=+owe.q||1;owe.wt=String(Math.ceil(/total|ttl|combined|gross/i.test(line)&&!/each|\bea\b|\bper\b/i.test(line)?v/q:v))}
+        if(st&&!owe.said){owe.max=st;owe.said=true}
+      }else{if(w)hold.wt=[lbs(w),/total|ttl|combined|gross/i.test(line)&&!/each|\bea\b|\bper\b/i.test(line)];if(c)hold.q=+c[1];if(st)hold.st=st}
+      if(c&&owe)hold.q=+c[1];
+      continue;
+    }
+    real.forEach((m,i)=>{
+      const before=line.slice(i?real[i-1].index+real[i-1][0].length:0,m.index),after=line.slice(m.index+m[0].length,real[i+1]?.index??line.length);
       let raw3=[[m[2],m[3]],[m[4],m[5]],[m[6],m[7]]],chain=+m[1]||0;
       // Four numbers in a row: "3 x 48x40x60" leads with the count, "48x40x60 x 3" ends with it.
       if(chain>=12&&+m[6]<12){raw3=[[m[1],''],raw3[0],raw3[1]];chain=+m[6]}
-      const dims=raw3.map(([n,u])=>Math.round(size(n,u,units)*10)/10);
-      let pre=i||!stop?r.pre:r.pre.replace(stop[0],''),wt=0,q=chain,total=false;
+      const dims=three(raw3,m[3]+m[5]+m[7]);
+      let pre=i||!stop?before:before.replace(stop[0],''),wt=0,q=chain,total=false;
       // Weight after the dimensions wins. Before them it only counts on the first piece of the line.
-      let w=r.post.match(WT),from=r.post;
+      let w=after.match(WT),from=after;
       if(!w&&!i){w=pre.match(WT);from=pre}
-      if(w){wt=+w[1].replace(/,/g,'');if(/kg/i.test(w[2]))wt*=2.20462;total=/total|ttl|combined/i.test(from)&&!/each|\bea\b/i.test(from)}
-      else{w=r.post.match(/^\s*[|@]\s*(\d[\d,]{2,})\b/);if(w)wt=+w[1].replace(/,/g,'')}
+      if(w){wt=lbs(w);total=/total|ttl|combined/i.test(from)&&!/each|\bea\b|\bper\b/i.test(from)}
+      else{w=after.match(/^\s*[|@]\s*(\d[\d,]{2,})\b/);if(w)wt=+w[1].replace(/,/g,'')}
       pre=pre.replace(new RegExp(WT.source,'gi'),' ').replace(/\d\s*(?:high|tall|max)\b/gi,' ').replace(/^\s*\d+[.)]\s+(?=\S*\d)/,'');
       let qm=pre.match(/\(?\[?\b(\d{1,3})\b\)?[^\d]*$/);
       if(qm&&!q)q=+qm[1];
-      if(!q&&(qm=r.post.match(/\bqty\W*(\d{1,3})\b/i)))q=+qm[1];
-      if(!q){qm=r.post.match(/^\s*(?:x|×|@|qty:?|-)?\s*\(?(\d{1,3})\)?\s*(?:x|pcs?|pieces?|plts?|pallets?|skids?|crates?|ea|qty|\)|$|,|;)/i);if(qm&&!WT.test(qm[0]+r.post.slice(qm[0].length,qm[0].length+4)))q=+qm[1]}
-      q=q||1;if(total)wt/=q;
+      if(!q&&(qm=after.match(/\bqty\W*(\d{1,3})\b/i)))q=+qm[1];
+      if(!q){qm=after.match(/^\s*(?:x|×|@|qty:?|-)?\s*\(?(\d{1,3})\)?\s*(?:x|pcs?|pieces?|plts?|pallets?|skids?|crates?|ea|qty|\)|$|,|;)/i);if(qm&&!WT.test(qm[0]+after.slice(qm[0].length,qm[0].length+4)))q=+qm[1]}
+      if(!q&&hold.q)q=hold.q;
+      q=q||1;
+      if(!wt&&hold.wt){[wt,total]=hold.wt}
+      if(total)wt/=q;
       const kind=(line.match(/\b(crate|skid|pallet|plt|box|boxe|carton|ctn|drum|bundle|machine|case|tote|gaylord)s?\b/i)||[])[1]?.toLowerCase();
       const name=({plt:'Pallets',boxe:'Boxes',box:'Boxes',ctn:'Cartons'})[kind]||(kind?kind[0].toUpperCase()+kind.slice(1)+'s':'');
-      const no=/\b(?:non|not|no|do\s*n[o']?t)[\s-]*(?:be\s*)?stack/i.test(line),st=line.match(/stack(?:able|ed)?\D{0,12}([2-4])\s*(?:high|max|tall)/i)||line.match(/([2-4])\s*high/i);
-      lines.push({name,q:String(q),l:String(dims[0]),w:String(dims[1]),h:String(dims[2]),wt:wt?String(Math.round(wt)):'',turn:!/\b(?:no|not|do\s*n[o']?t)[\s-]*(?:turn|rotat|twist)/i.test(line),max:no?'1':st?st[1]:/stack/i.test(line)?'2':'1',pu:String(pu)});
+      const st=stackOf(line)||hold.st||'';hold={};
+      owe={name,q:String(q),l:String(dims[0]),w:String(dims[1]),h:String(dims[2]),wt:wt?String(Math.ceil(wt)):'',turn:!/\b(?:no|not|do\s*n[o']?t|cannot|can'?t)[\s-]*(?:turn|rotat|twist)/i.test(line),max:st||'1',pu:String(pu),said:!!st};
+      lines.push(owe);
     });
   }
-  return {lines,missed};
+  for(const n of lines)delete n.said;
+  return {lines,trucks:trucks.filter(t=>t.dims||t.ft||t.van),missed};
 }
-return {inches,pounds,feet,pack,expand,evaluate,parse,MAX_PIECES};
+return {inches,pounds,feet,pack,expand,evaluate,audit,floorBound,parse,MAX_PIECES};
 })();
 if(typeof module!=='undefined')module.exports=Engine;
 </script>
@@ -358,58 +543,140 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const COL=['#e9b27c','#ffffff','#ff8a66','#8fe0cf','#ffd955','#cbb8ff','#f7a3c6','#bfe07a'];
 const col=i=>COL[i%COL.length],tag=i=>i<26?String.fromCharCode(65+i):String(i+1);
 const lb=n=>Math.round(n).toLocaleString('en-US')+' lb';
+const low=s=>s.replace(/^Your /,'your ');
 const cap=s=>s[0].toUpperCase()+s.slice(1);
+const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 
-// Usable sizes in inches, smallest first. All can be edited on the page.
+// Usable inches, smallest first. Everything here can be edited on the page.
 const FLEET=()=>[
- {id:'v1',name:'Sprinter van',L:'144',W:'70',H:'79',dW:'61',dH:'73',max:'3000',wells:'53',dock:false},
- {id:'v2',name:'Small straight truck',L:'170',W:'97',H:'85',dW:'93',dH:'82',max:'4000',wells:'',dock:true},
- {id:'v3',name:'Large straight truck',L:'312',W:'97',H:'97',dW:'93',dH:'82',max:'10000',wells:'',dock:true},
- {id:'v4',name:"53' trailer",L:'630',W:'99',H:'108',dW:'94',dH:'105',max:'44000',wells:'',dock:true}];
+ {id:'v1',name:'Sprinter van',L:'144',W:'70',H:'70',dW:'61',dH:'70',max:'3000',wells:'52',dock:false},
+ {id:'v2',name:'14 ft small straight',L:'156',W:'86',H:'72',dW:'84',dH:'72',max:'3500',wells:'',dock:false},
+ {id:'v3',name:'16 ft small straight',L:'190',W:'91',H:'84',dW:'87',dH:'84',max:'4000',wells:'',dock:false},
+ {id:'v4',name:'22 ft large straight',L:'262',W:'97',H:'95',dW:'93',dH:'93',max:'7500',wells:'',dock:true},
+ {id:'v5',name:'26 ft large straight',L:'312',W:'97',H:'96',dW:'94',dH:'96',max:'8500',wells:'',dock:true},
+ {id:'v6',name:"53' trailer",L:'630',W:'99',H:'108',dW:'93',dH:'102',max:'42000',wells:'',dock:true}];
 const OPT=()=>({side:'1',head:'2',doorStack:true,dock:false,fork:{1:true,2:true,3:true}});
 const SAMPLE=()=>[
- {id:1,name:'Crates',q:'8',l:'48',w:'48',h:'38',wt:'650',turn:true,max:'2',pu:'1'},
- {id:2,name:'Skids',q:'4',l:'48',w:'40',h:'60',wt:'900',turn:true,max:'1',pu:'2'},
- {id:3,name:'Long crate',q:'1',l:'110',w:'30',h:'34',wt:'420',turn:false,max:'1',pu:'2'}];
-const KEY='freight-fit-1';
-let S,undo=[],last='',res=[],cur=null,nid=10,view='angle',shown=1e9,ex;
+ {id:1,name:'Crates',q:'8',l:'48',w:'48',h:'38',wt:'450',turn:true,max:'2',pu:'1'},
+ {id:2,name:'Skids',q:'4',l:'48',w:'40',h:'60',wt:'700',turn:true,max:'1',pu:'2'},
+ {id:3,name:'Long crate',q:'1',l:'110',w:'30',h:'34',wt:'380',turn:false,max:'1',pu:'2'}];
+const PROMPT=`Help me get a freight load ready for a tool called Freight Fit. It works out which truck the load fits in.
 
-const fresh=()=>({lines:SAMPLE(),fleet:FLEET(),opt:OPT(),sel:null,sample:true});
+First, get the details from me:
+1. If I paste an email or a load post, read it and only ask about what's missing.
+2. For each piece of freight you need: how many, length x width x height, weight per piece, and whether it can be stacked.
+3. Ask if I already have a truck. If I do, ask for the inside length x width x height, the door width x height, and the most weight it can take. If all I know is something like "26 foot box truck", that's fine. If I don't have a truck, skip that part.
+
+Rules:
+- Never guess a size or weight. Ask me. If I don't know, leave it out.
+- Use inches and pounds. Convert anything else and round up.
+- Give weight per piece. If I only have a total for one line, write it like "1800 lb total".
+- If I don't know whether it stacks, write "no stack".
+- If there is more than one pickup, list them in the order the truck makes them.
+
+When you have everything, reply with only this block, in exactly this format, so I can paste it into the tool:
+
+FREIGHT
+PICKUP 1
+8 crates 48x48x38 in, 450 lb each, stack 2 high
+2 skids 48x40x60 in, 700 lb each, no stack
+PICKUP 2
+1 crate 110x30x34 in, 380 lb each, no stack, no turn
+TRUCK
+26 ft straight truck, inside 312x98x98 in, door 94x96 in, max 9000 lb, dock high
+
+Those lines are only an example. Replace them with my load. Add "no turn" only if a piece can't be rotated on the floor. Leave out PICKUP 2 if there's one pickup, and leave out TRUCK if I don't have one.`;
+
+const KEY='freight-fit-2',OLD='freight-fit-1',OLDNAMES=['Sprinter van','Small straight truck','Large straight truck','Large straight truck, 26 ft',"53' trailer"];
+let S,undo=[],last='',res=[],cur=null,ex,hint=null,nid=10,view='front',shown=1e9,before=null,job=0,busy=false;
+
+const fresh=()=>({v:2,lines:SAMPLE(),fleet:FLEET(),opt:OPT(),sel:null,sample:true});
 const valid=s=>s&&Array.isArray(s.lines)&&Array.isArray(s.fleet)&&s.fleet.length&&s.opt;
+function upgrade(s){ // saved by the first version: keep the freight and any truck they added
+  if(!valid(s))return null;
+  if(s.v===2)return s;
+  if(s.sample)return fresh();
+  const own=s.fleet.filter(v=>!OLDNAMES.includes(v.name)).map((v,i)=>({...v,id:'v'+(20+i)}));
+  return {...s,v:2,sel:null,fleet:[...FLEET(),...own]};
+}
+const saved=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const store=t=>{try{localStorage.setItem(KEY,t)}catch{}};
 function start(d){
-  let s=d?.state;
-  if(!valid(s))try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
-  S=valid(s)?s:fresh();last=JSON.stringify(S);
-  drawAll();
+  S=upgrade(d?.state)||upgrade(saved(KEY))||upgrade(saved(OLD))||fresh();
+  if(d?.text)$('ptext').value=d.text;
+  last=JSON.stringify(S);drawAll();
 }
 function commit(){
   const now=JSON.stringify(S);
   if(now===last)return;
   undo.push(last);if(undo.length>60)undo.shift();
-  last=now;$('undo').disabled=false;
-  try{localStorage.setItem(KEY,now)}catch{}
+  last=now;$('undo').disabled=false;store(now);
 }
 function drawAll(){drawLines();drawVehs();drawOpt();calc()}
+
+/* paste box */
+$('aitext').value=PROMPT;
+async function copyText(btn,text,area,box){
+  const was=btn.dataset.t??=btn.textContent;
+  try{await navigator.clipboard.writeText(text);btn.textContent='Copied'}
+  catch{box.open=true;area.focus();area.select();btn.textContent='Selected, now copy it'}
+  setTimeout(()=>btn.textContent=was,2200);
+}
+$('prompt').onclick=()=>copyText($('prompt'),PROMPT,$('aitext'),$('d-ai'));
+$('copy').onclick=()=>copyText($('copy'),$('plan').value,$('plan'),$('d-plan'));
+
+const typical=(L,van)=>van?FLEET()[0]:FLEET().slice(1).reduce((a,b)=>Math.abs(+b.L-L)<Math.abs(+a.L-L)?b:a);
+function toVehicle(t,i,many){ // fill whatever the bid left out with typical figures, and remember which
+  const L=t.dims?.[0]||t.ft||(t.van?144:312),van=!!t.van,base=typical(L,van),gaps=[];
+  const v={id:'t'+(i+1),mine:true,name:many?`Truck ${i+1}, ${van?'van':Math.round(L/12)+' ft'}`:van?'Your van':`Your truck, ${Math.round(L/12)} ft`,L:String(L),W:base.W,H:base.H,dW:base.dW,dH:base.dH,max:base.max,wells:base.wells,dock:!!t.dock||(!van&&L>=250)};
+  if(t.dims){
+    if(van&&t.dims[1]<=60)v.wells=String(t.dims[1]);
+    else v.W=String(t.dims[1]);
+    v.H=String(t.dims[2]);
+  }else gaps.push('inside width and height');
+  if(t.door){v.dW=String(t.door[0]);v.dH=String(t.door[1])}
+  else{v.dW=String(Math.min(+v.dW,+v.W));v.dH=String(Math.min(+v.dH,+v.H));gaps.push('door size')}
+  if(t.max)v.max=String(t.max);else gaps.push('weight limit');
+  v.gaps=gaps;return v;
+}
+function read(){
+  const r=parse($('ptext').value),f=r.lines.length,t=r.trucks.length;
+  $('merge').hidden=true;
+  if(!f&&!t){$('pmsg').textContent=$('ptext').value.trim()?'No length x width x height found in that text.':'Paste something first.';return}
+  before=null;
+  if(f){
+    if(S.lines.length&&!S.sample)before=S.lines;
+    S.lines=r.lines.map(n=>({id:newId(),...n}));
+  }else if(S.sample)S.lines=[];
+  if(t){S.fleet=S.fleet.filter(v=>!v.mine);S.fleet.push(...r.trucks.slice(0,12).map((k,i)=>toVehicle(k,i,t>1)));S.sel=null}
+  else if(f&&S.sel&&!S.fleet.find(v=>v.id===S.sel)?.mine)S.sel=null;
+  S.sample=false;commit();drawAll();
+  $('ptext').value='';
+  $('pmsg').textContent=`Read ${list([f&&`${f} freight ${f===1?'line':'lines'}`,t&&`${t} ${t===1?'truck':'trucks'}`].filter(Boolean))}.`+(r.missed?` Skipped ${r.missed} without all three sizes.`:'');
+  $('merge').hidden=!before;
+}
+$('read').onclick=read;
+$('ptext').addEventListener('paste',()=>setTimeout(read,0));
+$('ptext').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();read()}});
+$('merge').onclick=()=>{S.lines=[...before,...S.lines];before=null;$('merge').hidden=true;$('pmsg').textContent='Both loads are in the list.';commit();drawAll()};
 
 /* freight list */
 function drawLines(){
   $('sample').hidden=!S.sample;
-  const f=(n,k,label,cls='',mode='decimal')=>`<label class="${cls}">${label}<input id="l${n.id}-${k}" data-k="${k}" value="${esc(n[k])}" inputmode="${mode}" autocomplete="off"></label>`;
-  $('lines').innerHTML=S.lines.map((n,i)=>`<div class="item" data-i="${i}">
+  const f=(n,k,label,cls,mode='decimal',short)=>`<label class="f ${cls}"><span>${short||label}</span><input id="l${n.id}-${k}" class="${cls}" data-k="${k}" value="${esc(n[k])}" inputmode="${mode}" autocomplete="off" aria-label="${label}"></label>`;
+  $('lines').innerHTML=S.lines.length?`<div class="item head" aria-hidden="true"><span></span><span>Name</span><span>Qty</span><span>Length</span><span>Width</span><span>Height</span><span>Lb each</span><span>Turn</span><span>Stack</span><span>Pickup</span></div>`+S.lines.map((n,i)=>`<div class="item" data-i="${i}">
    <span class="key" style="background:${col(i)}">${tag(i)}</span>
-   ${f(n,'name','Name','nm','text')}${f(n,'q','Qty','q','numeric')}${f(n,'l','Length')}${f(n,'w','Width')}${f(n,'h','Height')}${f(n,'wt','Lb each','wt')}
+   ${f(n,'name','Name','nm','text')}${f(n,'q','Qty','q','numeric')}${f(n,'l','Length','dim','decimal','L')}${f(n,'w','Width','dim','decimal','W')}${f(n,'h','Height','dim','decimal','H')}${f(n,'wt','Lb each','wt','decimal','Lb')}
+   <label class="f tn"><span>Turn</span><input type="checkbox" class="turn" id="l${n.id}-turn" data-k="turn" aria-label="Can turn" ${n.turn?'checked':''}></label>
+   <label class="f st"><span>Stack</span><select id="l${n.id}-max" data-k="max" aria-label="Stack">${['1','2','3','4','5','6'].map(v=>`<option value="${v}" ${n.max===v?'selected':''}>${v==='1'?'No':v+' high'}</option>`).join('')}</select></label>
+   <label class="f pk"><span>Pickup</span><select id="l${n.id}-pu" data-k="pu" aria-label="Pickup">${['1','2','3'].map(v=>`<option ${n.pu===v?'selected':''}>${v}</option>`).join('')}</select></label>
    <button class="x" id="l${n.id}-del" data-del aria-label="Remove line ${tag(i)}">&times;</button>
-   <div class="more">
-    <label class="check"><input type="checkbox" id="l${n.id}-turn" data-k="turn" ${n.turn?'checked':''}>Can turn</label>
-    <label>Stack <select id="l${n.id}-max" data-k="max">${[['1','No'],['2','2 high'],['3','3 high'],['4','4 high']].map(([v,t])=>`<option value="${v}" ${n.max===v?'selected':''}>${t}</option>`).join('')}</select></label>
-    <label>Pickup <select id="l${n.id}-pu" data-k="pu">${['1','2','3'].map(v=>`<option ${n.pu===v?'selected':''}>${v}</option>`).join('')}</select></label>
-   </div><p class="bad" id="l${n.id}-bad"></p></div>`).join('')||'<p>No freight yet. Add a line or paste an email.</p>';
+   <p class="bad" id="l${n.id}-bad"></p></div>`).join(''):'';
 }
 function lineEdit(e){
   const el=e.target,k=el.dataset.k,row=el.closest('.item');
   if(!k||!row)return;
-  const n=S.lines[row.dataset.i];
-  n[k]=el.type==='checkbox'?el.checked:el.value;
+  S.lines[row.dataset.i][k]=el.type==='checkbox'?el.checked:el.value;
   if(S.sample){S.sample=false;$('sample').hidden=true}
   soon();
 }
@@ -425,24 +692,11 @@ $('add').onclick=()=>{
   S.lines.push({id,name:'',q:'1',l:'',w:'',h:'',wt:'',turn:true,max:'1',pu:p?p.pu:'1'});
   commit();drawLines();calc();$(`l${id}-l`).focus();
 };
-$('clear').onclick=()=>{S.lines=[];S.sel=null;S.sample=false;commit();drawLines();calc()};
+$('clear').onclick=()=>{S.lines=[];S.fleet=S.fleet.filter(v=>!v.mine);if(!S.fleet.length)S.fleet=FLEET();S.sel=null;S.sample=false;$('pmsg').textContent='';$('merge').hidden=true;commit();drawAll();$('ptext').focus()};
 $('undo').onclick=()=>{
   if(!undo.length)return;
-  last=undo.pop();S=JSON.parse(last);$('undo').disabled=!undo.length;
-  try{localStorage.setItem(KEY,last)}catch{}
-  drawAll();
+  last=undo.pop();S=JSON.parse(last);$('undo').disabled=!undo.length;$('merge').hidden=true;$('pmsg').textContent='';store(last);drawAll();
 };
-$('showpaste').onclick=()=>{const h=$('paste').hidden;$('paste').hidden=!h;$('showpaste').setAttribute('aria-expanded',h);if(h)$('ptext').focus()};
-function takePaste(swap){
-  const {lines,missed}=parse($('ptext').value);
-  if(!lines.length){$('pmsg').textContent='No length x width x height found in that text.';return}
-  if(swap||S.sample)S.lines=[];
-  for(const n of lines)S.lines.push({id:newId(),...n});
-  S.sample=false;S.sel=null;commit();drawLines();calc();$('ptext').value='';
-  $('pmsg').textContent=`Added ${lines.length} ${lines.length===1?'line':'lines'}. Check them below.`+(missed?` Skipped ${missed} with only two sizes.`:'');
-}
-$('addpaste').onclick=()=>takePaste(false);
-$('swappaste').onclick=()=>takePaste(true);
 
 /* vehicles and options */
 function drawVehs(){
@@ -454,122 +708,169 @@ function drawVehs(){
    ${F.map(([k,t])=>`<label>${t}<input id="${v.id}-${k}" data-k="${k}" value="${esc(v[k])}" inputmode="decimal"></label>`).join('')}</div>`).join('');
 }
 function vehEdit(e){
-  const el=e.target,row=el.closest('.veh');if(!el.dataset.k||!row)return;
-  S.fleet[row.dataset.i][el.dataset.k]=el.type==='checkbox'?el.checked:el.value;soon();
+  const el=e.target,k=el.dataset.k,row=el.closest('.veh');if(!k||!row)return;
+  const v=S.fleet[row.dataset.i];v[k]=el.type==='checkbox'?el.checked:el.value;
+  const g={W:'inside width and height',H:'inside width and height',dW:'door size',dH:'door size',max:'weight limit'}[k];
+  if(v.gaps&&g)v.gaps=v.gaps.filter(x=>x!==g);
+  soon();
 }
 $('vehs').addEventListener('input',vehEdit);
 $('vehs').addEventListener('change',e=>{vehEdit(e);commit()});
 $('vehs').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;S.fleet.splice(b.closest('.veh').dataset.i,1);S.sel=null;commit();drawVehs();calc()});
-$('addveh').onclick=()=>{const id='v'+(Math.max(...S.fleet.map(v=>+v.id.slice(1)||0))+1);S.fleet.push({id,name:'My truck',L:'288',W:'97',H:'97',dW:'93',dH:'82',max:'8000',wells:'',dock:true});commit();drawVehs();calc();$(id+'-name').focus()};
+$('addveh').onclick=()=>{const id='v'+(Math.max(6,...S.fleet.map(v=>+v.id.slice(1)||0))+1);S.fleet.push({...FLEET()[4],id,name:'My truck'});commit();drawVehs();calc();$(id+'-name').focus()};
 $('resetveh').onclick=()=>{S.fleet=FLEET();S.sel=null;commit();drawVehs();calc()};
-function drawOpt(){
-  $('o-side').value=S.opt.side;$('o-head').value=S.opt.head;$('o-door').checked=S.opt.doorStack;$('o-dock').checked=S.opt.dock;
-}
+function drawOpt(){$('o-side').value=S.opt.side;$('o-head').value=S.opt.head;$('o-door').checked=S.opt.doorStack;$('o-dock').checked=S.opt.dock}
 for(const [id,k] of [['o-side','side'],['o-head','head'],['o-door','doorStack'],['o-dock','dock']]){
   $(id).addEventListener('input',()=>{S.opt[k]=$(id).type==='checkbox'?$(id).checked:$(id).value;soon()});
   $(id).addEventListener('change',commit);
 }
 $('forks').addEventListener('change',e=>{S.opt.fork[e.target.dataset.pu]=e.target.checked;commit();calc()});
 
-/* results */
+/* results: a quick answer right away, then a long search in the background for anything unsettled */
 let timer;const soon=()=>{clearTimeout(timer);timer=setTimeout(calc,160)};
 const volume=r=>r.V.L*r.V.W*r.V.H;
+const better=(vid,r)=>{const i=res.findIndex(o=>o.v.id===vid),o=res[i];if(o&&((r.ok&&!o.ok)||(r.ok===o.ok&&r.need<o.need-.01))){r.v=o.v;res[i]=r}};
+let worker=null;
+try{
+  worker=new Worker(URL.createObjectURL(new Blob([$('engine').textContent+`
+onmessage=e=>{const {id,items,opt,todo}=e.data;for(const v of todo)postMessage({id,vid:v.id,r:Engine.evaluate(items,v,opt,30)});postMessage({id,done:true})}`],{type:'text/javascript'})));
+  worker.onmessage=e=>{
+    const m=e.data;if(m.id!==job)return;
+    if(m.done){busy=false;return show()}
+    better(m.vid,m.r);
+  };
+  worker.onerror=()=>{worker=null;if(S)calc()}; // blocked by the browser: search on the page instead
+}catch{worker=null}
+const settled=r=>!r.placed.length||r.len<=r.bound+.5;
 function calc(){
   clearTimeout(timer);
   ex=expand(S.lines,S.opt);
   res=S.fleet.map(v=>evaluate(ex.items,v,S.opt)).sort((a,b)=>volume(a)-volume(b));
-  const pick=res.find(r=>r.ok),big=res[res.length-1];
-  cur=res.find(r=>r.v.id===S.sel)||pick||big;
-  shown=1e9;
-  const pus=[...new Set(ex.items.map(i=>i.pu))].sort();
-  $('forks').innerHTML=(pus.length?pus:[1]).map(p=>`<label class="check"><input type="checkbox" id="fork${p}" data-pu="${p}" ${S.opt.fork[p]!==false?'checked':''}>Forklift${pus.length>1?' at pickup '+p:''}</label>`).join('');
-  S.lines.forEach((n,i)=>{const el=$(`l${n.id}-bad`);if(el)el.textContent=ex.skipped.includes(i)?'Needs quantity, length, width and height.':cur.blocked[i]?`Won't go in the ${cur.v.name}: ${cur.blocked[i]}.`:''});
-
-  if(!ex.items.length){
-    $('verdict').textContent='Add freight to see what it fits in';$('sub').textContent='';
-  }else{
-    $('verdict').textContent=S.sel?`${cur.v.name}: ${cur.ok?'it fits':"won't fit"}`:pick?`${pick.v.name} fits`:'No vehicle on your list fits';
-    const e1=pus.length>1&&cur.ok?` Keep pickup ${pus[0]} inside the first ${feet(cur.ends[pus[0]])}.`:'';
-    $('sub').textContent=cur.ok?`Uses ${feet(cur.need)} of ${feet(cur.V.L,false)}, ${lb(cur.weight)} of ${lb(cur.V.max)}.${e1}`:cap(cur.why.map(w=>(w.line!==undefined?`${tag(w.line)} is `:'')+w.text).join('; '))+'.';
+  shown=1e9;job++;busy=false;choose();
+  const todo=res.filter(r=>r.close||(r===cur&&!settled(r))).map(r=>r.v);
+  if(ex.items.length&&todo.length){
+    busy=true;
+    if(worker)worker.postMessage({id:job,items:ex.items,opt:S.opt,todo});
+    else{const id=job,next=()=>{if(id!==job)return;const v=todo.shift();if(!v){busy=false;return show()}better(v.id,evaluate(ex.items,v,S.opt,30));setTimeout(next,0)};setTimeout(next,0)}
   }
-  $('fleet').innerHTML=ex.items.length?res.map(r=>`<button id="pick-${r.v.id}" data-id="${r.v.id}" class="${r.ok?'':'no'}" aria-pressed="${r===cur}">
+  findHint();show();
+}
+function choose(){
+  const mine=res.filter(r=>r.v.mine),pick=res.find(r=>r.ok&&!r.v.mine);
+  cur=res.find(r=>r.v.id===S.sel)||mine.find(r=>r.ok)||mine[0]||pick||res[res.length-1];
+  return pick;
+}
+// Freight counts as not stackable unless told otherwise. Say so when stacking would save a truck size.
+function findHint(){
+  hint=null;
+  const loose=S.lines.map((n,i)=>i).filter(i=>ex.items.some(t=>t.line===i&&t.max===1&&!t.floor));
+  if(!loose.length||ex.items.length<2||ex.items.length>70)return;
+  const items=ex.items.map(t=>t.max===1&&!t.floor?{...t,max:2}:t);
+  const best=res.findIndex(r=>r.ok),mine=res.filter(r=>r.v.mine);
+  const tries=[...(mine.some(r=>r.ok)?[]:mine),...res.slice(0,best<0?res.length:best)]; // their own truck first
+  for(const {v} of tries){
+    const r=evaluate(items,v,S.opt,.6);
+    if(r.ok){const used=loose.filter(k=>r.placed.some(p=>p.it.line===k&&p.lv>1)||r.placed.some(p=>p.lv>1&&p.it.line!==k));hint={v,lines:used.length?used:loose};return}
+  }
+}
+const reason=w=>(w.line!==undefined?`${tag(w.line)} is `:'')+w.text;
+function show(){
+  const pick=choose(),I=ex.items,pus=[...new Set(I.map(i=>i.pu))].sort(),name=cur.v.name;
+  const noWt=I.filter(i=>!i.wt).length,part=ex.skipped.length||ex.cut;
+  $('forks').innerHTML=(pus.length?pus:[1]).map(p=>`<label class="check"><input type="checkbox" id="fork${p}" data-pu="${p}" ${S.opt.fork[p]!==false?'checked':''}>Forklift${pus.length>1?' at pickup '+p:''}</label>`).join('');
+  S.lines.forEach((n,i)=>{const el=$(`l${n.id}-bad`);if(el)el.textContent=ex.skipped.includes(i)?'Not counted yet. Needs quantity, length, width and height.':cur.blocked[i]?`Won't go in ${name}: ${cur.blocked[i]}.`:''});
+  const V=cur.V,fits=part?'fits so far':noWt?'fits by size':'fits';
+  if(!I.length){
+    $('verdict').textContent=cur.v.mine?`${name} is ready`:'What are you loading?';
+    $('sub').textContent=cur.v.mine?`Room inside: ${feet(V.L,false)} long, ${V.wells?Math.min(V.W,V.wells):V.W} in wide, ${V.H} in high. Door ${V.dW} x ${V.dH} in. Now paste the freight.`:'Paste the freight, the truck, or both.';
+    $('proof').textContent='';
+  }else{
+    const other=cur.v.mine&&!cur.ok&&pick?` ${pick.v.name} ${fits}.`:'';
+    $('verdict').textContent=cur.ok?`${name} ${fits}`:pick||S.sel||cur.v.mine?`${name} won't fit it`:'Nothing on your list fits';
+    const e1=pus.length>1&&cur.ok?` Keep pickup ${pus[0]} inside the first ${feet(cur.ends[pus[0]])}.`:'';
+    $('sub').textContent=cur.ok?`Uses ${feet(cur.need)} of ${feet(V.L,false)}, ${noWt===I.length?'weight not given':`${lb(cur.weight)} of ${lb(V.max)}`}.${e1}`:cap(cur.why.map(reason).join('; '))+'.'+other;
+    $('proof').textContent=cur.ok?`Checked ${I.length} ${I.length===1?'piece':'pieces'} one by one: walls, door, overlap, support and load order all pass.`
+      :hint?.v===cur.v?"It's a no with everything on the floor. Stacking 2 high makes it fit.":cur.hard?'This is a firm no. No arrangement changes it.':busy?'Close one. Trying thousands more layouts...':'Close, but no layout found works. Treat it as a no unless a piece can stack, turn or stay behind.';
+  }
+  $('fleet').innerHTML=I.length?res.map(r=>`<button id="pick-${r.v.id}" data-id="${r.v.id}" class="${r.ok?'':'no'}" aria-pressed="${r===cur}" title="${esc(r.why.map(reason).join('; '))}">
     <b>${esc(r.v.name)}</b><span class="tag">${r.ok?'Fits':'No'}</span>
-    <span class="why">${r.ok?`${feet(r.V.L-r.need,false)} of floor left`:esc(cap(r.why.map(w=>(w.line!==undefined?tag(w.line)+' is ':'')+w.text).join('; ')))}</span>
-    <span class="bar"><i style="width:${Math.min(100,r.need/r.V.L*100)}%"></i></span></button>`).join(''):'';
-  drawNeed();drawWatch(pus);$('plan').value=plan(pus);
-  $('step').max=cur.placed.length;$('step').value=cur.placed.length;stepText();
+    <span class="why">${r.ok?`${feet(V.L&&r.V.L-r.need,false)} left`:esc(cap(reason(r.why[0])))}</span>
+    <i style="width:${Math.min(100,r.need/r.V.L*100)}%"></i></button>`).join(''):'';
+  drawNeed(I);drawWatch(pus,noWt);$('plan').value=plan(pus);$('copy').disabled=!cur.ok;
+  $('step').max=cur.placed.length;$('step').value=Math.min(shown,cur.placed.length);$('steps').style.visibility=cur.placed.length?'':'hidden';stepText();
   build();
 }
-$('fleet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.sel=S.sel===b.dataset.id?null:b.dataset.id;commit();calc();$('pick-'+b.dataset.id)?.focus({preventScroll:true})});
+$('fleet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;S.sel=S.sel===id?null:id;commit();calc();$('pick-'+id)?.focus({preventScroll:true})});
 
-function drawNeed(){
+function drawNeed(I){
   const P=cur.placed;
-  $('need').innerHTML=(P.length?[
-    ['Floor length',feet(cur.need)],
-    ['Width',Math.ceil(Math.max(...P.map(p=>p.y+p.w))+cur.side)+' in'],
-    ['Height',Math.ceil(Math.max(...P.map(p=>p.z+p.h))+inches(S.opt.head))+' in'],
-    [`Weight, ${ex.items.length} pieces`,lb(cur.weight)]]:[['Floor length','0 ft'],['Width','0 in'],['Height','0 in'],['Weight','0 lb']])
+  $('need').hidden=!P.length;
+  if(P.length)$('need').innerHTML=[['Length needed',feet(cur.need)],['Width needed',Math.ceil(Math.max(...P.map(p=>p.y+p.w))+cur.side)+' in'],['Height needed',Math.ceil(Math.max(...P.map(p=>p.z+p.h))+inches(S.opt.head))+' in'],[`${I.length} ${I.length===1?'piece':'pieces'}`,I.some(i=>i.wt)?lb(cur.weight):'No weight']]
     .map(([t,v])=>`<div><b>${v}</b>${t}</div>`).join('');
 }
-function drawWatch(pus){
-  const w=[],add=(t,stop)=>w.push([t,stop]),I=ex.items,P=cur.placed;
-  if(cur.out.length)add(`${cur.out.length} ${cur.out.length===1?'piece is':'pieces are'} left on the dock. The space figures above leave ${cur.out.length===1?'it':'them'} out.`,1);
+const HEAVY=1500;
+function drawWatch(pus,noWt){
+  const w=[],add=(t,stop,btn)=>w.push([t,stop,btn]),I=ex.items,P=cur.placed,V=cur.V;
+  if(hint)add(`Freight ${list(hint.lines.map(tag))} ${hint.lines.length>1?'are':'is'} set to no stacking. If ${hint.lines.length>1?'they':'it'} can go 2 high, the load fits ${hint.v.mine?low(hint.v.name):(res.some(r=>r.ok)?'a smaller ':'a ')+hint.v.name}.`,0,'Stack 2 high');
+  if(ex.skipped.length)add(`Line ${list(ex.skipped.map(tag))} ${ex.skipped.length===1?"isn't":"aren't"} counted yet. Sizes are missing.`,1);
+  if(cur.v.gaps?.length)add(`You didn't give the ${list(cur.v.gaps)} for ${low(cur.v.name)}, so typical figures are used. Ask the carrier.`,1);
+  if(cur.out.length)add(`${cur.out.length} ${cur.out.length===1?'piece stays':'pieces stay'} on the dock, so the space needed leaves ${cur.out.length===1?'it':'them'} out.`,1);
   if(ex.cut)add(`Only the first ${Engine.MAX_PIECES} pieces are packed. ${ex.cut} more were left out.`,1);
-  const nw=I.filter(i=>!i.wt).length;
-  if(nw)add(`${nw} ${nw===1?'piece has':'pieces have'} no weight, so the weight check is incomplete.`,1);
+  if(noWt)add(`${noWt} ${noWt===1?'piece has':'pieces have'} no weight, so the weight isn't checked.`,1);
+  if(cur.lane)add(`Pickup ${pus[0]} has to leave a lane open for pickup ${pus[1]}. Send the dock the Top view, not only the text.`,1);
   if(P.some(p=>p.lv>1)){
-    const flat=evaluate(I,cur.v,S.opt,true);
-    add(`If the dock won't stack, this load needs ${feet(flat.need)} of floor. ${flat.need<=cur.V.L?'It still fits.':`The ${cur.v.name} has ${feet(cur.V.L,false)}, so call ahead.`}`,flat.need>cur.V.L);
+    const flat=evaluate(I,cur.v,S.opt,1,true);
+    add(`If the dock won't stack, it needs ${feet(flat.need)} of floor. ${flat.need<=V.L?'It still fits.':`${cur.v.name} has ${feet(V.L,false)}, so call ahead.`}`,flat.need>V.L);
   }
   for(const p of pus){
     const h=I.filter(i=>i.pu===p&&i.floor&&i.max>1);
-    if(h.length)add(`Pickup ${p} has no forklift, so ${h.length} stackable ${h.length===1?'piece stays':'pieces stay'} on the floor.`);
+    if(h.length)add(`No forklift at pickup ${p}, so ${h.length} stackable ${h.length===1?'piece stays':'pieces stay'} on the floor.`);
   }
-  if(cur.ok&&cur.V.L-cur.need<12)add(`Only ${feet(cur.V.L-cur.need,false)} to spare. One sloppy row and the door won't close.`,1);
+  if(cur.ok){
+    if(V.L-cur.need<12)add(`Only ${feet(V.L-cur.need,false)} of length to spare. One loose row and the door won't close.`,1);
+    const wide=P.length?Math.max(...P.map(p=>p.y+p.w)):0;
+    if(cur.v.id==='v5'&&!cur.v.mine&&wide>95)add('This plan needs a full 96 in between the walls. About 1 in 10 of the 26 ft trucks carriers offered were narrower, and about 1 in 5 were exactly 96 with no slack, so ask.');
+    const dw=V.dW-Math.max(0,...P.map(p=>p.w)),dh=V.dH-Math.max(0,...P.map(p=>S.opt.doorStack===false?p.h:p.z+p.h));
+    if(P.length&&dw<3)add(`Tight at the door: ${+dw.toFixed(1)} in of width to spare.`,1);
+    if(P.length&&dh<4)add(`Tight at the door: ${+dh.toFixed(1)} in of height to spare.`,1);
+    if(V.wells&&V.wells<V.W&&P.some(p=>V.wells-p.w<3))add(`Tight between the wheel wells: ${+(V.wells-Math.max(...P.map(p=>p.w))).toFixed(1)} in to spare.`,1);
+  }
   const T=P.reduce((s,p)=>s+p.it.wt,0);
   if(T>1000){
-    const off=cur.side/2;
-    const y=P.reduce((s,p)=>s+p.it.wt*(p.y+off+p.w/2),0)/T/cur.lane,x=P.reduce((s,p)=>s+p.it.wt*(p.x+p.l/2),0)/T/cur.V.L;
+    const lane=V.wells?Math.min(V.W,V.wells):V.W,y=P.reduce((s,p)=>s+p.it.wt*(p.y+cur.side/2+p.w/2),0)/T/lane,x=P.reduce((s,p)=>s+p.it.wt*(p.x+p.l/2),0)/T/V.L;
     if(y<.4||y>.6)add(`The weight sits toward the ${y<.4?'driver':'passenger'} side. Center the single rows if you can.`);
-    if(cur.V.L>500&&T>20000&&(x<.4||x>.6))add(`${lb(T)} sits toward the ${x<.4?'nose':'doors'}. Spread it out or scale it for axle weight.`,1);
+    if(V.L>500&&T>20000&&(x<.4||x>.6))add(`${lb(T)} sits toward the ${x<.4?'nose':'doors'}. Spread it out or scale it for axle weight.`,1);
   }
   const top=I.length?Math.max(...I.map(i=>i.wt)):0;
   if(top>HEAVY)add(`Heaviest piece is ${lb(top)}. Check the liftgate rating if there's no dock.`);
-  $('watch').innerHTML=w.map(([t,s])=>`<li class="${s?'stop':''}">${esc(t)}</li>`).join('')||`<li>${I.length?'Nothing unusual about this load.':'Add freight first.'}</li>`;
+  $('watch').hidden=!w.length;
+  $('watch').innerHTML=w.map(([t,s,b])=>`<li class="${s?'stop':''}">${esc(t)}${b?` <button id="dohint">${b}</button>`:''}</li>`).join('');
 }
-const HEAVY=1500;
+$('watch').addEventListener('click',e=>{if(e.target.id!=='dohint'||!hint)return;for(const i of hint.lines)S.lines[i].max='2';S.sel=null;S.sample=false;commit();drawLines();calc()});
 
 // Plain-text instructions for the shipper's dock.
 function plan(pus){
   if(!cur.placed.length)return 'Add freight to get dock instructions.';
-  if(!cur.ok)return `This load does not fit the ${cur.v.name}. Pick a vehicle that fits to get instructions.`;
+  if(!cur.ok)return `This load does not fit ${cur.v.name}. Pick a vehicle that fits to get instructions.`;
   const o=[`LOAD PLAN: ${cur.v.name}`,`Floor ${feet(cur.V.L,false)}, door ${cur.V.dW} x ${cur.V.dH} in. Total ${ex.items.length} pieces, ${lb(cur.weight)}.`,''];
-  let from=0;
   pus.forEach((p,i)=>{
     const P=cur.placed.filter(q=>q.it.pu===p),end=cur.ends[p];
     o.push(pus.length>1?`PICKUP ${p}`:'LOADING',i?`Load tight against pickup ${pus[i-1]}'s freight, with no gaps.`:'Start tight against the nose, with no gaps.');
+    if(cur.lane&&i<pus.length-1)o.push(`Keep to the walls and leave the lane open for pickup ${pus[i+1]}, as shown in the drawing.`);
     for(const k of [...new Set(P.map(q=>q.it.line))]){
-      const Q=P.filter(q=>q.it.line===k),n=S.lines[k],t=Q.filter(q=>q.turned).length,lv=Math.max(...Q.map(q=>q.lv));
-      const it=Q[0].it,sq=it.l===it.w;
-      const way=sq?'':t===0?`${it.l} in side runs nose to door`:t===Q.length?`${it.l} in side goes across the truck`:`${t} with the ${it.l} in side across, ${Q.length-t} with it nose to door`;
+      const Q=P.filter(q=>q.it.line===k),n=S.lines[k],t=Q.filter(q=>q.turned).length,lv=Math.max(...Q.map(q=>q.lv)),it=Q[0].it;
+      const way=it.l===it.w?'':t===0?`${it.l} in side runs nose to door`:t===Q.length?`${it.l} in side goes across the truck`:`${t} with the ${it.l} in side across, ${Q.length-t} with it nose to door`;
       o.push(`- ${Q.length} x ${n.name||'Piece'} (${tag(k)}) ${it.l}x${it.w}x${it.h}${it.wt?', '+lb(it.wt)+' each':''}: ${[lv>1?`stack up to ${lv} high`:'floor only',way].filter(Boolean).join(', ')}`);
     }
-    o.push(`Must end within ${feet(end)} of the nose.${i<pus.length-1?` Keep the last ${feet(cur.V.L-end,false)} clear for the next pickup.`:''}`,'');
-    from=end;
+    o.push(`Must end within ${feet(end)} of the nose.${i<pus.length-1&&!cur.lane?` Keep the last ${feet(cur.V.L-end,false)} clear for the next pickup.`:''}`,'');
   });
   o.push('Heavy pieces on the bottom. Strap or bar the last row.');
   return o.join('\n');
 }
-$('copy').onclick=async()=>{
-  const b=$('copy');
-  try{await navigator.clipboard.writeText($('plan').value);b.textContent='Copied'}
-  catch{$('plan').focus();$('plan').select();b.textContent='Press copy on your keyboard'}
-  setTimeout(()=>b.textContent='Copy',2000);
-};
 
-/* 3D view: draws only when something changes, so it costs nothing while idle */
+/* 3D view, drawn with Three.js (open source, MIT). It only draws when something changes. */
 let R3=null,cam,scene,load,parts=[],box,az=0,el=0,zoom=1;
-const stepText=()=>{const n=+$('step').value,t=cur?.placed.length||0;$('stepout').textContent=t?(n===t?`All ${t} pieces`:`${n} of ${t}`):''};
+const stepText=()=>{const n=+$('step').value,t=cur?.placed.length||0;$('stepout').textContent=t?(n===t?`All ${t} ${t===1?'piece':'pieces'}`:`${n} of ${t}`):''};
 $('step').addEventListener('input',()=>{shown=+$('step').value;stepText();parts.forEach(([g,i])=>g.visible=i<shown);paint()});
 function noView(t){$('noview').hidden=false;$('noview').textContent=t}
 function init3(){
@@ -577,12 +878,12 @@ function init3(){
   try{R3=new THREE.WebGLRenderer({canvas:$('cv'),alpha:true,antialias:true})}
   catch{noView("This browser can't show 3D. The answers on this page are still right.");return}
   R3.setPixelRatio(Math.min(2,devicePixelRatio||1));
-  scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(32,1,.1,900);
+  scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(30,1,.1,900);
   scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,2.1));
-  const sun=new THREE.DirectionalLight(0xffffff,1.7);sun.position.set(18,40,30);scene.add(sun);
+  const sun=new THREE.DirectionalLight(0xffffff,1.9);sun.position.set(14,40,34);scene.add(sun);
   const ro=new ResizeObserver(()=>{const b=$('view');R3.setSize(b.clientWidth,b.clientHeight,false);cam.aspect=b.clientWidth/Math.max(1,b.clientHeight);cam.updateProjectionMatrix();paint()});
   ro.observe($('view'));
-  setView('angle');
+  setView('front');
 }
 const texts=new Map();
 function textTex(t,color){
@@ -593,67 +894,131 @@ function textTex(t,color){
   const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=4;
   const r={tx,ratio:c.width/c.height};texts.set(k,r);return r;
 }
-function words(t,h,color,max){
-  const {tx,ratio}=textTex(t,color);let w=h*ratio;if(max&&w>max){h*=max/w;w=max}
-  return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
+function words(t,h,color){
+  const {tx,ratio}=textTex(t,color);
+  return new THREE.Mesh(new THREE.PlaneGeometry(h*ratio,h),new THREE.MeshBasicMaterial({map:tx,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
 }
-function block(l,h,w,color,o){return new THREE.Mesh(new THREE.BoxGeometry(l,h,w),new THREE.MeshLambertMaterial({color,...o}))}
+const paintOf=(color,o)=>new THREE.MeshLambertMaterial({color,...o});
+const block=(l,h,w,color,o)=>new THREE.Mesh(new THREE.BoxGeometry(l,h,w),paintOf(color,o));
+const clear=o=>({transparent:true,opacity:o,depthWrite:false});
+const at=(m,x,y,z)=>{m.position.set(x,y,z);load.add(m);return m};
+// flat faces from corner points, four per face, so bodies keep crisp angular facets
+function faces(quads,color,o){
+  const p=[];for(const [a,b,c,d] of quads)p.push(...a,...b,...c,...a,...c,...d);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.computeVertexNormals();
+  const m=new THREE.Mesh(g,paintOf(color,{side:THREE.DoubleSide,...o}));load.add(m);return m;
+}
+// A cab body from cross-sections, back to nose: [x, bottom, top, width at bottom, width at top]
+function cab(S3,mid,color,glass){
+  const P=S3.map(([x,b,t,wb,wt])=>({bl:[x,b,mid-wb/2],br:[x,b,mid+wb/2],tr:[x,t,mid+wt/2],tl:[x,t,mid-wt/2]})),Q=[[P[0].bl,P[0].br,P[0].tr,P[0].tl]];
+  for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];Q.push([a.tl,a.tr,b.tr,b.tl],[a.br,b.br,b.tr,a.tr],[a.bl,a.tl,b.tl,b.bl],[a.bl,b.bl,b.br,a.br])}
+  const n=P[P.length-1];Q.push([n.bl,n.br,n.tr,n.tl]);faces(Q,color);
+  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),shift=(p,x,y,z)=>[p[0]+x,p[1]+y,p[2]+z];
+  // windshield: the sloped top face between two sections
+  const a=P[glass.shield-1],b=P[glass.shield],e=.06,l0=mix(a.tl,a.tr,e),r0=mix(a.tr,a.tl,e),l1=mix(b.tl,b.tr,e),r1=mix(b.tr,b.tl,e);
+  faces([[mix(l0,l1,.05),mix(r0,r1,.05),mix(r0,r1,.93),mix(l0,l1,.93)].map(p=>shift(p,-.05,.06,0))],0x16212b);
+  // side windows, driver and passenger
+  for(const [k,s] of [['r',1],['l',-1]]){
+    const q=glass.side.map(([i,u,v])=>{const c=P[Math.floor(i)],d=P[Math.min(P.length-1,Math.floor(i)+1)],f=i%1;const bot=mix(c['b'+k],d['b'+k],f),topp=mix(c['t'+k],d['t'+k],f);return shift(mix(bot,topp,v),u,0,.05*s)});
+    faces([q],0x16212b);
+  }
+}
+function wheels(xs,r,W,disc=0xcfd6dd,inset=.5){
+  for(const x of xs)for(const z of [inset,W-inset]){
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.95,28),paintOf(0x1b2733));m.rotation.x=Math.PI/2;at(m,x,r,z);
+    const u=new THREE.Mesh(new THREE.CylinderGeometry(r*.56,r*.56,1.02,disc===0xcfd6dd?20:6),paintOf(disc,{flatShading:true}));u.rotation.x=Math.PI/2;at(u,x,r,z);
+  }
+}
+const kind=V=>V.wells?'van':V.L>=440?'semi':V.L<235?'small':'large';
+// Each returns how far the nose sticks out in front of the cargo floor
+const BODY={
+  van(L,W,H,b){ // one-piece van: long sloped nose, body-color sills and roof line
+    const t=b+H,w=W+.35,m=W/2;
+    cab([[0,.75,t+.12,w,w*.9],[-1.3,.75,t,w,w*.88],[-4,.75,b+2.75,w,w*.84],[-5.9,.8,b+2,w*.94,w*.78],[-6.35,.9,b+.7,w*.86,w*.8]],m,0xf4f6f8,{shield:2,side:[[.25,0,.56],[.25,0,.9],[1.12,0,.9],[1.86,0,.62]]});
+    for(const z of [-.1,W+.1])at(block(L,b-.85,.12,0xf4f6f8),L/2,(b+.75)/2,z);
+    for(const z of [.02,W-.02])at(block(L,.2,.2,0xf4f6f8),L/2,t+.05,z);
+    at(block(.12,.5,W*.8,0xc8102e),L+.05,.95,m);
+    for(const s of [-1,1])at(block(.1,.32,.9,0xfff3c4),-6.2,b+1,m+s*w*.3);
+    wheels([-4.2,L*.68],1.12,W,0xcfd6dd,.18);return 6.6;
+  },
+  small(L,W,H,b){ // cutaway van cab, lower than the box behind it
+    const m=W/2,w=Math.min(W,6.6);
+    cab([[-.15,1.2,7.3,w,w*.9],[-1.9,1.2,7.2,w,w*.88],[-3.5,1.2,4.9,w,w*.84],[-5.5,1.25,4.1,w*.92,w*.78],[-5.9,1.3,2.8,w*.86,w*.8]],m,0xffc02e,{shield:2,side:[[.2,0,.56],[.2,0,.9],[1.1,0,.9],[1.85,0,.6]]});
+    at(block(L,.35,2.4,0x26333f),L/2,b-.38,m);
+    at(block(.35,.4,W*.9,0x26333f),-5.9,1.45,m);
+    for(const s of [-1,1])at(block(.1,.34,.85,0xfff3c4),-5.78,3.1,m+s*w*.3);
+    wheels([-3.9,L*.7],1.35,W);return 6.2;
+  },
+  large(L,W,H,b){ // medium-duty conventional cab with a roof wedge up to the box
+    const m=W/2,w=W*.94,t=b+H;
+    cab([[-.2,1.5,8.7,w,w*.92],[-2.7,1.5,8.6,w,w*.9],[-3.9,1.5,6.1,w,w*.86],[-6.7,1.5,5.4,w*.84,w*.68],[-7.2,1.6,3.6,w*.8,w*.72]],m,0x2fa36b,{shield:2,side:[[.15,0,.56],[.15,0,.92],[.98,0,.92],[1.7,0,.64]]});
+    if(t>9.4)faces([[[-.25,t-.3,m-w*.42],[-.25,t-.3,m+w*.42],[-2.5,8.6,m+w*.36],[-2.5,8.6,m-w*.36]],[[-.25,8.6,m+w*.42],[-.25,t-.3,m+w*.42],[-2.5,8.6,m+w*.36],[-2.5,8.6,m+w*.36]],[[-.25,8.6,m-w*.42],[-.25,t-.3,m-w*.42],[-2.5,8.6,m-w*.36],[-2.5,8.6,m-w*.36]]],0x2fa36b);
+    at(block(L,.45,2.6,0x26333f),L/2,b-.42,m);
+    at(block(.4,.6,W*.92,0xcfd6dd),-7.2,1.75,m);at(block(.08,1.5,w*.4,0x26333f),-7.12,3.5,m);
+    for(const s of [-1,1])at(block(.1,.45,.95,0xfff3c4),-7.08,3.5,m+s*w*.31);
+    wheels([-5,L*.74],1.65,W);return 7.6;
+  },
+  semi(L,W,H,b){ // angular electric-style tractor: one long windshield slope, flat facets, then a trailer
+    const m=W/2,t=b+H,gap=1.6,w=W*.98;
+    cab([[-gap,1.25,t-.1,w,w*.94],[-gap-3.6,1.25,t-.1,w,w*.9],[-gap-9.6,1.25,5.9,w*.95,w*.74],[-gap-11.2,1.35,4.1,w*.74,w*.6],[-gap-11.6,1.5,2.9,w*.66,w*.6]],m,0xc3ccd5,{shield:2,side:[[.55,0,.52],[.55,0,.84],[1.18,0,.86],[1.78,0,.6]]});
+    for(const s of [-1,1])faces([[[-gap,.95,m+s*w*.5],[-gap,2.6,m+s*w*.505],[-gap-6.2,2.2,m+s*w*.497],[-gap-6.2,.95,m+s*w*.495]]],0x26333f);
+    faces([[[-gap-11.27,3.95,m-w*.31],[-gap-11.27,3.95,m+w*.31],[-gap-11.37,3.72,m+w*.31],[-gap-11.37,3.72,m-w*.31]].map(p=>[p[0]-.05,p[1],p[2]])],0xffffff,{emissive:0xffffff});
+    at(block(9,.5,2.6,0x26333f),2.2,b-1.15,m);at(block(L,.3,2.2,0x26333f),L/2,b-.32,m);
+    for(const z of [1.5,W-1.5]){at(block(.35,b-.5,.35,0x8a97a5),11.5,b/2,z);at(block(.9,.15,.7,0x8a97a5),11.5,.12,z)}
+    for(const z of [.02,W-.02])at(block(L-26,1.7,.08,0xffffff,clear(.35)),13+(L-26)/2,b-1.05,z);
+    wheels([-gap-8.6,1.1,5.2],1.65,W,0x9aa7b4);wheels([L-9.4,L-5.2],1.65,W);return gap+12;
+  }
+};
 function build(){
   if(!R3||!cur)return;
   if(load){scene.remove(load);load.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()})}
   load=new THREE.Group();parts=[];
-  const f=1/12,{V}=cur,L=V.L*f,W=V.W*f,H=V.H*f,van=!!V.wells,base=van?1.6:3.4;
-  const at=(m,x,y,z)=>{m.position.set(x,y,z);load.add(m);return m};
-  const glass=o=>({transparent:true,opacity:o,depthWrite:false});
-  // truck: x runs nose to door, z runs driver side to passenger side
+  const f=1/12,{V}=cur;if(!(V.L&&V.W&&V.H))return;
+  const L=V.L*f,W=V.W*f,H=V.H*f,k=kind(V),base={van:1.75,small:2.9,large:3.5,semi:4.1}[k];
+  // x runs nose to door, z runs driver side to passenger side
   at(block(L,.18,W,0xdfe6ee),L/2,base-.09,W/2);
-  at(block(.06,H,W,0xffffff,glass(.3)),-.03,base+H/2,W/2);
-  at(block(L,H,.06,0xffffff,glass(.16)),L/2,base+H/2,-.03);
-  const cage=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L,H,W)),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.75}));
-  at(cage,L/2,base+H/2,W/2);
+  at(block(.06,H,W,0xffffff,clear(.3)),-.03,base+H/2,W/2);
+  at(block(L,H,.06,0xffffff,clear(.16)),L/2,base+H/2,-.03);
+  at(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L,H,W)),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.8})),L/2,base+H/2,W/2);
   const dw=V.dW*f,dh=V.dH*f,dc=cur.out.length?0xff5a70:0xffffff,z0=(W-dw)/2;
   for(const [a,b,y,z] of [[dh,.14,dh/2,z0],[dh,.14,dh/2,z0+dw],[.14,dw+.14,dh,W/2]])at(new THREE.Mesh(new THREE.BoxGeometry(.14,a,b),new THREE.MeshBasicMaterial({color:dc})),L,base+y,z);
-  // cab and wheels
-  const big=L>40,cl=van?3.4:big?7:5.4,ch=van?H*.8:H*.82+1.4;
-  at(block(cl,ch,W*.94,0xc8102e),-cl/2-(big?1.4:.12),base-(van?.4:1.6)+ch/2,W/2);
-  at(block(.08,ch*.34,W*.8,0x1b2733),-cl-(big?1.4:.12)-.03,base-(van?.4:1.6)+ch*.74,W/2);
-  at(block(cl*.42,ch*.3,.08,0x1b2733),-cl*.66-(big?1.4:.12),base-(van?.4:1.6)+ch*.74,W*.97+.03);
-  const rad=van?1.15:1.65,wheel=x=>{for(const z of [.55,W-.55]){const m=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,.9,28),new THREE.MeshLambertMaterial({color:0x1b2733}));m.rotation.x=Math.PI/2;at(m,x,rad,z);const u=new THREE.Mesh(new THREE.CylinderGeometry(rad*.5,rad*.5,.94,20),new THREE.MeshLambertMaterial({color:0xcfd6dd}));u.rotation.x=Math.PI/2;at(u,x,rad,z)}};
-  wheel(-cl*.62-(big?1.4:0));if(big){wheel(2.6);wheel(L-9.5);wheel(L-5.4)}else wheel(L*(van?.66:.72));
-  if(van){const ww=(V.W-Math.min(V.W,V.wells))/2*f;if(ww>0)for(const z of [ww/2,W-ww/2])at(block(3.2,.95,ww,0x7f93a8),L*.66,base+.475,z)}
-  const shade=new THREE.Mesh(new THREE.PlaneGeometry(L+cl+3,W+1.4),new THREE.MeshBasicMaterial({color:0x001a3a,transparent:true,opacity:.45,depthWrite:false}));shade.rotation.x=-Math.PI/2;at(shade,(L-cl)/2,.01,W/2);
+  const nose=BODY[k](L,W,H,base);
+  if(k==='van'){const ww=(V.W-Math.min(V.W,V.wells))/2*f;if(ww>0)for(const z of [ww/2,W-ww/2])at(block(3.1,.85,ww,0x7f93a8),L*.68,base+.42,z)}
+  const shade=new THREE.Mesh(new THREE.PlaneGeometry(L+nose+1.6,W+1.4),new THREE.MeshBasicMaterial({color:0x001a3a,transparent:true,opacity:.45,depthWrite:false}));shade.rotation.x=-Math.PI/2;at(shade,(L-nose)/2,.01,W/2);
   // freight
-  const off=(V.W-cur.lane+cur.side)/2;
+  const lane=V.wells?Math.min(V.W,V.wells):V.W,off=(V.W-lane+cur.side)/2;
   const piece=(l,w,h,x,y,z,line,over)=>{
-    const g=new THREE.Group(),c=over?'#ff5a70':col(line),e=.06*f*12;
+    const g=new THREE.Group(),c=over?'#ff5a70':col(line),e=.06;
     const m=block(l*f-e*.5,h*f-e*.25,w*f-e*.5,c);g.add(m);
-    const ed=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0x14181d}));g.add(ed);
-    const s=Math.min(2.2,Math.min(l,w)*f*.62),a=words(tag(line),s,'#14181d');a.rotation.x=-Math.PI/2;a.position.y=h*f/2+.02;g.add(a);
-    const b=words(tag(line),Math.min(2.2,Math.min(l,h)*f*.62),'#14181d');b.position.z=w*f/2+.02;g.add(b);
-    const d=words(tag(line),Math.min(2.2,Math.min(w,h)*f*.62),'#14181d');d.rotation.y=Math.PI/2;d.position.x=l*f/2+.02;g.add(d);
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0x14181d})));
+    const face=(s,rx,ry,p)=>{const t=words(tag(line),Math.min(2.2,s*f*.62),'#14181d');t.rotation.set(rx,ry,0);t.position.set(...p);g.add(t)};
+    face(Math.min(l,w),-Math.PI/2,0,[0,h*f/2+.02,0]);face(Math.min(l,h),0,0,[0,0,w*f/2+.02]);face(Math.min(w,h),0,Math.PI/2,[l*f/2+.02,0,0]);
     g.position.set((x+l/2)*f,z*f+h*f/2,(y+w/2)*f);load.add(g);return g;
   };
-  let far=L;
+  let far=L,hidden=0;const reach=V.L+Math.max(150,V.L*.55); // past this, count the overflow instead of drawing it
   cur.placed.forEach((p,i)=>{
-    const over=p.x+p.l>V.L-cur.side+.01,g=piece(p.l,p.w,p.h,p.x,p.y+off,p.z,p.it.line,over);
-    g.position.y+=base;parts.push([g,i]);far=Math.max(far,(p.x+p.l)*f);
+    if(p.x+p.l>reach){hidden++;return}
+    const g=piece(p.l,p.w,p.h,p.x,p.y+off,p.z,p.it.line,p.x+p.l>V.L-cur.side+.01);
+    g.position.y+=base;g.visible=i<shown;parts.push([g,i]);far=Math.max(far,(p.x+p.l)*f);
   });
   // pieces that can't go in wait on the ground behind the truck
   let gx=far+3;
   cur.out.slice(0,12).forEach(it=>{piece(it.l,it.w,it.h,gx/f,Math.max(0,(V.W-it.w)/2),0,it.line,true);gx+=it.l*f+.8});
   if(cur.out.length)far=gx;
+  if(hidden){const t=words(`+${hidden} more`,1.7,'#ffffff'),tw=t.geometry.parameters.width;at(t,far+.6+tw/2,1.3,W);far+=tw+.8}
+  const room=far;
   // floor used by each pickup, written on the ground beside the truck
-  const zs=W+2.1;let from=0;const pus=Object.keys(cur.ends);
+  const zs=W+1.9,big=k==='semi'?2.3:1.6;let from=0;const pus=Object.keys(cur.ends);
   pus.forEach((p,i)=>{
-    const end=Math.min(cur.ends[p],1e4)*f;if(end-from<.2)return;
-    const s=block(end-from-.12,.05,.35,i%2?0xffd955:0xffffff);at(s,(from+end)/2,.03,zs);
-    const t=words((pus.length>1?`Pickup ${p}: `:'')+feet(cur.ends[p]),1.7,i%2?'#ffd955':'#ffffff'),tw=t.geometry.parameters.width;t.rotation.x=-Math.PI/2;at(t,Math.max(from+tw/2,(from+end)/2),.04,zs+1.3+i*1.7);from=end;
+    const end=Math.min(cur.ends[p]*f,room),c=i%2?'#ffd955':'#ffffff',s0=cur.lane?0:from;if(end-s0<.2)return;
+    at(block(end-s0-.12,.05,.3,c),(s0+end)/2,.03,zs+(cur.lane?i*.5:0));
+    const t=words((pus.length>1?`Pickup ${p}: `:'')+feet(cur.ends[p]),big,c),tw=t.geometry.parameters.width;t.rotation.x=-Math.PI/2;const tx=Math.max(s0+tw/2,(s0+end)/2);far=Math.max(far,tx+tw/2);at(t,tx,.04,zs+big*.8+(cur.lane?pus.length*.5:0)+i*big*1.02);from=end;
   });
   scene.add(load);
-  box={wz:W+.3,x0:-cl-(big?1.8:.6),x1:far+.4,y0:0,y1:base+H,z0:-.3,z1:zs+.6+pus.length*1.7};
+  box={wz:W+.3,x0:-nose,x1:far+.3,y0:0,y1:base+H,z0:-.3,z1:zs+(pus.length?pus.length*big*1.05+.5:0)};
   paint();
 }
-const VIEWS={angle:[.5,.38],side:[0,.1],top:[0,1.5],door:[1.5707,.1]};
+const VIEWS={angle:[.5,.36],front:[-.62,.3],side:[0,.1],top:[0,1.5],door:[1.5707,.1]};
 function setView(v){view=v;[az,el]=VIEWS[v];zoom=1;mark();paint()}
 const mark=()=>document.querySelectorAll('#views [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
 let queued=false;
@@ -661,13 +1026,13 @@ function paint(){if(!R3||!box||queued)return;queued=true;requestAnimationFrame((
 function frame(){
   const c=new THREE.Vector3((box.x0+box.x1)/2,(box.y0+box.y1)/2,box.wz/2);
   const dir=new THREE.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el));
-  const pts=[];for(const x of [box.x0,box.x1])for(const y of [box.y0,box.y1])for(const z of [box.z0,Math.abs(Math.sin(az))>.85?box.wz:box.z1])pts.push(new THREE.Vector3(x,y,z));
+  const pts=[];for(const x of [box.x0,box.x1])for(const y of [box.y0,box.y1])for(const z of [box.z0,Math.abs(Math.sin(az))>.85?box.wz:box.z1])if(z===box.z1&&z!==box.wz&&y===box.y1)pts.push(new THREE.Vector3(x,y,box.wz));else pts.push(new THREE.Vector3(x,y,z));
   const aim=d=>{cam.position.copy(c).addScaledVector(dir,d);cam.lookAt(c);cam.updateMatrixWorld()};
   const spread=()=>{let a=9,b=-9,u=9,v=-9;for(const p of pts){const q=p.clone().applyMatrix4(cam.matrixWorldInverse);if(q.z>-.5)return null;q.applyMatrix4(cam.projectionMatrix);a=Math.min(a,q.x);b=Math.max(b,q.x);u=Math.min(u,q.y);v=Math.max(v,q.y)}return [a,b,u,v]};
   let d=600;
   for(let pass=0;pass<6;pass++){ // zoom to fit, then slide the aim point to center what's visible
     let lo=5,hi=600;
-    for(let i=0;i<16;i++){d=(lo+hi)/2;aim(d);const s=spread();if(s&&s[1]-s[0]<1.92&&s[3]-s[2]<1.9)hi=d;else lo=d}
+    for(let i=0;i<16;i++){d=(lo+hi)/2;aim(d);const s=spread();if(s&&s[1]-s[0]<1.93&&s[3]-s[2]<1.92)hi=d;else lo=d}
     d=hi;aim(d);const s=spread();if(!s)break;
     const t=Math.tan(cam.fov*Math.PI/360)*d,e=cam.matrixWorld.elements;
     c.addScaledVector(new THREE.Vector3(e[0],e[1],e[2]),(s[0]+s[1])/2*t*cam.aspect).addScaledVector(new THREE.Vector3(e[4],e[5],e[6]),(s[2]+s[3])/2*t);
@@ -687,7 +1052,7 @@ $('cv').addEventListener('keydown',e=>{const k={ArrowLeft:()=>turn(-.12,0),Arrow
 
 init3();
 const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({state:S}));
+hot?.snapshot?.(()=>({state:S,text:$('ptext').value}));
 if(hot?.ready)hot.ready(start);else start(hot?.data??{});
 document.fonts?.ready.then(()=>{texts.clear();build()});
 }
