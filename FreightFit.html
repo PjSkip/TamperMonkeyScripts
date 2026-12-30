@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Freight Fit</title>
+<meta name="description" content="Paste a load and see which truck it fits in, with a 3D plan you can turn and send to the dock.">
+<meta name="theme-color" content="#002a5c">
 <meta name="claude:search" content="A truck load planner for freight dispatch. Paste freight sizes, a truck's sizes, or both, and it says whether the load fits, picks the smallest vehicle that works, or splits it over several trucks. A see-through 3D van, box truck or semi trailer on a blue panel shows the packed load beside a freight table and a vehicle comparison. Saves loads, keeps a vehicle list, and exports a PDF load plan. Also known as a cubing tool, freight fit calculator or load optimizer.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
@@ -30,7 +32,7 @@ input[type=checkbox]{width:19px;height:19px;margin:0;accent-color:light-dark(#00
 
 /* app bar */
 #bar{background:var(--deep);color:#fff;display:flex;align-items:stretch;gap:4px 20px;padding:0 16px;flex-wrap:wrap}
-#brand{font-size:20px;font-weight:800;align-self:center;padding-block:9px}
+#brand{display:flex;gap:9px;align-items:center;font-size:20px;font-weight:800;align-self:center;padding-block:9px}
 #tabs{display:flex;gap:2px;overflow-x:auto}
 #tabs button{background:none;border:0;border-radius:0;color:#cfe0f5;padding:4px 12px;min-height:46px;border-bottom:4px solid transparent;border-top:4px solid transparent}
 #tabs button:hover{color:#fff}#tabs button[aria-current=page]{color:#fff;border-bottom-color:#fff}
@@ -47,9 +49,10 @@ input[type=checkbox]{width:19px;height:19px;margin:0;accent-color:light-dark(#00
 #ptext{resize:vertical;line-height:1.35;min-height:88px;border-width:2px;border-color:var(--link)}
 #drop.over #ptext{background:var(--hover);border-style:dashed}
 #pmsg{overflow-wrap:anywhere}#pmsg.bad{color:light-dark(#b00d27,#ff94a3)}
-#start{display:grid;gap:12px}
-#start dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px}
-#start dt{font-weight:600}#start dd{margin:0;color:var(--soft)}
+#start,#quick{display:grid;gap:12px}#quick{gap:8px}
+#several button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+#tries,#recent{display:grid}#tries h3{padding-bottom:4px;border-bottom:1.5px solid var(--line)}
+#tries button{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;font-weight:400;padding:8px 4px;white-space:normal}#tries button:hover{background:var(--hover)}#tries b{font-weight:600}#tries span{color:var(--soft)}
 .item{display:grid;grid-template-columns:26px minmax(70px,1fr) 44px 48px 48px 48px 58px 34px 84px 48px 26px;gap:5px;padding:3px 0;align-items:center}
 .item.head{padding:0 0 2px;font-size:14px;color:var(--soft);border-bottom:1.5px solid var(--line)}
 .item .f{display:contents}.item .f>span{display:none}.item .turn{justify-self:center}
@@ -125,7 +128,8 @@ dialog::backdrop{background:#021d3b99}dialog>div{display:grid;gap:12px}
  #views button{padding:3px 8px}#tools{padding-inline:12px}#need{grid-template-columns:repeat(3,minmax(0,1fr))}
  #fleet .wt,#need .wt{display:none}.page .end{margin-left:0}#find{max-width:none!important}#fleet td,#fleet th{padding-inline:5px}
  #saved thead{display:none}#saved tr{display:grid;grid-template-columns:1fr auto;padding-block:8px;border-bottom:1.5px solid var(--line)}#saved td{height:auto;border:0;padding:2px 0}#saved td.wide{grid-column:1/-1}
- #start dl{grid-template-columns:minmax(0,1fr);gap:2px}#start dd{margin-bottom:8px}
+ #tries button{grid-template-columns:minmax(0,1fr);gap:0}
+ .fresh #loadbar{display:none}#loadbar #name{flex:1 1 calc(100% - 90px);max-width:none}#loadbar .end{margin-left:auto}
 }
 @media(min-width:1100px){
  html,body{height:100%}body{display:grid;grid-template-rows:auto minmax(0,1fr)}
@@ -141,7 +145,7 @@ dialog::backdrop{background:#021d3b99}dialog>div{display:grid;gap:12px}
 </head>
 <body>
 <header id="bar">
-  <h1 id="brand">Freight Fit</h1>
+  <h1 id="brand"><svg width="34" height="22" viewBox="0 0 34 22" aria-hidden="true"><path fill="#fff" d="M0 1h20v15H0z"/><path fill="#ffb81c" d="M21.500 6h6l5 5.500V16h-11z"/><path fill="#021d3b" d="M27 7.500l3.300 3.700H25V7.500z"/><circle cx="6" cy="17.500" r="3.500" fill="#fff" stroke="#002a5c" stroke-width="1.800"/><circle cx="26.500" cy="17.500" r="3.500" fill="#fff" stroke="#002a5c" stroke-width="1.800"/></svg>Freight Fit</h1>
   <nav id="tabs" aria-label="Pages"><button data-tab="plan" id="tab-plan">Load plan</button><button data-tab="loads" id="tab-loads">Saved loads</button><button data-tab="vehicles" id="tab-vehicles">Vehicles</button><button data-tab="checks" id="tab-checks">Checks</button></nav>
   <span id="host"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></span>
 </header>
@@ -163,12 +167,22 @@ dialog::backdrop{background:#021d3b99}dialog>div{display:grid;gap:12px}
     <textarea id="ptext" rows="3"></textarea>
     <div class="row"><button class="main" id="read">Check this load</button><button id="photo">Add file or photo</button><button id="prompt">Copy AI prompt</button><input type="file" id="file" hidden></div>
     <div class="row" id="msgs" hidden><span id="pmsg" class="soft" role="status"></span><button id="merge" hidden>Keep the old load too</button><button id="ask" hidden>Read it with Claude</button><button id="halt" hidden>Stop</button></div>
+    <div class="row" id="several" hidden></div>
   </div>
+  <form id="quick" hidden>
+    <h3>No sizes in this post</h3>
+    <p class="soft">If you know how many skids it is, that's enough for a first answer.</p>
+    <div class="row"><label class="row" for="qn">Skids <input id="qn" inputmode="numeric" autocomplete="off" style="width:84px"></label><button class="main">Work it out</button><button type="button" id="qask">Copy what to ask</button></div>
+  </form>
 </div>
 <div id="work">
   <section id="start">
-    <dl><dt>Freight only</dt><dd>Get the smallest vehicle that works.</dd><dt>Freight and truck</dt><dd>Get a yes or no for that truck.</dd><dt>Truck only</dt><dd>See the usable space inside.</dd></dl>
-    <div class="row"><button id="byhand">Type it in instead</button><button id="example" class="plain">Show an example</button><button id="resume" class="plain" hidden>Open my last load</button></div>
+    <div class="row"><button id="byhand">Type it in instead</button><button id="resume" hidden>Open my last load</button></div>
+    <div id="tries"><h3>Or try one</h3>
+      <button data-ex="10 skids, 8,000 lbs"><b>Just a count and a weight</b><span>10 skids, 8,000 lbs</span></button>
+      <button data-ex="" id="example"><b>Freight with sizes</b><span>8 crates 48x48x38, 450 lb each, and 2 more lines</span></button>
+      <button data-ex="6 crates 60x48x50, 900 lbs each, no stack&#10;26 ft box truck, 312x97x96, door 94x96, max 9000 lbs, liftgate"><b>Freight and a truck</b><span>6 crates, on a 26 ft box 312x97x96</span></button>
+      <button data-ex="LARGE STRAIGHT, Reno NV to Boise ID, 7,500 lbs, dock high"><b>A post with no sizes</b><span>Large straight, 7,500 lbs, dock high</span></button></div>
     <div id="recent" hidden></div>
   </section>
   <section id="freight" hidden>
@@ -601,12 +615,12 @@ function room(items,v,opt,most=30){
 }
 
 // Read freight and trucks out of pasted text: broker emails, carrier bids, or an AI's reply.
-const GOODS=/\b(?:crate|skid|pallet(?!s?\s*-?\s*jack)|plt|pcs?|piece|carton|ctn|drum|bundle|machine|case|tote|gaylord|box(?!\s*(?:truck|dim|size|van))|boxe)s?\b/i;
+const GOODS=/\b(?:crate|skid|pallet(?!s?\s*-?\s*jack)|plt|pcs?|piece|carton|ctn|drum|bundle|machine|case|tote|gaylord|box(?!\s*(?:truck|dim|size|van|inside|interior|[lwh]\b))|boxe)s?\b/i;
 const TRUCKY=/\b(?:trucks?|vans?|sprinter|trailer|straight|reefer|inside|interior|doors?|dock\s*-?\s*high|dh|box\s*(?:dim|size)\w*|payload|air\s*-?\s*ride)\b/i;
 // Lengths dispatchers quote -> usable inches seen in real carrier bids
 const NEEDS=[['Liftgate',/\blift\s*-?\s*gate\b|\bLG\b/i],['Pallet jack',/\bpallet\s*-?\s*jack\b|\bPJ\b/i],['Dock-high',/\bdock\s*-?\s*high\b|\bDH\b/i],['Air ride',/\bair\s*-?\s*ride\b/i],['Team drivers',/\bteam\s*(?:drivers?|required|service|needed)\b/i],['Hazmat',/\bhaz\s*-?\s*mat\b|\bhazardous\b/i],['TWIC',/\bTWIC\b/i],['Temperature control',/\breefer\b|\btemp(?:erature)?\s*-?\s*control/i],['Straps',/\bstraps?\b|\bload\s*bars?\b/i],['Blankets',/\bblankets?\b|\bpads\b/i],['Driver assist',/\bdriver\s*(?:assist|unload|load)/i]];
 const asks=line=>NEEDS.filter(([,re])=>{const m=line.match(re);if(!m)return false;const b=line.slice(Math.max(0,m.index-22),m.index),a=line.slice(m.index+m[0].length,m.index+m[0].length+18);
-  return !/\b(?:no|not|non|without|w\/o|don'?t\s+need|isn'?t)\s*(?:a\s+|need\w*\s+|require\w*\s+)*-?\s*$/i.test(b)&&!/^\s*(?:is\s+|are\s+)?(?:not\b|isn'?t|:?\s*no\b|:?\s*n\/a)/i.test(a)}).map(n=>n[0]);
+  return !/\b(?:no|not|non|without|w\/o|don'?t\s+need|isn'?t)\s*(?:a\s+|need\w*\s+|require\w*\s+)*-?\s*$/i.test(b)&&!/^\s*(?:is\s+|are\s+)?(?:not\b|isn'?t|[?:\s-]*(?:no\b|none\b|n\/a))/i.test(a)}).map(n=>n[0]);
 
 // Rows copied out of a spreadsheet, TMS grid or CSV. Needs a heading row, or five plain numbers per row.
 const HEAD=[['wt',/^(?:total\s+|gross\s+|unit\s+|piece\s+)?(?:wt|weight|lbs?|pounds)\b/i],['q',/^(?:qty|quantity|pcs|pieces|count|units|plts?|pallets?|skids?|cartons|#|no\.?\s*of\b.*|handling units)\b|^#$/i],['dims',/^(?:dims?|dimensions?|size|l\s*x\s*w\s*x\s*h)\b/i],['l',/^(?:l|len|length)\b/i],['w',/^(?:w|wid|width)\b/i],['h',/^(?:h|ht|hgt|height)\b/i],['max',/^stack/i],['turn',/^(?:turn|rotat)/i],['pu',/^(?:pu|pick\s*-?\s*up|stop|drop|delivery)\b/i],['name',/^(?:desc|item|commodity|name|type|pack|pkg|product|freight|cargo)/i]];
@@ -624,7 +638,7 @@ function table(text){ // pulls table rows out, returns them and whatever text is
     if(s){
       const c=cells(s==='|'?line.replace(/^\s*\||\|\s*$/g,''):line,s),map={};
       c.forEach((t,i)=>{const k=HEAD.find(([k,re])=>!(k in map)&&re.test(t));if(k)map[k[0]]=i});
-      if((('l' in map&&'w' in map&&'h' in map)||('dims' in map&&('q' in map||'wt' in map)))&&!c.some(t=>/^\d+$/.test(t))){
+      if((('l' in map&&'w' in map&&'h' in map)||('dims' in map&&('q' in map||'wt' in map)))&&!c.some(t=>/^\d+$/.test(t))&&!['l','w','h','dims'].some(k=>/\d/.test(c[map[k]]||''))){
         head=map;sep=s;unit=(c[map.l]??c[map.dims]).match(/\b(cm|mm|ft|feet)\b/i)?.[1].toLowerCase()||'';head.kg=/\bkgs?\b/i.test(c[map.wt]||'');head.total=/total/i.test(c[map.wt]||'');by=/^(?:drop|del)/i.test(c[map.pu]||'')?'drop':by;miss=0;continue;
       }
       if(head&&/^[\s|:+-]*$/.test(line))continue;
@@ -636,7 +650,7 @@ function table(text){ // pulls table rows out, returns them and whatever text is
           if(!n||n%1){missed++;continue}
           let wt=pounds(at('wt')+(head.kg&&/\d$/.test(at('wt'))?' kg':''));if(head.total&&wt)wt/=n;
           const st=at('max'),sm=st.match(/[2-6]/);
-          rows.push({name:at('name').slice(0,40),q:String(n),l,w,h,wt:wt?String(Math.ceil(wt)):'',turn:!/^(?:no?|false|0)\b/i.test(at('turn')),max:sm?sm[0]:/^(?:y|yes|true|stackable)\b/i.test(st)?'2':'1',pu:at('pu').match(/[1-5]/)?.[0]||'1'});miss=0;continue;
+          rows.push({name:at('name').slice(0,40),q:String(n),l,w,h,wt:wt?share(wt):'',turn:!/^(?:no?|false|0)\b/i.test(at('turn')),max:sm?sm[0]:/^(?:y|yes|true|stackable)\b/i.test(st)?'2':'1',pu:at('pu').match(/[1-5]/)?.[0]||'1'});miss=0;continue;
         }
         if(c.some(t=>/\d/.test(t))){if(!/^\W*(?:grand\s+)?totals?\b/i.test(c.find(Boolean)||''))missed++;continue}
         if(++miss>1)head=null;
@@ -649,22 +663,39 @@ function table(text){ // pulls table rows out, returns them and whatever text is
   }
   return {rows,rest:rest.join('\n'),missed,by};
 }
+const share=w=>String(Math.abs(w*2-Math.round(w*2))<1e-6?Math.round(w*2)/2:Math.ceil(w)); // 7,500 lb over 8 skids is 937.5 each, so it still adds up
 const NOMINAL={14:156,16:190,22:262,26:312,53:630};
 // Usual sizes, for posts that only say "10 skids". The page marks these as guesses until someone types the real one.
 const USUAL=[[/skid|pallet|plt/i,[48,40,48],'Skids'],[/tote|ibc/i,[48,40,46],'Totes'],[/gaylord/i,[48,40,42],'Gaylords'],[/drum/i,[24,24,35],'Drums']];
 const WORDS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
 const ONE=`(\\d+(?:\\.\\d+)?(?:\\s*(?:'|ft)\\s*\\d{1,2}(?=\\s*(?:"|in)))?)\\s*("|''|inches|inch|in\\b|'|ft\\b|feet|foot|cm|mm)?`;
-const LAB='(l(?:en(?:gth)?|ong)?|w(?:id(?:th|e))?|h(?:eight|igh|t)?|tall)\\b\\.?',GAP='[\\s,;|/&x×*-]*(?:and\\s+)?';
+const LAB='(l(?:en(?:gth)?|ong)?|w(?:id(?:th|e))?|h(?:eight|igh|t)?|tall|d(?:eep|epth)?)\\b\\.?',GAP='[\\s,;|/&x×*-]*(?:and\\s+)?';
 const AFTER=new RegExp(`${ONE}\\s*${LAB}${GAP}${ONE}\\s*${LAB}${GAP}${ONE}\\s*${LAB}`,'gi'),BEFORE=new RegExp(`\\b${LAB}\\s*[:=]?\\s*${ONE}${GAP}${LAB}\\s*[:=]?\\s*${ONE}${GAP}${LAB}\\s*[:=]?\\s*${ONE}`,'gi');
 function plain(t){ // rewrite the ways people write a size into L x W x H
-  const lwh=(all,trio)=>{const k={};for(const [n,u,l] of trio)k[l[0].toLowerCase().replace('t','h')]=n+(u||'');return k.l&&k.w&&k.h?` ${k.l} x ${k.w} x ${k.h} `:all};
+  const lwh=(all,trio)=>{const k={};for(const [n,u,l] of trio)k[l[0].toLowerCase().replace('t','h')]=n+(u||'');if(k.d)k.l?k.h||(k.h=k.d):k.l=k.d;return k.l&&k.w&&k.h?` ${k.l} x ${k.w} x ${k.h} `:all};
   return t.replace(/[’′]/g,"'").replace(/[”″“]/g,'"').replace(/\u00a0/g,' ')
     .replace(AFTER,(m,a,b,c,d,e,f,g,h,i)=>lwh(m,[[a,b,c],[d,e,f],[g,h,i]])).replace(BEFORE,(m,a,b,c,d,e,f,g,h,i)=>lwh(m,[[b,c,a],[e,f,d],[h,i,g]]))
     .replace(/(\d+(?:\.\d+)?)\s*("|in\b|inch(?:es)?)?\s*(?:dia(?:m(?:eter)?)?\b\.?|ø)\s*(?:[x×*,]|by)?\s*(\d+(?:\.\d+)?)/gi,'$1 x $1 x $3')
     .replace(/(\d[x×*\s"]*[x×*]\s*)(\d{2,3})\s*-\s*(\d{2,3})(?![\d\/-])/gi,(m,a,b,c)=>+c>+b&&+c<+b*2?a+c:m)
-    .replace(new RegExp(`\\b(${Object.keys(WORDS).join('|')})\\b(?=\\s*(?:\\(\\d+\\)\\s*)?(?:[a-z]+\\s+)?(?:crate|skid|pallet|plt|pc|piece|carton|drum|box|bundle|machine|case|tote|gaylord|roll|stop)s?\\b)`,'gi'),w=>WORDS[w.toLowerCase()])
+    .replace(new RegExp(`\\b(${Object.keys(WORDS).join('|')})\\b(?=\\s*(?:\\(\\d+\\)\\s*)?(?:[a-z]+\\s+)?(?:crate|skid|pallet|plt|pc|piece|carton|drum|boxe?|bundle|machine|case|tote|gaylord|roll|stop)s?\\b)`,'gi'),w=>WORDS[w.toLowerCase()])
     .replace(/\b(\d{1,2}(?:\.\d)?)\s*k\s*(?:lbs?|#|pounds)/gi,(_,n)=>n*1000+' lbs').replace(/\b(max|payload|capacity)(\W{1,3})(\d{1,2}(?:\.\d)?)\s*k\b/gi,(_,a,b,n)=>a+b+n*1000);
 }
+// Load boards put "Pieces: 0 Weight: 9,500 lbs Dimensions: 0L x 0W x 0H" on one line, emails wrap words in *stars*, carriers write 312/97/97.
+const FIELDS=/\s*\b(Broker Name|Broker Company|Broker Phone|E-?mail|Posted Amount|Posted|Expires|Dock Level|Haz-?mat|Load Type|Vehicle Required|Pieces|Weight|Dimensions|Stackable|CSA\/Fast Load|Notes)\s*:\s*/gi;
+const TRIO=/(^|[^\d\/-])(\d{2,3})\s*([\/-])\s*(\d{2,3})\s*\3\s*(\d{2,3})(?![\d\/-])/g;
+function clean(t){
+  return t.replace(/\*/g,(m,i,s)=>/\d\s{0,2}(?:["'”″’]|[a-z]{1,6}\.?)?\s{0,2}$/i.test(s.slice(Math.max(0,i-12),i))&&/^[ \t]*\d/.test(s.slice(i+1,i+6))?'*':'')
+    .split('\n').map(l=>{
+      if((l.match(FIELDS)||[]).length>=4)l=l.replace(/\s*\|\s*/g,' ').replace(FIELDS,(_,k)=>'\n'+k+': ');
+      return l}).join('\n').split('\n').map(l=>{
+      return l.replace(TRIO,(m,a,b,x,c,d)=>+b<=12&&+c<=31&&/^2\d$/.test(d)?m:/\bdim|\bsize|\bl\s*x\s*w/i.test(l)||(+b>=140&&+c>=80&&+c<=104&&+d>=66&&+d<=116)?`${a}${b} x ${c} x ${d}`:m);
+    }).join('\n')
+    .replace(/\b(?:under|over)\s+[\d,]+\s*(?:pounds|lbs?)\s+payload/gi,' ')
+    .replace(/\bl\s*[:=-]?\s*(\d{2,3})["”]?[\s,;|\/x×-]*w\s*[:=-]?\s*(\d{2,3})["”]?[\s,;|\/x×-]*h\s*[:=-]?\s*(\d{2,3})\b/gi,' $1 x $2 x $3 ')
+    .replace(/^([ \t]*)(\d{1,3})\s*\/\s*(\d[\d,]{1,6})\s*(lbs?\b\.?|#|pounds?\b)[ \t]*$/gim,'$1$2 pallets, $3 $4 total');
+}
+// "Unboxed" or "manufacturer packaging" sizes are not what goes on the truck when the packed size is there too
+const BARE=/\b(?:un-?(?:boxed|crated|packaged|palleti[sz]ed)|(?:manufacturer'?s?|retail|original)\s+(?:packag|box|carton)\w*|not\s+(?:yet\s+)?(?:crated|boxed|palleti[sz]ed)|without\s+(?:the\s+|a\s+)?(?:pallet|crate|box|packaging))\b/i,PACKED=/\b(?:boxed|crated|packed|palleti[sz]ed|(?:on|with)\s+(?:a\s+|the\s+)?(?:pallet|skid)|(?:pallet|skid|crate|shipping)\s+(?:dim|size)\w*)/i;
 const REPLY=/^(?:>|On .{4,200}wrote:|-{2,}\s*(?:original|forwarded)|_{10,}|From:.*\r?\n(?:Sent|Date|To):)/gim;
 // Email threads repeat the load. Read the newest message first and use older ones only for what it lacks.
 function parse(text,deep=0){
@@ -677,7 +708,23 @@ function parse(text,deep=0){
   const b=parse(later,deep+1),L=a.lines.some(n=>n.l)||!b.lines.length?a:b,T=a.trucks.length?a:b;
   return {...L,trucks:T.trucks,has:T.has,title:a.title||b.title};
 }
+// "Truck#1 ... Truck#2 ..." or "Job 1 ... Job 2 ..." is several loads. Mixing them would size the wrong truck, so read one and offer the others.
+function several(text){
+  const m=[...text.matchAll(/^\W*(truck|job|trip|leg|load|shipment|option)\s*#?\s*([1-9])\b(?![ \t]*(?:x\b|[\/.,]?\d|'|(?:ft|foot|feet)\b))[^\w\n]{0,4}/gim)].filter((x,_,a)=>x[1].toLowerCase()===a[0][1].toLowerCase());
+  if(new Set(m.map(x=>x[2])).size<2)return null;
+  const at=[];for(const x of m)if(!at.some(y=>y[2]===x[2]))at.push(x);
+  const head=text.slice(0,at[0].index);if(core(head).lines.length)return null;
+  const parts=at.map((x,i)=>({name:x[1][0].toUpperCase()+x[1].slice(1).toLowerCase()+' '+x[2],text:head+text.slice(x.index+x[0].length,at[i+1]?.index)})).map(p=>({...p,r:core(p.text)})).filter(p=>p.r.lines.length);
+  return parts.length>1?parts:null;
+}
 function readOne(text){
+  const many=several(text);
+  if(many){
+    const key=p=>JSON.stringify(p.r.lines),area=p=>p.r.lines.reduce((s,l)=>s+l.q*l.l*l.w,0),b=many.reduce((a,p)=>area(p)>area(a)?p:a),same=many.filter(p=>key(p)===key(b)).length;
+    const r={...b.r,title:titleOf(b.text),loads:many.map(p=>({name:p.name,text:p.text})),load:many.indexOf(b)};
+    r.notes=[...r.notes,`This text has ${many.length} separate loads${same===many.length?', all with the same freight':''}. Only ${b.name.toLowerCase()} is shown.`];
+    return r;
+  }
   const sub=/^\s*(?:subject|subj|re|fwd?)\s*:.*$/gim; // a subject line usually repeats the body
   if(sub.test(text)){const r=core(text.replace(sub,''));if(r.lines.some(n=>n.l)){r.title=titleOf(text);return r}}
   const r=core(text);r.title=titleOf(text);return r;
@@ -695,11 +742,12 @@ function core(text){
   const unit='(?:"|”|″|\'\'|\'|’|ft|feet|inches|in)?';
   const LWH=new RegExp(`\\bl(?:ength)?\\s*[=:]\\s*(${num}\\s*${unit})[\\s,;|/x]*w(?:idth)?\\s*[=:]\\s*(${num}\\s*${unit})[\\s,;|/x]*h(?:eight)?\\s*[=:]\\s*(${num}\\s*${unit})`,'gi');
   const WT=/(\d[\d,]*(?:\.\d+)?)\s*(lbs?\b\.?|ibs\b|pounds?\b|#|kgs?\b)/i;
-  const tab=table(text),lines=tab.rows,trucks=[],needs=new Set(),has=new Set(),loose=[];text=plain(tab.rest);
-  const heavy=[],notes=[],counts=[];let pu=1,missed=tab.missed,mode='',T=null,hold={},owe=null,by=tab.by;
+  const tab=table(clean(text)),lines=tab.rows,trucks=[],needs=new Set(),has=new Set(),loose=[];text=plain(tab.rest);
+  const nth=/^\W*(?:skid|pallet|plt|crate|box|piece|item)\s+(\d{1,2})\b(?=\W+\d)/i,run=text.split('\n').map(l=>+(l.match(nth)?.[1]||0)).filter(Boolean),numbered=run.length>1&&run.every((n,i)=>n===i+1); // "Pallet 1 48x40x50", "Pallet 2 48x40x60" are names, not counts
+  const heavy=[],notes=[],counts=[];let pu=1,missed=tab.missed,mode='',T=null,hold={},owe=null,by=tab.by,tall=0;
   const size=(n,u,all)=>{u=u.toLowerCase();const a=all.toLowerCase();
     if(/'|’|′|ft/.test(n))return inches(n.replace(/[’′]/g,"'").replace(/ft/i,"'"));
-    if(/(^|[^'])['’′](?!['’′])|ft|feet/.test(u))return +n*12;
+    if(/(^|[^'])['’′](?!['’′])|ft|feet/.test(u))return +n>70?+n:+n*12; // 96' x 96' can only mean inches
     if(/mm/.test(u)||/\bmm\b|\dmm/.test(a))return +n/25.4;
     if(/cm/.test(u)||/\bcm\b|\dcm/.test(a))return +n/2.54;
     return +n};
@@ -720,23 +768,36 @@ function core(text){
     for(const x of t.matchAll(/(\d{2,3})\s*(?:"|”|in(?:ches)?)?\s*(?:at\s+the\s+)?doors?\s*(height|high|tall|width|wide)/gi))put(x[2][0].toLowerCase()==='w'?'w':'h',x[1]);
     if(!w||!h)if(m=t.match(/doors?\b(?!\s*to)(.{2,60})/i)){
       const free=[];
-      for(const x of m[1].matchAll(/(?:\b(w(?:idth|ide)?|h(?:eight|igh)?|tall)\W{0,3})?(\d{2,3})(?!\d)\s*(?:"|”|″|''|in(?:ches)?\b)?\s*(w(?:idth|ide)?\b|h(?:eight|igh)?\b|tall\b)?/gi)){
+      for(const x of m[1].matchAll(/(?:\b(w(?:idth|ide)?|h(?:eight|igh)?|tall)\W{0,3})?(\d{2,3})(?!\d)\s*(?:"|”|″|''|in(?:ches)?\b)?\s*(w(?:idth|ide)?(?=\b|x\s*\d)|h(?:eight|igh)?(?=\b|x\s*\d)|tall\b)?/gi)){
         const k=(x[3]||x[1]||'')[0]?.toLowerCase();if(k)put(k==='w'?'w':'h',x[2]);else free.push(x[2]);if(free.length===2||(w&&h))break;
       }
       if(free.length===2&&!w&&!h){put('w',free[0]);put('h',free[1])}
     }
+    if(!w||!h)if(m=t.match(/(?<![\dx×*]\s{0,2})(\d{2,3})\s*(?:"|in\w*)?\s*([wh])?\w*\s*[x×*,\s]\s*(\d{2,3})\s*(?:"|in\w*)?\s*([wh])?\b[^\d]{0,14}doors?/i)||t.match(/\d\s*[x×*]\s*\d{2,3}\s*["']?\s*\(\s*(\d{2,3})()\s*[x×*]\s*(\d{2,3})()/i)){
+      const flip=/h/i.test(m[2]||'')||/w/i.test(m[4]||'')||/\bh\w*\s*x\s*w/i.test(t);w=h=0;put('w',flip?m[3]:m[1]);put('h',flip?m[1]:m[3]);
+    }
     return w&&h?[w,h]:null;
   };
+  const doorHigh=t=>{const m=t.match(/(\d{2,3})\s*(?:"|''|in(?:ch(?:es)?)?\b)?\s*(?:door\s*(?:high|height|clearance|opening)|(?:door\s*)?clearance\s+at|(?:at|on)\s+(?:the\s+)?doors?\b)/i)||t.match(/doors?\s*(?:height|clearance|high|opening)\W{0,4}(?:is\s+)?(\d{2,3})/i),n=+(m?.[1]||0);return n>=60&&n<=116?n:0};
+  const inside=t=>{ // "26 ft box *96x96", "Inside H96 W96", "Box W: 97 in. Box H: 105 in."
+    const cut=/\b(?:doors?|clearance|max\w*|payload|weight|scale|capacity)\b/i,seg=t.match(/\b(?:inside|interior|box(?!\s*truck))\b(.{2,60})/i)?.[1].split(cut)[0]||'';
+    const a=[...seg.matchAll(/(?:\b(w|h)[a-z]*\W{0,3})?(\d{2,3})(?!\d)\s*(?:"|''|in(?:ches)?\b)?\s*(?:([wh])(?:idth|ide|eight|igh)?(?![a-wyz]))?/gi)].slice(0,2);
+    let w=0,h=0;
+    if(a.length===2){const k=(a[0][1]||a[0][3]||'w').toLowerCase()==='h';[w,h]=k?[+a[1][2],+a[0][2]]:[+a[0][2],+a[1][2]]}
+    else{const m=t.replace(/doors?.*$/i,'').match(/(?<![\dx×*]\s{0,2})(\d{2,3})\s*[x×*]\s*(\d{2,3})(?!\s*[x×*\d])/i);if(m&&!/^[^\d]{0,14}doors?/i.test(t.slice(t.indexOf(m[0])+m[0].length)))[w,h]=[+m[1],+m[2]]}
+    return w>=80&&w<=104&&h>=76&&h<=116?[w,h]:null;
+  };
+  const sized=text.split('\n').filter(l=>l.match(D)),packed=sized.some(l=>PACKED.test(l)&&!BARE.test(l)),bare=!packed&&BARE.test(text);
   text=String(text).replace(LWH,(_,a,b,c)=>`${a} x ${b} x ${c}`);
   for(const raw of text.split(/\r?\n/)){
-    const line=raw.trim();if(!line)continue;
+    const line=(numbered?raw.replace(nth,m=>m.replace(/\d+\s*$/,'')):raw).trim();if(!line)continue;
     if(/^\W*truck\w*\W*$/i.test(line)){mode='truck';T=null;continue}
     if(/^\W*(?:freight|load|cargo|commodity)\W*$/i.test(line)){mode='';T=null;continue}
-    const stop=line.match(/^\W*(pu|pick\s*-?\s*up|stop|drop|delivery|del)\s*#?\s*([1-5])\b(?!\s*[\/x×*.\d])/i);
+    const stop=line.match(/^\W*(pu|pick\s*-?\s*up|stop|drop|delivery|del)\s*#?\s*([1-5])\b(?!\s*[\/x×*.\d]|\s+(?:[a-z]+\s+)?(?:skid|pallet|plt|crate|pc|piece|box|boxe|drum|tote|carton|unit)s?\b)/i);
     if(stop){pu=+stop[2];mode='';owe=null;by=/^d/i.test(stop[1])?'drop':'pickup'}
     let line2=line;const boxy=line.replace(/\d\s*(?:'|-?\s*ft|-?\s*foot|-?\s*feet)\.?\s*box\b/gi,'').replace(/\b(?:can\s+(?:take|fit|haul|hold|do|carry)|fits?|holds?|room\s+for|up\s+to)\s+\d+\s+\w+/gi,'');const goods=GOODS.test(boxy);let flat=false;
-    if(goods&&!line.match(D)&&!/door/i.test(line))line2=line.replace(/(?<![\d.x×*])(\d{2,3})\s*(?:"|in\b)?\s*[x×*]\s*(\d{2,3})\s*(?:"|in\b)?(?!\s*[x×*\d])/i,(m,a,b)=>a>=20&&b>=20&&a<=240&&b<=120?(flat=true,`${a} x ${b} x 48 `):m);
-    const hits=[...line2.matchAll(D)],trucky=mode==='truck'||(TRUCKY.test(line)&&!goods),ask=asks(line);
+    if(goods&&!line.match(D)&&!/door/i.test(line))line2=line.replace(/(?<![\d.x×*])(\d{2,3})\s*(?:"|in\b)?\s*[x×*]\s*(\d{2,3})\s*(?:"|in\b)?(?!\d|\s*[x×*]|\s*\d+(?![\d,]*\s*(?:lbs?\b|#|kg|pounds)))/i,(m,a,b)=>a>=20&&b>=20&&a<=240&&b<=120?(flat=true,`${a} x ${b} x 48 `):m);
+    const hits=[...line2.matchAll(D)],bid=!goods&&hits.length===1&&!WT.test(line)&&+hits[0][2]>=140&&+hits[0][4]>=66&&/\bLG\b|\bPJ\b/.test(line),trucky=mode==='truck'||bid||(TRUCKY.test(line)&&!goods&&!/\baccess\b/i.test(line)),ask=asks(line);
     if(mode==='truck')ask.forEach(a=>has.add(a));else if(/^\W*needs?\b/i.test(line)||goods)ask.forEach(a=>needs.add(a));else loose.push(...ask.map(a=>[a,trucky]));
     const asTruck=m=>{
       const v=three([[m[2],m[3]],[m[4],m[5]],[m[6],m[7]]],m[3]+m[5]+m[7]);let [l,w,h]=v;
@@ -757,11 +818,14 @@ function core(text){
       if(van&&(T||mode==='truck'))truck().van=true;
       if(T){
         const d=doorOf(line),p=line.match(/(?:max\w*|payload|capacity|scale|cap)[^\d]{0,16}(\d[\d,]{3,6})/i)||line.match(/(\d[\d,]{3,6})\s*(?:lbs?\b\.?|#|pounds)?\s*(?:max\b|payload|capacity)/i);
-        if(d)T.door=d;if(p)T.max=+p[1].replace(/,/g,'');if(ask.includes('Dock-high'))T.dock=true;
+        const dh=d?0:doorHigh(line),io=T.ft&&!T.dims&&inside(line);if(io)T.dims=[T.ft,...io];
+        if(d)T.door=d;else if(dh&&!T.door)T.doorH=dh;if(p)T.max=+p[1].replace(/,/g,'');if(ask.includes('Dock-high'))T.dock=true;
       }
-      if(boxes.every(Boolean)||mode==='truck')continue;
+      if((boxes.every(Boolean)&&(boxes.length||T))||mode==='truck')continue;
     }
-    const real=hits.filter((_,i)=>!boxes[i]);
+    if(packed&&hits.length&&BARE.test(line))continue;
+    const real=hits.filter((_,i)=>!boxes[i]&&!hits[i].slice(0).filter((_,k)=>k===2||k===4||k===6).some(n=>parseFloat(n)===0));
+    if(hits.length&&!real.length&&!boxes.some(Boolean)){const t=+hits[0][6];if(t>=24)tall=t;continue} // a load board's empty 0 x 0 x 0
     if(!real.length){ // no sizes here
       if(trucky&&mode!=='truck'&&T)continue;
       if(/\b\d{2,3}\s*[x×*]\s*\d{2,3}\b/i.test(line)&&!trucky)missed++;
@@ -782,9 +846,11 @@ function core(text){
       if(chain>=12&&+m[6]<12){raw3=[[m[1],''],raw3[0],raw3[1]];chain=+m[6]}
       const dims=three(raw3,m[3]+m[5]+m[7]);
       if(!dims.every(d=>d>0)){missed++;return}
-      let pre=(i||!stop?before:before.replace(stop[0],'')).replace(/^\W*(?:skid|pallet|plt|crate|box|piece|pc|item|line)\s*#?\s*\d{1,2}\s*[:.)-]/i,''),wt=0,q=listed?1:chain,total=false,said=false;
+      let pre=(i||!stop?before:before.replace(stop[0],'')).replace(/\b(?:skid|pallet|plt|crate|box|piece|pc|item|line)\s*#\s*\d{1,2}\b/gi,' ').replace(/^\W*(?:skid|pallet|plt|crate|box|piece|pc|item|line)\s*#?\s*\d{1,2}\s*[:.)-]/i,''),wt=0,q=listed?1:chain,total=false,said=false;
       // Weight after the dimensions wins. Before them it only counts on the first piece of the line.
       let w=after.match(WT),from=after;
+      if(w){const all=[...after.matchAll(new RegExp(WT.source,'gi'))];if(all.length>1){const k=all.find((x,j)=>/^\W*(?:each|ea\b|per\b|\/)/i.test(after.slice(x.index+x[0].length))),o=all.find(x=>x!==k);if(k){w=k;from=after.slice(k.index);w=from.match(WT);if(o&&SUM.test(after))heavy.push({v:lbs(o),sum:true,at:lines.length+1})}
+        else{const o=all.slice(1).find(x=>/\b(?:total|ttl|combined)\W*(?:weight\W*)?$/i.test(after.slice(0,x.index)));if(o){heavy.push({v:lbs(o),sum:true,at:lines.length+1});from=after.slice(0,o.index).replace(/\b(?:total|ttl|combined)\W*(?:weight\W*)?$/i,'')}}}}
       if(!w&&!i){w=pre.match(WT);from=pre}
       const wl=!w&&line2.match(WL);
       if(wl){if(real.length===1){w=wl;wt=lbs(wl);said=true;total=!EACH.test(line2)}else if(!i)heavy.push({v:lbs(wl),sum:true,at:lines.length+1})}
@@ -792,11 +858,14 @@ function core(text){
       else{const byAt=/^\s*@/.test(after);w=after.match(/^\s*[|@]\s*(\d[\d,]{2,})\b/)||(/^\s*\d{1,3}\s*$/.test(before)?after.match(/^\s*(\d[\d,]{1,5})\s*$/):!before.trim()&&after.match(/^\s*(\d[\d,]{2,5})\s*$/));if(w){wt=+w[1].replace(/,/g,'');said=byAt}}
       pre=pre.replace(new RegExp(WT.source,'gi'),' ').replace(/\d\s*(?:high|tall|max)\b/gi,' ').replace(/^\s*\d+[.)]\s+(?=\S*\d)/,'');
       if(!q&&!i)q=+(pre.match(/\b(?:pieces|pcs|qty|quantity|skids|pallets|plts)\s*[:=#-]?\s*(\d{1,3})\b(?!\s*(?:x|skid|pallet))/i)?.[1]||0);
+      if(!q&&!i)q=+(pre.match(/^\W*(\d{1,3})\s*[x×@]\s+[a-z]/i)?.[1]||0);
       let qm=pre.match(/\(?\[?\b(\d{1,3})\b\)?[^\d]*$/);
       if(qm&&!q)q=+qm[1];
       if(!q&&(qm=after.match(/\bqty\W*(\d{1,3})\b/i)))q=+qm[1];
       if(!q&&!w){qm=after.match(/^\s*(?:x|×|@|qty:?|-)?\s*\(?(\d{1,3})\)?\s*(?:x|pcs?|pieces?|plts?|pallets?|skids?|crates?|ea|qty|\)|$|,|;)/i);if(qm&&!WT.test(qm[0]+after.slice(qm[0].length,qm[0].length+4))){q=+qm[1];taken=qm[0].length}}
       if(!q&&i===real.length-1)q=+(after.match(/^\s*,\s*(\d{1,3})\s*(?:pcs?|pieces?|plts?|pallets?|skids?|crates?|rolls?|totes?|drums?|box(?:es)?)\b/i)?.[1]||0);
+      const also=!i&&pre.match(/\b(\d{1,3})\s+(skids?|pallets?|plts?|totes?|gaylords?|drums?)\s*(?:and|&|\+|plus)\s+(?=\d)/i);
+      if(also&&!/total/i.test(pre)){const u=USUAL.find(u=>u[0].test(also[2]));lines.push({name:u[2],q:also[1],l:String(u[1][0]),w:String(u[1][1]),h:String(u[1][2]),wt:'',turn:true,max:'1',pu:String(pu),counted:true,guess:'size'})}
       const counted=!!q;q=q||1;
       if(i&&i===real.length-1&&total&&(listed||lines.slice(-i).every(n=>!n.wt))){heavy.push({v:wt,sum:true,at:lines.length+1});wt=0}
       let amb='';
@@ -808,21 +877,26 @@ function core(text){
       const name=({plt:'Pallets',boxe:'Boxes',box:'Boxes',ctn:'Cartons'})[kind]||(kind?kind[0].toUpperCase()+kind.slice(1)+'s':'');
       const label=pre.match(/\d\)?\]?\s+([a-z][a-z \-\/&]{2,30}?)\s*[@:,(-]?\s*$/i)?.[1].trim(),full=label&&/\s/.test(label)&&GOODS.test(label)?label[0].toUpperCase()+label.slice(1):'';
       const st=stackOf(line)||hold.st||'';hold={};
-      owe={name:full||name,q:String(q),l:String(dims[0]),w:String(dims[1]),h:String(dims[2]),wt:wt?String(Math.ceil(wt)):'',turn:!/\b(?:no|not|do\s*n[o']?t|cannot|can'?t)[\s-]*(?:turn|rotat|twist)/i.test(line),max:st||'1',pu:String(pu),said:!!st,counted,...(amb?{amb}:{}),...(flat?{guess:'height'}:{})};
+      owe={name:full||name,q:String(q),l:String(dims[0]),w:String(dims[1]),h:String(dims[2]),wt:wt?share(wt):'',turn:!/\b(?:no|not|do\s*n[o']?t|cannot|can'?t)[\s-]*(?:turn|rotat|twist)/i.test(line),max:st||'1',pu:String(pu),said:!!st,counted,...(amb?{amb}:{}),...(flat?{guess:'height'}:{})};
       lines.push(owe);
     });
   }
+  for(let i=heavy.length;i--;)if(!heavy[i].each&&(!heavy[i].v||heavy.some((e,j)=>j<i&&!e.each&&e.v===heavy[i].v))){const e=heavy[i],o=heavy.find(o=>o!==e&&!o.each&&o.v===e.v);if(o){o.sum=o.sum||e.sum;o.label=o.label||e.label}heavy.splice(i,1)}
   settleText(lines,heavy,counts,notes,trucks);
+  const top=tall||+(text.match(/\b(?:tallest|max(?:imum)?\s+height|height)\s*(?:is|of|:|=)?\s*(\d{2,3})\b/i)||text.match(/\b(\d{2,3})\s*(?:"|in(?:ch(?:es)?)?\b)?\s*(?:tall|high)\b/i)||[])[1]||0;
+  if(top>=24&&top<=108)for(const n of lines)if(n.guess==='size')n.h=String(top);
+  if(bare&&lines.length)notes.push('These sizes look like they were taken before crating or boxing. Ask for the packed size, it will be bigger.');
   for(const n of lines){delete n.said;delete n.counted}
   const real=trucks.filter(t=>t.dims||t.ft||t.van);
   // equipment words outside a clear section belong to whichever side was pasted
   for(const [a,t] of loose)(lines.length&&(!real.length||!t)?needs:real.length?has:needs).add(a);
   if(real.some(t=>t.dock))has.add('Dock-high');
   const order=s=>NEEDS.map(n=>n[0]).filter(n=>s.has(n));
-  const ask1=!real.length&&lines.length?WANT.find(w=>w[1].test(text)&&!new RegExp('\\b(?:no|not)\\s+(?:a\\s+)?'+w[1].source,'i').test(text))?.[0]||'':'';
-  return {lines,trucks:real,missed,notes,want:ask1,needs:order(needs),has:order(has),by:new Set(lines.map(n=>n.pu)).size>1&&by==='drop'?'drop':'pickup'};
+  const only=lines.length||real.length?0:Math.max(0,...heavy.filter(e=>!e.each).map(e=>e.v));
+  const ask1=!real.length?WANT.find(w=>w[1].test(text)&&!new RegExp('\\b(?:no|not)\\s+(?:a\\s+)?(?:'+w[1].source+')','i').test(text))?.[0]||'':'';
+  return {lines,trucks:real,missed,notes,want:ask1,weight:Math.ceil(only),needs:order(needs),has:order(has),by:new Set(lines.map(n=>n.pu)).size>1&&by==='drop'?'drop':'pickup'};
 }
-const WANT=[['Sprinter van',/\bsprinters?\b|\bcargo\s*vans?\b/i],['Small straight',/\bsmall\s+straight\b|\bSST\b/i],['Large straight',/\blarge\s+straight\b|\bLST\b|\b2[2-6]\s*(?:'|ft|foot)\s*(?:box|straight)/i],["53' trailer",/\b53\s*(?:'|ft|foot)|\btractor\b|\bdry\s*van\b/i]];
+const WANT=[['Sprinter van',/\bsprinters?\b|\bcargo\s*vans?\b/i],['Small straight',/\bsmall\s+(?:straight|dock\s*-?\s*high|box)\b|\bSST\b/i],['Large straight',/\blarge\s+straight\b|\bLST\b|\b2[2-6]\s*(?:'|ft\b|foot\b)\s*(?:box|straight|st\b|truck)/i],["53' trailer",/\b53\s*(?:'|ft|foot)|\btractor\b|\bdry\s*van\b/i]];
 const SUM=/\b(?:total|ttl|combined|gross|altogether)\b/i,EACH=/\beach\b|\bea\b|\bper\b|\/\s*(?:pc|skid|pallet|plt)/i;
 const WL=/\b(?:wt|wgt|weight)s?\b[\s:=.#-]{0,4}(?:is\s+)?(\d[\d,]{1,6})()(?!\s*(?:[x×*\d]|kg))/i;
 // Weights and counts written on lines of their own: work out what they belong to once everything is read.
@@ -833,13 +907,13 @@ function settleText(lines,heavy,counts,notes,trucks){
     if(trucks.some(t=>t.dims||t.ft||t.van))return;
     const seen=new Set();
     for(const c of use){
-      const u=USUAL.find(u=>u[0].test(c.line)),k=c.n+(u?.[2]||'');if(seen.has(k)||(!u&&use.some(o=>USUAL.some(x=>x[0].test(o.line)))))continue;seen.add(k);
+      const u=USUAL.find(u=>u[0].test(c.line))||(c.n<=30&&/\b(?:pcs?|pieces?|units?)\b/i.test(c.line)&&!/crate|box|carton|ctn|roll|bundle|case/i.test(c.line)?[0,[48,40,48],'Pieces']:null),k=c.n+(u?.[2]||'');if(seen.has(k)||(!u&&use.some(o=>USUAL.some(x=>x[0].test(o.line)))))continue;seen.add(k);
       const st=/\b(?:non|not|no|do\s*n[o']?t)[\s-]*stack/i.test(c.line)?'1':/stack/i.test(c.line)?'2':'1',[l,w,h]=u?u[1]:['','',''];
       lines.push({name:u?.[2]||(/crate/i.test(c.line)?'Crates':/box/i.test(c.line)?'Boxes':/carton|ctn/i.test(c.line)?'Cartons':/roll/i.test(c.line)?'Rolls':''),q:String(c.n),l:String(l),w:String(w),h:String(h),wt:c.w?String(Math.ceil(c.w)):'',turn:true,max:st,pu:'1',counted:true,...(u?{guess:'size'}:{})});
     }
     if(!lines.length)return;
     for(const e of heavy)e.at=1;
-    if(lines.length===1&&+lines[0].q>1&&!lines[0].wt&&heavy.length===1&&!heavy[0].each&&!heavy[0].sum&&!heavy[0].label)lines[0].amb='total';
+    if(lines.length===1&&+lines[0].q>1&&!lines[0].wt&&heavy.length===1&&!heavy[0].each&&!heavy[0].sum&&!heavy[0].label&&heavy[0].v*lines[0].q<=45000)lines[0].amb='total'; // past 45,000 lb it can only be the total
   }else{
     // "Pieces: 4" above or below one size is its count. Next to several it is only a cross-check.
     const n=counts.filter(c=>!c.trucky),loose=lines.filter(l=>!l.counted),sum=()=>lines.reduce((s,l)=>s+ +l.q,0);
@@ -852,14 +926,16 @@ function settleText(lines,heavy,counts,notes,trucks){
   }
   const bare=()=>lines.filter(l=>!l.wt),size=l=>l.q*(l.l*l.w*l.h||1),each=heavy.filter(e=>e.each),rest=heavy.filter(e=>!e.each&&!e.sum);
   for(const e of each){const l=lines[Math.max(0,e.at-1)];if(l&&!l.wt)l.wt=String(Math.ceil(e.v))}
-  let whole=heavy.find(e=>e.sum)?.v||0;
+  const s1=heavy.filter(e=>e.sum),first=lines[0];
+  if(sized&&s1.length===1&&s1[0].at===1&&lines.length>1&&!first.wt&&lines.slice(1).every(l=>l.wt)){first.wt=String(Math.ceil(s1[0].v/first.q));return} // a total right under the first size, and the rest have their own
+  let whole=s1[0]?.v||0;
   if(!whole&&rest.length===1&&bare().length===lines.length)whole=rest[0].v;
-  else for(const e of rest){const l=lines[e.at-1]&&!lines[e.at-1].wt?lines[e.at-1]:lines[e.at];if(l&&!l.wt)l.wt=String(Math.ceil(e.v/l.q))}
+  else for(const e of rest){const l=lines[e.at-1]&&!lines[e.at-1].wt?lines[e.at-1]:lines[e.at];if(l&&!l.wt)l.wt=share(e.v/l.q)}
   if(!whole)return;
   const B=bare(),known=lines.reduce((s,l)=>s+(+l.wt||0)*l.q,0);
   if(B.length){
     const left=whole-known,V=B.reduce((s,l)=>s+size(l),0);
-    if(left>0){for(const l of B)l.wt=String(Math.ceil(left*size(l)/V/l.q));if(B.length>1)notes.push(`Only the total weight was given, ${Math.round(whole).toLocaleString('en-US')} lb, so it's shared out by size.`)}
+    if(left>0){for(const l of B)l.wt=share(left*size(l)/V/l.q);if(B.length>1)notes.push(`Only the total weight was given, ${Math.round(whole).toLocaleString('en-US')} lb, so it's shared out by size.`)}
   }else{
     const am=lines.filter(l=>l.amb==='each');
     if(Math.abs(known-whole)>Math.max(20,whole*.03)){
@@ -933,7 +1009,7 @@ ${FORMAT}`;
 /* state: one load on screen, plus the vehicle list and margins that stay between loads */
 const KEY='freight-fit-3',LAST='freight-fit-last',LOCAL='freight-fit-loads',OLD=['freight-fit-2','freight-fit-1'];
 const OLDNAMES=['Sprinter van','Small straight truck','Large straight truck','Large straight truck, 26 ft',"53' trailer"];
-const blank=(fleet,opt)=>({v:3,id:null,name:'',lines:[],fleet,opt:{...opt,dock:false,by:'pickup',fork:{}},sel:null,needs:[],has:[],notes:[],want:''});
+const blank=(fleet,opt)=>({v:3,id:null,name:'',lines:[],fleet,opt:{...opt,dock:false,by:'pickup',fork:{}},sel:null,needs:[],has:[],notes:[],want:'',lbs:0});
 let S=blank(FLEET(),OPT()),undo=[],redo=[],last='',savedAs='',res=[],cur=null,scr=null,ex={items:[],skipped:[],cut:0},hint=null;
 let splits={},spare=null,part=-1,nid=10,view='front',shown=1e9,before=null,rawText='',job=0,busy=false,tab='plan';
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
@@ -946,13 +1022,13 @@ const okFleet=a=>{const seen=new Set(),f=(Array.isArray(a)?a:[]).slice(0,60).map
 const okOpt=o=>({...OPT(),side:str(o?.side??'1',8),head:str(o?.head??'2',8),drive:str(o?.drive??'15000',8),tandem:str(o?.tandem??'10500',8),doorStack:o?.doorStack!==false,dock:!!o?.dock,by:o?.by==='drop'?'drop':'pickup',fork:Object.fromEntries([1,2,3,4,5].filter(p=>o?.fork?.[p]===false).map(p=>[p,false]))});
 const lines3=a=>(Array.isArray(a)?a:[]).slice(0,6).map(x=>str(x,240));
 const brief=a=>(Array.isArray(a)?a:[]).slice(0,20).map(x=>str(x,30));
-const load=()=>({name:S.name,lines:S.lines,mine:S.fleet.filter(v=>v.mine),opt:S.opt,sel:S.sel,needs:S.needs,has:S.has,notes:S.notes,want:S.want});
+const load=()=>({name:S.name,lines:S.lines,mine:S.fleet.filter(v=>v.mine),opt:S.opt,sel:S.sel,needs:S.needs,has:S.has,notes:S.notes,want:S.want,lbs:S.lbs});
 const setup=()=>({fleet:S.fleet.filter(v=>!v.mine),opt:margins(S.opt)});
 const margins=o=>({side:o.side,head:o.head,doorStack:o.doorStack,drive:o.drive,tandem:o.tandem});
 function open(d,id=null){ // put a saved load on screen with today's vehicle list
   const own=S.fleet.filter(v=>!v.mine),o=okOpt(d?.opt);
   const mine=(Array.isArray(d?.mine)?d.mine:[]).slice(0,12).map((v,i)=>({...okVeh(v,i),mine:true,gaps:brief(v?.gaps),id:'t'+(i+1)}));
-  S={v:3,id,name:str(d?.name,80),lines:(Array.isArray(d?.lines)?d.lines:[]).slice(0,200).map(okLine),fleet:[...own,...mine],opt:{...o,...margins(S.opt)},sel:null,needs:brief(d?.needs),has:brief(d?.has),notes:lines3(d?.notes),want:str(d?.want,30)};
+  S={v:3,id,name:str(d?.name,80),lines:(Array.isArray(d?.lines)?d.lines:[]).slice(0,200).map(okLine),fleet:[...own,...mine],opt:{...o,...margins(S.opt)},sel:null,needs:brief(d?.needs),has:brief(d?.has),notes:lines3(d?.notes),want:str(d?.want,30),lbs:Math.min(1e6,Math.max(0,Math.round(+d?.lbs)||0))};
   if(S.fleet.some(v=>v.id===d?.sel))S.sel=d.sel;
 }
 function start(d){
@@ -978,12 +1054,12 @@ function commit(){
 }
 function keep(){
   $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
-  put(KEY,setup());if(S.lines.length||S.fleet.some(v=>v.mine))put(LAST,load());
+  put(KEY,setup());if(S.lines.length||S.lbs||S.want||S.fleet.some(v=>v.mine))put(LAST,load());
   drawSave();cloudSetup();
 }
 function travel(from,to){
   if(!from.length)return;
-  to.push(last);last=from.pop();S=JSON.parse(last);say('');keep();drawAll();
+  to.push(last);last=from.pop();S=JSON.parse(last);loadsIn=[];drawLoads();say('');keep();drawAll();
 }
 $('undo').onclick=()=>travel(undo,redo);$('redo').onclick=()=>travel(redo,undo);
 function drawAll(){$('name').value=S.name;drawLines();drawVehs();drawOpt();calc();drawSave()}
@@ -1033,40 +1109,52 @@ function say(t,bad){$('pmsg').textContent=t;$('pmsg').className=bad?'bad':'soft'
 const typical=(L,van)=>van?FLEET()[0]:FLEET().slice(1).reduce((a,b)=>Math.abs(+b.L-L)<Math.abs(+a.L-L)?b:a);
 function toVehicle(t,i,multi){ // fill whatever the bid left out with typical figures, and remember which
   const L=t.dims?.[0]||t.ft||(t.van?144:312),van=!!t.van,base=typical(L,van),gaps=[];
-  const v={id:'t'+(i+1),mine:true,name:multi?`Truck ${i+1}, ${van?'van':Math.round(L/12)+' ft'}`:van?'Your van':`Your truck, ${Math.round(L/12)} ft`,L:String(L),W:base.W,H:base.H,dW:base.dW,dH:base.dH,max:base.max,wells:base.wells,dock:!!t.dock||(!van&&L>=250)};
+  const v={id:'t'+(i+1),mine:true,name:multi?`Truck ${i+1}, ${van?'van':Math.round(L/12)+' ft'}`:van?'Your van':`Your ${Math.round(L/12)} ft truck`,L:String(L),W:base.W,H:base.H,dW:base.dW,dH:base.dH,max:base.max,wells:base.wells,dock:!!t.dock||(!van&&L>=250)};
   if(t.dims){
     if(van&&t.dims[1]<=60)v.wells=String(t.dims[1]);
     else v.W=String(t.dims[1]);
     v.H=String(t.dims[2]);
   }else gaps.push('inside width and height');
   if(t.door){v.dW=String(t.door[0]);v.dH=String(t.door[1])}
-  else{v.dW=String(Math.min(+v.dW,+v.W));v.dH=String(Math.min(+v.dH,+v.H));gaps.push('door size')}
+  else{v.dW=String(Math.min(+v.dW,+v.W));v.dH=String(t.doorH||Math.min(+v.dH,+v.H));gaps.push(t.doorH?'door width':'door size')}
   if(t.max)v.max=String(t.max);else gaps.push('weight limit');
   v.gaps=gaps;return v;
 }
 function read(text,by){
   text=text.slice(0,200000);
-  const r=parse(text),f=r.lines.length,t=r.trucks.length;
+  const r=parse(text),f=r.lines.length,t=r.trucks.length,post=!f&&!t&&(r.want||r.weight); // many offers give only a truck type and a weight
   rawText=text;
-  if(!f&&!t){
+  if(!f&&!t&&!post){
     say(text.trim()?'No freight or truck sizes found in that text.':'Paste something first.',!!text.trim());
     $('ask').hidden=!(asker&&text.trim());return false;
   }
   before=null;
-  if(f){
+  if(f||post){
     if(S.lines.length)before={lines:S.lines,needs:S.needs,id:S.id,name:S.name};
-    if(S.lines.length||!S.name){S.id=null;savedAs='';S.name=r.title||''}
-    S.notes=lines3(r.notes);S.want=r.want;
+    if(S.lines.length||S.lbs||S.want||!S.name){S.id=null;savedAs='';S.name=r.title||''}
+    S.notes=lines3(r.notes);S.want=r.want;S.lbs=f?0:r.weight;
     S.lines=r.lines.slice(0,200).map(okLine);S.opt.by=r.by;S.needs=r.needs;S.opt.dock=r.needs.includes('Dock-high');
   }else if(r.needs.length)S.needs=[...new Set([...S.needs,...r.needs])];
   if(t){S.fleet=S.fleet.filter(v=>!v.mine);S.fleet.push(...r.trucks.slice(0,12).map((k,i)=>toVehicle(k,i,t>1)));S.sel=null;S.has=r.has}
   else if(before&&S.fleet.some(v=>v.mine)){before.mine=S.fleet.filter(v=>v.mine);S.fleet=S.fleet.filter(v=>!v.mine);S.has=[];S.sel=null} // a new load doesn't inherit the last one's truck
-  else if(f&&S.sel&&!S.fleet.find(v=>v.id===S.sel)?.mine)S.sel=null;
+  else if((f||post)&&S.sel&&!S.fleet.find(v=>v.id===S.sel)?.mine)S.sel=null;
   commit();drawAll();$('ptext').value='';
-  say(`${by?'Claude read':'Read'} ${list([f&&many(f,'freight line'),t&&many(t,'truck')].filter(Boolean))}.`+(r.missed?` Skipped ${r.missed} without all three sizes.`:'')+(by||''));
-  $('merge').hidden=!before;$('ask').hidden=!(asker&&r.missed&&!by);
+  loadsIn=r.loads||[];loadAt=r.load||0;drawLoads();
+  say(post?`Read ${list([S.want&&`a request for a ${kindOf(S.want)}`,S.lbs&&lb(S.lbs)].filter(Boolean))}.`:`${by?'Claude read':'Read'} ${list([f&&many(f,'freight line'),t&&many(t,'truck')].filter(Boolean))}.`+(r.missed?` Skipped ${r.missed} without all three sizes.`:'')+(by||''));
+  $('merge').hidden=!before;$('ask').hidden=!(asker&&!by&&(r.missed||(post&&!r.want)||r.lines.some(n=>!n.l)));
   return true;
 }
+/* one message, several loads */
+let loadsIn=[],loadAt=0;
+function drawLoads(){$('several').hidden=!loadsIn.length;$('several').innerHTML=loadsIn.length?'<span class="soft">Loads in this text</span>'+loadsIn.map((l,i)=>`<button data-l="${i}" id="load-${i}" aria-pressed="${i===loadAt}">${esc(l.name)}</button>`).join(''):''}
+$('several').onclick=e=>{const i=e.target.dataset.l;if(i===undefined)return;const all=loadsIn;read(all[i].text);before=null;$('merge').hidden=true;loadsIn=all;loadAt=+i;drawLoads();$('load-'+i)?.focus({preventScroll:true})};
+/* posts with no sizes: a skid count is enough to go on */
+$('quick').onsubmit=e=>{
+  e.preventDefault();const n=+$('qn').value.trim();if(!(n>0&&n<=200&&n%1===0)){$('qn').focus();return}
+  const r=parse(`${n} skids`+(S.lbs?`, ${S.lbs} lbs total`:''));S.lines=r.lines.map(okLine);S.lbs=0;commit();drawAll();say(`Using the usual skid size for ${many(n,'skid')}. Type over it when you know.`);
+};
+const ASK=()=>`Before I can confirm the truck${S.name?` for ${S.name}`:''}, can you send:\n- How many pieces\n- Length x width x height of each, packed\n- Weight of each piece${S.lbs?` (I have ${lb(S.lbs)} in total)`:''}\n- Whether anything can be stacked\n- Dock or liftgate at pickup and delivery`;
+$('qask').onclick=()=>copyText($('qask'),ASK(),'What to ask');
 $('read').onclick=()=>read($('ptext').value);
 $('ptext').addEventListener('paste',e=>{const f=[...e.clipboardData?.files||[]];if(f.length&&!e.clipboardData.getData('text')){e.preventDefault();take(f)}else setTimeout(()=>read($('ptext').value),0)});
 $('ptext').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();read($('ptext').value)}});
@@ -1110,7 +1198,9 @@ $('ask').onclick=()=>claudeRead(rawText);
 const WORD=()=>S.opt.by==='drop'?'Drop':'Pickup',stopNo=pu=>S.opt.by==='drop'?10-pu:pu;
 function drawLines(){
   const on=S.lines.length>0;
-  $('freight').hidden=!on;$('start').hidden=on||S.fleet.some(v=>v.mine);$('resume').hidden=!get(LAST)?.lines?.length;
+  const post=!on&&!!(S.want||S.lbs);
+  document.body.classList.toggle('fresh',!on&&!post&&!S.fleet.some(v=>v.mine)&&!undo.length);
+  $('freight').hidden=!on;$('quick').hidden=!post;$('start').hidden=on||post||S.fleet.some(v=>v.mine);{const o=get(LAST);$('resume').hidden=!(o?.lines?.length||o?.want||o?.lbs)}
   const f=(n,k,label,cls,mode='decimal',short)=>`<label class="f ${cls}"><span>${short||label}</span><input id="l${n.id}-${k}" class="${cls}${n.guess&&(k==='h'||(n.guess==='size'&&/^[lw]$/.test(k)))?' guess':''}" data-k="${k}" value="${esc(n[k])}" inputmode="${mode}" autocomplete="off" aria-label="${label}"></label>`;
   $('lines').innerHTML=on?`<div class="item head" aria-hidden="true"><span></span><span>Name</span><span>Qty</span><span>Length</span><span>Width</span><span>Height</span><span>Lb each</span><span>Turn</span><span>Stack</span><span>${WORD()==='Drop'?'Drop':'Pickup'}</span></div>`+S.lines.map((n,i)=>`<div class="item" data-i="${i}">
    <span class="key" style="background:${col(i)}">${tag(i)}</span>
@@ -1144,10 +1234,10 @@ function addLine(){
   commit();drawLines();calc();$(`l${id}-l`).focus();
 }
 $('add').onclick=$('byhand').onclick=addLine;
-$('example').onclick=()=>{read(EXAMPLE);say('This is an example. Press New load to start your own.')};
+$('start').addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(!b)return;read(b.dataset.ex||EXAMPLE);say('This is an example. Press New load to start your own.')});
 $('resume').onclick=()=>{open(get(LAST));commit();drawAll()};
 $('new').onclick=()=>{
-  const had=S.lines.length;S=blank(S.fleet.filter(v=>!v.mine),S.opt);if(!S.fleet.length)S.fleet=FLEET();savedAs='';before=null;say('');$('ptext').value='';commit();drawAll();go('plan');$('ptext').focus({preventScroll:true});
+  const had=S.lines.length;S=blank(S.fleet.filter(v=>!v.mine),S.opt);if(!S.fleet.length)S.fleet=FLEET();savedAs='';before=null;loadsIn=[];drawLoads();say('');$('ptext').value='';commit();drawAll();go('plan');$('ptext').focus({preventScroll:true});
   if(had)toast('Started a new load.',()=>travel(undo,redo));
 };
 $('name').addEventListener('input',()=>{S.name=$('name').value;drawSave()});$('name').addEventListener('change',commit);
@@ -1252,9 +1342,11 @@ function calc(){
   send(deep.length?deep:follow());
   show();
 }
+const kindOf=w=>w.replace('Small','small').replace('Large','large');
+const asked=v=>{const L=inches(v.L);return S.want&&{S:v.wells,m:!v.wells&&L<=205,L:L>205&&L<500,5:L>=500}[S.want.startsWith('Small')?'m':S.want[0]]};
 function choose(){
   const mine=res.filter(r=>r.v.mine),pick=res.find(r=>r.ok&&!r.v.mine);
-  cur=res.find(r=>r.v.id===S.sel)||mine.find(r=>r.ok)||mine[0]||pick||res[res.length-1];
+  cur=res.find(r=>r.v.id===S.sel)||mine.find(r=>r.ok)||mine[0]||(!ex.items.length&&(res.find(r=>asked(r.v)&&(!r.V.max||r.V.max>=S.lbs))||res.find(r=>asked(r.v))||(S.lbs&&res.find(r=>!r.V.max||r.V.max>=S.lbs))))||pick||res[res.length-1];
   return pick;
 }
 // Freight counts as not stackable unless told otherwise. Say so when stacking would save a truck size.
@@ -1283,13 +1375,19 @@ function show(){
   if(part>=0&&!sp?.[part])part=-1;
   scr=part>=0?sp[part]:cur;
   $('bywrap').hidden=pus.length<2;
-  $('forks').innerHTML=(S.opt.by==='drop'||!pus.length?[1]:pus).map(p=>`<label class="check"><input type="checkbox" id="fork${p}" data-pu="${p}" ${S.opt.fork[p]!==false?'checked':''}>Forklift${pus.length>1&&S.opt.by!=='drop'?' at pickup '+p:''}</label>`).join('');
+  $('forks').innerHTML=(S.opt.by==='drop'||!pus.length?[1]:pus).map(p=>`<label class="check"><input type="checkbox" id="fork${p}" data-pu="${p}" ${S.opt.fork[p]!==false?'checked':''}>Forklift at ${S.opt.by==='drop'||pus.length<2?'pickup':'pickup '+p}</label>`).join('');
   S.lines.forEach((n,i)=>{const el=$(`l${n.id}-bad`);if(!el)return;const bad=ex.skipped.includes(i)?missing(n):cur.blocked[i]?`Won't go in ${low(name)}: ${cur.blocked[i]}.`:'';el.className=bad?'bad':'bad soft';el.textContent=bad||(n.guess==='size'?`Guessed: the usual ${(n.name||'skid').toLowerCase().replace(/s$/,'')} size. Type over it when you know.`:n.guess?'Height is a guess. Type over it when you know.':'')});
   const guess=S.lines.some(n=>n.guess),fits=partial?'fits so far':guess?'should fit':noWt?'fits by size':'fits';
   $('panel').classList.toggle('no',I.length>0&&!cur.ok&&!(sp&&!pick&&!S.sel&&!cur.v.mine));
-  if(!I.length){
+  if(!I.length&&(S.want||S.lbs)&&!ex.skipped.length&&!cur.v.mine){
+    const R=S.want?res.filter(r=>asked(r.v)):[],top=R.length?Math.max(...R.map(r=>r.V.max||1e9)):0,over=S.lbs&&top&&S.lbs>top,min=S.lbs&&res.find(r=>!r.V.max||r.V.max>=S.lbs),kind=S.want?kindOf(S.want):'';
+    $('verdict').textContent=over?`Heavy for a ${kind}`:kind?S.lbs?`Weight is fine for a ${kind}`:`Asks for a ${kind}`:min?`By weight: ${low(min.v.name)}`:'Too heavy for one truck';
+    $('sub').textContent=over?`${lb(S.lbs)} is over the usual ${lb(top)} limit.${min?` A ${min.v.name} takes it, or ask`:' Ask'} carriers what their truck can carry.`:S.lbs&&(min||kind)?`${lb(S.lbs)}. ${kind?'The usual limit is '+lb(top):'That is the smallest one that takes the weight'}.`:'';
+    $('proof').textContent='The post has no piece count or sizes, so the space is not checked yet.';
+    $('panel').classList.toggle('no',!!over);
+  }else if(!I.length){
     $('verdict').textContent=cur.v.mine?`${name} is ready`:'What are you loading?';
-    $('sub').textContent=cur.v.mine?`Room inside: ${feet(V.L,false)} long, ${V.wells?Math.min(V.W,V.wells):V.W} in wide, ${V.H} in high. Door ${V.dW} x ${V.dH} in. Now paste the freight.`:ex.skipped.length?'Fill in quantity, length, width and height.':'Paste freight, a truck, or both.';
+    $('sub').textContent=cur.v.mine?`Room inside: ${feet(V.L,false)} long, ${V.wells?Math.min(V.W,V.wells):V.W} in wide, ${V.H} in high. Door ${V.dW} x ${V.dH} in. Now paste the freight.`:ex.skipped.length?'Fill in quantity, length, width and height.':'Pick a vehicle to look inside, or paste a load.';
     $('proof').textContent='';
   }else{
     const none=!pick&&!S.sel&&!cur.v.mine,other=cur.v.mine&&!cur.ok&&pick?` ${pick.v.name} ${fits}.`:'';
@@ -1304,7 +1402,7 @@ function show(){
   if(sp)$('parts').innerHTML=[`<button data-p="-1" id="part-all" aria-pressed="${part<0}">Whole load</button>`,...sp.map((t,i)=>`<button data-p="${i}" id="part-${i}" aria-pressed="${part===i}">Truck ${i+1}</button>`)].join('');
   drawFleet(I);drawNeed();drawAsks();drawWatch(pus,noWt);
   for(const id of ['x-pdf','x-dock'])$(id).disabled=!(cur.ok||sp);$('x-png').disabled=!R3;$('x-csv').disabled=$('x-text').disabled=!S.lines.length;
-  const n=scr.placed.length;$('step').max=n;$('step').value=Math.min(shown,n);$('steps').style.visibility=n?'':'hidden';stepText();
+  const n=scr.placed.length;$('step').max=n;$('step').value=Math.min(shown,n);$('steps').hidden=!n;stepText();
   if(tab==='plan'&&built!==scr)build();
 }
 const missing=n=>{const m=[[+n.q>0&&/^\s*\d+\s*$/.test(n.q),'quantity'],[inches(n.l),'length'],[inches(n.w),'width'],[inches(n.h),'height']].filter(x=>!x[0]).map(x=>x[1]);return `Not counted yet. Needs ${list(m)}.`};
@@ -1315,7 +1413,7 @@ function drawFleet(I){
     const s=splits[r.v.id],f=Math.min(1,r.need/r.V.L),w=r.V.max?Math.min(1,r.weight/r.V.max):0;
     return `<tr data-id="${r.v.id}" class="${r===cur?'on':''}"><td><button id="pick-${r.v.id}" aria-pressed="${r===cur}">${esc(r.v.name)}</button></td><td><span class="tag ${r.ok?'':s?'mid':'no'}">${r.ok?'Fits':s?`${s.length} trucks`:'No'}</span></td>`+
     (r.ok?`<td><span class="bar" style="--p:${pct(f)}">${feet(r.V.L-r.need,false)} left<i></i></span></td><td class="wt"><span class="bar" style="--p:${pct(w)}">${r.weight?r.V.max?pct(r.weight/r.V.max):'No limit':'Not given'}<i></i></span></td>`:`<td colspan="2">${esc(cap(reason(r.why[0])))}${r.why.length>1?`<span class="wt">; ${esc(r.why.slice(1).map(reason).join('; '))}</span>`:''}</td>`)+'</tr>'}).join('')}</tbody></table>`
-  :`<table><thead><tr><th>Vehicle</th><th>Inside, in</th><th>Door, in</th><th class="wt">Max weight</th></tr></thead><tbody>${res.map(r=>`<tr data-id="${r.v.id}" class="${r===cur&&(S.sel||r.v.mine)?'on':''}"><td><button id="pick-${r.v.id}">${esc(r.v.name)}</button></td><td>${size(r.v)}</td><td>${esc(r.v.dW)} x ${esc(r.v.dH)}</td><td class="wt">${r.V.max?lb(r.V.max):'Not set'}</td></tr>`).join('')}</tbody></table>`;
+  :`<table><thead><tr><th>Vehicle</th>${S.lbs?'<th>Weight</th>':''}<th>Inside, in</th><th${S.lbs?' class="wt"':''}>Door, in</th><th class="wt">Max weight</th></tr></thead><tbody>${res.map(r=>`<tr data-id="${r.v.id}" class="${r===cur&&(S.sel||r.v.mine||S.want||S.lbs)?'on':''}"><td><button id="pick-${r.v.id}">${esc(r.v.name)}</button></td>${S.lbs?`<td><span class="tag ${!r.V.max||r.V.max>=S.lbs?'':'no'}">${!r.V.max||r.V.max>=S.lbs?'OK':'Over'}</span></td>`:''}<td>${size(r.v)}</td><td${S.lbs?' class="wt"':''}>${esc(r.v.dW)} x ${esc(r.v.dH)}</td><td class="wt">${r.V.max?lb(r.V.max):'Not set'}</td></tr>`).join('')}</tbody></table>`;
 }
 $('fleet').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(!b)return;const id=b.dataset.id;S.sel=S.sel===id?null:id;part=-1;shown=1e9;commit();choose();
   if(!busy)send([...(cur.placed.length&&!cur.deep&&!settled(cur)?[['deep',cur.v]]:[]),...follow()]);show();$('pick-'+id)?.focus({preventScroll:true})});
@@ -1338,8 +1436,8 @@ function drawWatch(pus,noWt){
   if(hint)add(`Freight ${list(hint.lines.map(tag))} ${hint.lines.length>1?'are':'is'} set to no stacking. If ${hint.lines.length>1?'they':'it'} can go 2 high, the load fits ${hint.v.mine?low(hint.v.name):(res.some(r=>r.ok)?'a smaller ':'a ')+hint.v.name}.`,0,'Stack 2 high');
   S.lines.forEach((n,i)=>{if(n.amb&&n.wt&&+n.q>1){const e=n.amb==='each',v=pounds(n.wt);w.push([`Freight ${tag(i)}: read ${lb(e?v:v*n.q)} as ${e?`the weight of each piece, ${lb(v*n.q)} for all ${n.q}`:`the total for all ${n.q}`}.`,0,e?"No, that's the total":"No, that's each",'amb'+i])}});
   for(const t of S.notes)add(t,1);
-  if(I.length&&S.want){const k={S:v=>v.wells,m:v=>!v.wells&&inches(v.L)<=205,L:v=>inches(v.L)>205&&inches(v.L)<500,5:v=>inches(v.L)>=500}[S.want.startsWith('Small')?'m':S.want[0]],R=res.filter(r=>k(r.v));
-    if(R.length&&!R.some(r=>r.ok))add(`The load asks for a ${S.want.replace('Small','small').replace('Large','large')}, but it won't go in one: ${reason(R[R.length-1].why[0])}.`,1)}
+  if(I.length&&S.want){const R=res.filter(r=>asked(r.v));
+    if(R.length&&!R.some(r=>r.ok))add(`The load asks for a ${kindOf(S.want)}, but it won't go in one: ${reason(R[R.length-1].why[0])}.`,1)}
   if(ex.skipped.length)add(`Line ${list(ex.skipped.map(tag))} ${ex.skipped.length===1?"isn't":"aren't"} counted yet. Sizes are missing.`,1);
   if(I.length&&cur.v.mine){const no=S.needs.filter(a=>!S.has.includes(a)&&!(a==='Dock-high'&&cur.v.dock));if(no.length)add(`The load asks for ${list(no.map(a=>/^(TWIC|Hazmat)/.test(a)?a:a.toLowerCase()))}, but the truck text doesn't mention ${no.length>1?'them':'it'}. Ask the carrier.`,1)}
   if(cur.v.gaps?.length)add(`You didn't give the ${list(cur.v.gaps)} for ${low(cur.v.name)}, so typical figures are used. Ask the carrier.`,1);
@@ -1542,7 +1640,9 @@ async function pushSetup(){
 async function connect(){
   const use=n=>window.claude?.use?.(n).catch(()=>null)??null;
   const off=()=>{bank=null;bankState='local';loads=localLoads();drawSaved()};
-  if(!window.claude?.use){document.querySelectorAll('[data-file]').forEach(b=>b.hidden=true);return off()}
+  if(!window.claude?.use){ // on an ordinary website the browser does the saving
+    saver={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3e4);return {status:'saved'}}};
+    return off()}
   use('downloads').then(d=>{saver=d;document.querySelectorAll('[data-file]').forEach(b=>b.hidden=!d)});
   use('sample').then(async s=>{asker=s;const l=await s?.limits?.().catch(()=>null);eyes=l?.images?.maxCount||0;$('file').accept=(l?.images?.mediaTypes||[]).concat('.csv,.tsv,.txt,.eml').join(',')});
   loads=localLoads();
@@ -1706,7 +1806,7 @@ function build(){
   if(!R3||!scr)return;
   built=scr;wipe();group=new THREE.Group();parts=[];
   const f=1/12,{V}=scr,P=scr.placed,bare=!P.length&&!scr.out.length;
-  if(bare&&!scr.v.mine&&!S.sel){lineup();scene.add(group);return paint()}
+  if(bare&&!scr.v.mine&&!S.sel&&!S.want&&!S.lbs){lineup();scene.add(group);return paint()}
   if(!(V.L>0&&V.W>0&&V.H>0)||V.L>5000||V.W>1000||V.H>1000){box=null;R3.clear();return}
   const {L,W,H,k,base,nose}=shell(V,scr.out.length?0xff5a70:0xffffff);
   const lane=V.wells?Math.min(V.W,V.wells):V.W,off=(V.W-lane+scr.side)/2,crowd=P.length>120;
