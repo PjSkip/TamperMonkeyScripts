@@ -1,8 +1,9 @@
 // ==UserScript==
 // @name         Gmail Highway Carrier411 MC badges
+// @name:en      Broker Defender
 // @namespace    shipsierra.highway.gmail
-// @version      2026.52.2.8
-// @description  Highway and Carrier411 carrier info next to MC numbers in Gmail.
+// @version      2026.53.2.11
+// @description  Broker Defender: Highway and Carrier411 carrier checks in Gmail.
 // @author       Ivan Karpenko
 // @copyright    2026, ShipSierra.com (Ivan Karpenko)
 // @license      Proprietary. Copyright (c) 2026 ShipSierra.com. All rights reserved. Copying or redistribution is not allowed.
@@ -38,8 +39,8 @@
   var C411_CACHE_KEY = 'c411_fg_cache_v9';
   var C411_CLAIM_KEY = 'c411_claim_v1';
   var SETTINGS_KEY = 'hwy_c411_badge_settings_v3';
-  var SCRIPT_VERSION = '2026.52.2.8';
-  var SCRIPT_TITLE = 'ShipSierra.com Carrier Check on Hwy/C411';
+  var SCRIPT_VERSION = '2026.53.2.11';
+  var SCRIPT_TITLE = 'Broker Defender';
   var ORG_MC_KEY = 'ss_org_mc';
   var ORG_MC_NEED_KEY = 'ss_org_mc_need';
   var NOTES_VER_KEY = 'ss_notes_seen';
@@ -48,13 +49,15 @@
   var SESSION_HWY_KEY = 'ss_session_hwy';
   var SESSION_C411_KEY = 'ss_session_c411';
   var C411_HOME_URL = 'https://www.carrier411.com/manager/mycarriers.cfm';
-  var ADDR_MC_TTL = 24 * 60 * 60 * 1000;
-  var CALLOUT_BG = '#fff6d9';
-  var CARET_PX = 11;
+  // Email threads remember their MC today and the 6 days before. The limit only keeps the saved list small.
+  var MC_DAYS = 7;
+  var MC_MAX = 5000;
+  var ORG_MC_WHY = 'So your own company is never checked as a carrier.';
+  var STAR_PATH = 'M93.1,181.1c1.4,1.2,3.5,1,4.7-.5h.1c0-.1,10.6-13,10.6-13v-.2c1.1-1.2,1-3-.2-4.1-1.2-1.1-3.1-1-4.2.2l-11.4,12.6h-.1c-1.2,1.6-1,3.7.4,4.9h0Z M132.8,143.1c.9-.7,1-2,.4-2.9-.7-.9-2-1.1-2.9-.4-4.6,3.4-8.9,7.1-13.1,10.9,0,0,0,0,0,0-1,1-1,2.6,0,3.6,1,1,2.6,1,3.6,0h0c3.8-4,7.9-7.7,12.1-11.2h0Z M144.4,132.7c.3,0,1.1-.9,1.3-1.1.6-.4,1.1-.9,1.7-1.3,1-.8,2-1.6,3-2.3,2.2-1.6,4.4-3.1,6.8-4.5.8-.4,1.6-1.2,1.1-2.1-.3-.6-1.1-.9-1.7-.5-5,2.7-9.8,5.8-14.3,9.3,0,0,0,0,0,0-.7.6-.8,1.7-.2,2.4s1.7.8,2.4.2h0s0,0,0,0Z M169.6,115.5h0c1.3-.9,2.6-1.8,3.9-2.7.7-.4,1.3-.9,2-1.3.6-.3,1.3-.7,1.8-1.2,0,0,.1-.2.1-.3s0-.2-.2-.4c0,0-.1-.2-.2-.2-.1,0-.2,0-.4,0-.7.2-1.3.6-2,1-.7.4-1.4.8-2.1,1.2-1.4.8-2.7,1.7-4.1,2.5-.4.3-.5.8-.2,1.2.3.4.8.5,1.2.2h0,0Z M21.2,132.3l-3.7,15h-4.8l-1.4-6.5c0-.1,0-.3-.1-.6s-.1-.6-.2-1-.1-.8-.2-1.1-.1-.7-.1-.9c0,.2,0,.6-.1.9s-.1.7-.2,1.1-.1.7-.2,1-.1.5-.1.6l-1.4,6.5H3.7l-3.7-15h3.9l1.6,7.5c0,.2,0,.4.2.8s.2.7.2,1.1.2.8.2,1.2.1.7.2.9c0-.4.1-.9.2-1.4,0-.5.2-1.1.3-1.6s.2-1.1.3-1.6.2-.9.3-1.2l1.3-5.7h3.8l1.3,5.7c0,.3.2.7.3,1.2s.2,1,.3,1.6.2,1.1.3,1.7.2,1,.2,1.4c0-.3.1-.8.2-1.3s.2-1,.3-1.5.2-.9.2-1.1l1.7-7.5h3.9,0Z M242.4,147.3h-8.9v-15h8.9v3.2h-4.9v2.4h4.5v3.2h-4.5v2.8h4.9v3.3h0Z M153.6,80.8c-.2,0-.4.2-.6.2-1.5.1-2.8,0-3.9-.2,0,0,0,0,0,0-1.8-.8-3.2-2.4-3.9-3.2,0,0-.2-.2-.2-.2l-.5-.7c-.9-1.2-1.8-2.4-2.7-3.6-.8-1-1.5-2-2.3-2.9-3.1-3.6-6.3-6.6-9.6-7.8,0-3.7,0-7.4,0-11.2h.3c.4.3.6.7,1,.9.9.8,1.8,1.7,2.9,2.2,1.1.6,2.5,0,3.4-.9.8-.9.9-2,.1-3.2-2.5-4.3-5-8.7-7.5-13-.6-1.1-1.5-1.8-2.7-1.9-1.2,0-2.1.8-2.7,1.9-2.5,4.3-5,8.7-7.5,13-.7,1.2-.7,2.3.1,3.2.8,1,2.2,1.5,3.4.9,1.1-.6,2-1.4,2.9-2.2.4-.2.6-.6,1-1h.3c0,3.9,0,7.6,0,11.3-3.3,1.2-6.5,4.2-9.6,7.8-.8.9-1.6,1.9-2.3,2.9-.9,1.2-1.8,2.4-2.7,3.6l-.5.7s0,.2-.2.2c-.6.9-2,2.4-3.9,3.2,0,0,0,0,0,0-1.1.2-2.4.3-3.9.2-.2,0-.4-.2-.6-.2-3.1-1.4-4.4-5.2-2.9-8.2l2.4-4.9,1.4-2.9,1.4-2.9,18.4-38.6c.3-.6.7-1.2,1.1-1.7,1.2-1.2,2.7-1.9,4.4-1.9h.3c1.7,0,3.2.7,4.4,1.9.5.5.8,1,1.1,1.7l18.4,38.6,1.4,2.9,1.4,2.9,2.4,4.9c1.5,3.1.2,6.8-2.9,8.2h0,0Z M101,197.9c.2,0,.4-.2.6-.2,1.5-.1,2.8,0,3.9.2,0,0,0,0,0,0,1.8.8,3.2,2.4,3.9,3.2,0,0,.2.2.2.2l.5.7c.9,1.2,1.8,2.4,2.7,3.6.8,1,1.5,2,2.3,2.9,3.1,3.6,6.3,6.6,9.6,7.8,0,3.7,0,7.4,0,11.2h-.3c-.4-.3-.6-.7-1-.9-.9-.8-1.8-1.7-2.9-2.2-1.1-.6-2.5,0-3.4.9-.8.9-.9,2-.1,3.2,2.5,4.3,5,8.7,7.5,13,.6,1.1,1.5,1.8,2.7,1.9,1.2,0,2.1-.8,2.7-1.9,2.5-4.3,5-8.7,7.5-13,.7-1.2.7-2.3-.1-3.2-.9-1-2.2-1.5-3.4-.9-1.1.6-2,1.4-2.9,2.2-.4.2-.6.6-1,1h-.3c0-3.9,0-7.6,0-11.3,3.3-1.2,6.5-4.2,9.6-7.8.8-.9,1.6-1.9,2.3-2.9.9-1.2,1.8-2.4,2.7-3.6l.5-.7s0-.2.2-.2c.6-.9,2-2.4,3.9-3.2,0,0,0,0,0,0,1.1-.2,2.4-.3,3.9-.2.2,0,.4.2.6.2,3.1,1.4,4.4,5.2,2.9,8.2l-2.4,4.9-1.4,2.9-1.4,2.9-18.4,38.6c-.3.6-.7,1.2-1.1,1.7-1.2,1.2-2.7,1.9-4.4,1.9h-.3c-1.7,0-3.2-.7-4.4-1.9-.5-.5-.8-1-1.1-1.7l-18.4-38.6-1.4-2.9-1.4-2.9-2.4-4.9c-1.5-3.1-.2-6.8,2.9-8.2h0Z M184.4,134.7c-.2-.2-.4-.4-.6-.6-2.1-2.4-1.7-5.7-.2-8.3,0,0,.1-.2.1-.2l.4-.8c.7-1.3,1.4-2.7,2.1-4,.6-1.1,1.2-2.2,1.7-3.4,1.9-4.3,3.2-8.5,2.9-12,3.4-1.6,6.7-3.2,10.2-4.8l.2.2c-.2.5-.4.9-.5,1.3-.3,1.2-.7,2.4-.8,3.6,0,1.3,1,2.3,2.2,2.7,1.1.3,2.2,0,2.9-1.3,2.8-4.1,5.7-8.3,8.5-12.4.7-1,1-2.1.5-3.3-.6-1.1-1.6-1.5-2.9-1.6-5-.4-10-.8-15-1.2-1.4-.1-2.4.4-2.8,1.5-.5,1.2-.4,2.7.6,3.4,1,.7,2.1,1.2,3.2,1.6.4.2.8.3,1.3.4v.3c-3.4,1.6-6.7,3.3-10.1,4.9-2.5-2.4-6.6-4.1-11.1-5.3-1.2-.3-2.4-.6-3.7-.8-1.4-.3-2.9-.6-4.4-.9l-.8-.2s-.2,0-.2,0c-1.1-.2-3.1-.8-4.6-2.1,0,0,0,0,0,0-.7-.9-1.3-2-1.8-3.4,0-.2,0-.4,0-.7,0-3.4,2.8-6.2,6.2-6.2h54.7c.7,0,1.4.1,2,.3,1.5.6,2.9,1.7,3.6,3.2,0,0,0,0,0,.1,0,0,0,0,0,.1.7,1.5.8,3.2.2,4.8-.2.6-.6,1.2-1,1.7l-26.9,33.3-2,2.5-2,2.5-3.4,4.3c-2.1,2.6-6.1,3-8.6.8h0Z M65.1,113.6c-.4-1.6-.9-3.3-1.1-4.9,0-.4.1-3.2-.2-3.3-3.4-1.6-6.8-3.1-10.2-4.8l-.2.2c.2.5.4.9.5,1.3.3,1.2.7,2.4.8,3.6,0,1.3-1,2.3-2.2,2.7-1.1.3-2.2,0-2.9-1.3-2.8-4.2-5.7-8.3-8.5-12.4-.7-1-1-2.1-.5-3.2.6-1.1,1.6-1.5,2.9-1.6,5-.4,10-.8,15-1.2,1.4-.1,2.4.4,2.8,1.5.5,1.2.4,2.7-.7,3.4-1,.7-2.1,1.2-3.2,1.6-.4.2-.8.3-1.3.4v.3c3.4,1.6,6.7,3.3,10.1,4.9,2.5-2.4,6.6-4.1,11.1-5.3,1.2-.3,2.4-.6,3.7-.8,1.4-.3,2.9-.6,4.4-.9l.8-.2s.2,0,.2,0c1.1-.2,3.1-.8,4.6-2.1,0,0,0,0,0,0,.7-.9,1.3-2,1.8-3.4,0-.2,0-.4,0-.6,0-3.4-2.8-6.2-6.2-6.2h-54.7c-.7,0-1.4.1-2,.3-1.5.5-2.9,1.7-3.6,3.2,0,0,0,0,0,.1,0,0,0,0,0,.1-.7,1.5-.8,3.2-.2,4.8.2.6.6,1.2,1,1.7,4.7,5.6,9.2,11.4,13.8,17.1,3.2,4,6.5,7.9,9.8,11.9,1.6,1.9,3.3,3.9,5.2,5.7,4.2-1.7,8.4-3.6,12.5-5.7-1.5-2-2.7-4.2-3.3-6.7h0Z M187.3,98.7c-1.5.7-3,1.4-4.6,2.1-3.9,1.8-7.8,3.4-11.7,5.1-5.6,2.3-11.1,4.6-16.8,6.7-6.5,2.4-13.1,4.8-19.7,6.8-6.8,2.1-13.6,4.1-20.6,5.6-6.4,1.4-12.8,2.5-19.4,2.9-7.3.5-15.7.5-22-3.7-1.6-1.1-3-2.4-4.2-3.9-4.1,2.1-8.3,4-12.5,5.7,3.7,3.7,7.8,6.8,12.7,8.5,5.8,2,12.1,1.8,18.2,1.3,13.3-1.2,26.4-4.2,39.1-8.4,21.5-7.3,42.2-16.7,62.7-26.6l-1.3-2.2h0Z M70.3,143.9c.2.1.3.3.5.4.8,1.3,1.3,2.5,1.5,3.6,0,0,0,0,0,0,0,2-.8,4-1.3,4.9,0,0-.1.2-.1.2l-.4.8c-.7,1.3-1.4,2.7-2.1,4-.6,1.1-1.2,2.2-1.7,3.4-1.9,4.3-3.2,8.5-2.9,12-3.4,1.6-6.7,3.1-10.2,4.8l-.2-.2c.2-.5.4-.9.5-1.3.3-1.2.7-2.4.8-3.6,0-1.3-1-2.3-2.2-2.7-1.1-.3-2.2,0-3,1.3-2.8,4.1-5.7,8.3-8.5,12.4-.7,1-1,2.1-.5,3.3.6,1.1,1.6,1.5,2.9,1.6,5,.4,10,.8,15,1.2,1.4.1,2.4-.4,2.8-1.5.5-1.2.4-2.7-.7-3.4-1-.7-2.1-1.2-3.2-1.6-.4-.2-.8-.3-1.3-.4v-.3c3.4-1.6,6.7-3.3,10.1-4.9,2.5,2.4,6.6,4.1,11.1,5.3,1.2.3,2.4.6,3.7.8,1.4.3,2.9.6,4.4.9l.8.2s.2,0,.2,0c1.1.2,3.1.8,4.6,2.1,0,0,0,0,0,0,.7.9,1.3,2,1.8,3.4,0,.2,0,.4,0,.6,0,3.4-2.8,6.2-6.2,6.2h-54.7c-.7,0-1.4-.1-2-.3-1.5-.6-2.9-1.7-3.6-3.2,0,0,0-.1,0-.1,0,0,0,0,0-.1-.7-1.5-.8-3.2-.2-4.8.2-.6.6-1.2,1-1.7l26.9-33.3,2-2.5,2-2.5,3.5-4.3c2.1-2.7,6.1-3.1,8.7-.9h0s0,0,0,0Z M228.2,193.8s0,0,0,.1c0,0,0,.1,0,.1-.7,1.5-2,2.6-3.6,3.2-.6.2-1.3.3-2,.3h-54.8c-7,0-13.3-4.3-17.3-9.8-4.7-6.5-7.5-15.5-7.2-23.5.5-17.4,13.8-32.9,26.1-44.1,6.8-6.1,14.3-11.3,22.5-15.3.6.4.6,1.3.2,1.8-.4.6-1,.9-1.6,1.3-9.8,5.6-18.6,12.9-25.9,21.6-6.8,8.1-13.3,17.3-15.2,27.9-1.9,10.2,5.4,20.4,14.3,24.8,1.8.9,3.8,1.5,5.8,1.7,3.6.5,7.2-.2,10.5-1.4,1.7-.6,3.3-1.4,4.8-2.2.4-.2,3.4-2.6,3.6-2.5,3.4,1.6,6.7,3.2,10.1,4.9v.3c-.5.2-1,.2-1.4.4-1.1.5-2.3.9-3.2,1.6-1,.8-1.2,2.2-.6,3.4.5,1.1,1.4,1.6,2.8,1.5,5-.4,10-.8,15-1.2,1.2,0,2.3-.6,2.9-1.6.5-1.1.2-2.2-.6-3.2-2.8-4.1-5.7-8.3-8.5-12.4-.8-1.2-1.8-1.6-2.9-1.3-1.2.3-2.3,1.4-2.2,2.6,0,1.2.4,2.4.8,3.6,0,.4.3.8.5,1.3l-.2.2c-3.4-1.6-6.8-3.1-10.2-4.8.4-3.5-1-7.7-2.9-12-1-2.4-2.2-4.6-3.4-6.9s-2.5-4.5-2-7.1c1.1-4.8,7.4-6.4,10.5-2.5l3.5,4.3,2,2.5,2,2.5,26.9,33.2c.4.5.8,1.1,1,1.7.6,1.5.5,3.3-.2,4.8h0Z';
   var HWY_FAIL_REPLY =
     'Hello,\n\nThanks for your interest in this load.\n\nUnfortunately, you do not pass our Highway.com requirements, so we are unable to proceed.\n\nWe appreciate you reaching out.\n\nBest regards,';
   var RELEASE_NOTES =
-    '\u2022 Fail works again: it opens a reply to the last email in the thread, and it is Reply all when more people are on it\n\u2022 The Active age no longer restarts when FMCSA only moves a carrier from contract to common authority. If the authority really was inactive, the hover says when';
+    '\u2022 New name: Broker Defender.\n\u2022 New bar in Gmail\u2019s toolbar. Always in the same spot.\n\u2022 Highway and Carrier411 each have their own box.\n\u2022 No carrier in the email? Type an MC in the bar.\n\u2022 Can\u2019t Verify: free emails like Gmail, unless it\u2019s the exact one on Highway. Call to confirm.\n\u2022 A truck VIN or plate in the email is checked on Highway. Turn it on in the menu.\n\u2022 The copied image looks just like the bar.\n\u2022 P. Pass: hover over it to see why.\n\u2022 Email \u2713: same address as on Highway. Domain \u2713: same domain only.\n\u2022 The carrier stays with its email thread for 7 days.\n\u2022 New menu. Every result can be turned off.';
   var HWY_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAHGSURBVHgB7ZZNTsJQEMdnWqWwqwsjyx5BtxJjOQF6AnoDuYF4MkgMuhRPQNlh3LCyBdOOry2B8j4LYWd/m5fMTOf937yPKUBNzX8HTQHRpD1EpGfOPG3eft2UDfHb1YwNXtlGhC+tzmIIGiwwKUTqC0aCucT2KSRHegIDWgHRa9sHblWFKgh5UwqijQDcTY7jBICdBgpPCBVE5RPY+iooBUSjtoeAfZmPEpwK8xMuFal8GrkuHCoAGuCrXLaVCJPZkExlsdk2rBwngEMFIKTK0jU638JkiWWrKpDRU88jYT25vE7R+gA1ocLuqT5g29Zt3S3GvP1MFpwgDgwPhAcHgjY9sGHM26VbwA7fPZwYtqC+7DAKAtjLF8ARKzSRHcYfp+WDSYD05TsRtuRg7211fvcdmoGeUO0iVmJ0QYOzWl1gd7m9MfuHsAEBGLAofZRdw4zonS2A9AuIG80BG4bbfGVnlfKfr39Dla8Zx7q3oJiQa1BbAcrGU4Lt17JcPsGf+0grgm9QuwqoG0/54xDMQcaYcoPKBegaD5d8bowBrBCza1BFBTSNZz+3eXVphSqVG5RV5E2Nfy4bQmNEBZEbelBTU8P4A46qjYFyL5/4AAAAAElFTkSuQmCC';
   var C411_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAC1UlEQVR4nMSWTUwTQRTHZ5cWqkAopAoVFA2CihEwaow1ICSGg0D0oKLx4MFEL3Iw4SAYY4gQ4sfJePOgXvwIEBWDMR4Uw4cGjdHwWTCBgBJaU8XWUtvd7vp/W7M0bS3hsOs7/Dp9b2by/pl5b9ZQd+sUY2xi1s7+bUFRjvJIbCnLz9oE8kxjM3yeG8cPx3Mxw6FMOSUNn/83aE23gmvSc0D3ghu0fx0FjXxixFr7LPm1VxA/LAZFcNv6ErDlxDUw2ZQaMcfrIx2tbc1gz3A3bcovbqu5Au5AS2nMgBAQwMrt1WD9wQvgT28AvN7eC844f4A5Gcng6ard4LqsdPBqB+l4NvAUTOATdFJQFifc1dgNTjt/gYdbO0DB71ejkt+rju+erwVL8rPBo601oMvjYrrcoqgCCIp0cyqLq5V/FG560E9+iWqCNxrJLfgolkD5ZaaZwK7+IVVBedF+sK33vi4KuOgS5qjzZJqzVMebiTkwxUBTZUVfqBPJEs0szKWZVbZC0PGdTiV1BdWKLMvsf1Uyp+KvyXLMxaFTsVrSGNU8jc0ppsUNlOT1OAMuLKMg5SITR78Mqf4jtnyw8+2Ymlgor2yLGaw/VgG2vfwA7tycCzrm6cx4TpdKNsjKnQkI1GdKt5SDeavpJbIV7FMnXay1gdMO6j/vxmYUH2UmiKT1Sc8gWLO3GPT4PGDnQDtoMq5keigI9byGQ01gxdbKiPCUc1Id3z5HtT00+Q3sG5kCC9dawNKiDeqcszfPgEmJdJdkpVq076YuN2WUkWqJGS67RG+ZOTkDPL7nJLhj4y6wwEp1Oz47Ar6fGADv9d4BA8orEm7aK5CjqtS9MA82P6JXbHD6U0RUFMSYGxk4Y0y/vgpeDb8Abzy/AgbEAFu+SVGLtFcgKR3x8uNGsM/+GkwyGJdcFhTiRaWwL1ftFTQ8rGN0Wz6y5ZskcHGieauoB2uu4A8AAAD//1ZDwTcAAAAGSURBVAMARiLtUypmc+4AAAAASUVORK5CYII=';
   var SET_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAd4klEQVR42u2cd5yV1bnvv2u9726z95Q9jQFGGaQozUbHRPAoehMJFgTJTWzR2BLRaM4xtjOMmkuiNyfXSDzJTTQxGJKIaXotETwwIiOgYA0RKQMMZQpT955d3rLW/WOXKQxNMcn93P0b9oeZXd613udZT/utZ23IIYcccsghhxxyyCGHHHLIIYcccsghhxxyyCGHHHLIIYcccsghhxxyyCGHEw7xzzQXrTWLFy8WW7ZsEQBjx44VW7Zs0StWrHABtNZiwYIF8v9lga9YsUIB+p9iMlprMX/+fGPmzJnm/68WYP4jhJ5ZxUIIF3Azr02dOnVQQ0ND4ZmTJo1qb2sRZ4w/Y0xzW9uGPzz77OsA11xzTUVjY+PUhJNwvdIrAFxcwMAwDHBTl3JdFwxSz9EzQmYgA8AwSLoxLNfFMAx8mBiGgeu6ODjp58GHL3399DWs1FUMrwGu0Xv66QuDQeo6Li5G+kmttRBC2BdccMEbd999dyTtffTfVQHz5883egt96tSpg0aMGH1uWVnJuWVlJZPLBw06tThcFCovLzf9/gAlJaW89OILXbt37Dht06ZNB4YNG/bMAw/cf77jukghEEKg0QgECAlaZ26WtIL7Kx8NKFwMYZIn/fiED4XC0haOdhEIPNKDBxOlFXEdJ6EsJAIpJVopNALZ/9ro1Hg6NW5qrNTcdFralpXkpz/9yRLg3urqaqOmpsb5eylAaq0RQrj19fX+h5cs+WJpOHz5KcOHXzxm7NiikSNHEA6H8Xg8CEBp3GQyicdjqpGjRhVMmzZt/KZNmw5UVFSMGjFipAso4FPHgo/tHayMvsEHsS3ssxuJ2N2Y0qTUKOIUXxWTg2cyNTSRQgpOhAwcwAwEguUAs2bNoqam5rN3QfPnzzdWrFjhCiE499xzv/jM8uU1V1x22aSJZ59FuLgErV1lWbbq7o5Jx7GFUi5aC0MpRSgUkkJI/frrr0cAXO1aSikjkUwIQxrHpQBHuwRlHg4Of2h/kadalrMp+g6ddhQBGMJIWRLgaoXCxRQmlf7BfDE8mxvLr2Zs4FSSbhKlFYYw0McQSzPWaBiGltIwtNb23ysGiHTUd0tLh466+pqF3519wQXzp0+fTigUVPF4XLe1HZSu60oQUgiBlBm/LVFKIYTQoVBIlpWF8wFQSCklhjSQ8tjl72qXoCePD2J/4+49NazuWIepJXlGHqXe4l5OJDPxlCq01rTaHfzkwC/5Xeuf+ObgG/i3wd/EixdLWUhx7HOQUmIYEtHPL34mKV11dbUUQmghpL5kzpwb/seSxW/e853vzJ99wfmuEKiWloMyEokaSmkhpURKQc+0+vhvVVBQyJgxE0an5H/8abOrXfymn+fanueiLVdQ215H2Cgk3wxlX089FCr9cLWLo11cFB5hUuIpxlUuNbsf4fJt19LsHMQnvSitjls26rPOgqqrq+VDDz2ktNbeW7/5jce/fOWVN06aNAmlXKe1rc1UygFxaBBLmSsgRB8pe71eOiMRBfR8Rhyf8JcdXMHNO+4iQIAiswBHu8eetaFxtINEUu4pY2XbGi6zruYPpz5NuVmKrW3k8axj1VcF8kQL/8EHH1RKqeBdd9310jduueXGKVOmOIlEQkciUdN1XaSUAwq/1x1n/abWGo/HQywadVNW0cdIji58w8/KjjV8c+fdBEUQjzSPS/j9FWFrm1KzhM3R9/najkUkdTKd5Rx7XdU/dJ1ABWhRU1OjtNbBu+6864VFi247/5RTqpxYLGomEnGhtcJID54R8GE1kL4hpRQej8Gw4Sefml75eqAg1/96Go1Hemi0m1m06x6kkphCfiKXIRCYwsj6+4wSVrbXsmT/Y3ilF6XUUe6plwH0m4N5ooqrxYsXi7q62Xmnn376nxctuv280tISJ5GwzEQiiRS9lq+WfYR8JIZEa41hePD5/OUDrZfeN51Oc9M3qfEaBo/sf5ydsd2UekpwtPOJhG9rh3Ynild6Ccq8rEsqMYt4ovEpLg9fzBl540m6SSTykNrjEAU47om3gMWLFxs1NTVqyNAhP/nGrbecX1ZWYltW0kwk4vSdT2YJi14PmX70/rtHqKZpYFmWPaCABrhZhcInvWyNbee3B/9IoVHwKYRvU+4p5ZHhi7kwPIu4SiDTxZ8hDLqdGEubnszOQxxDcJJSnFgLmDlzpllTU+PMvfTSf7/l5pu/WlJSbHd0dHr6rlB9HLyfRvRK74QAV2l5HNaIMATPtT1Pq91GqVn8ify+FJKYG+fRU2qYUzybayuu5MzN/0LEiWAKE1e75MsQr3asZmdiN8O9J2Np6+gBuV/6bJ6AIsu5+uqrL7vmmqtrpk6d5nR1dZqFhYX9fHp/19I73Tz0edd1IV36e70evB7TATCkOKoVGMLAdm1Wdb6ephmOn3g0hclBu5WvD76KOcWzAdgUeZ+IE+1TgJnSpNlqpbarjlPKh6EclaohhPjsybh0xuNefPHF413lPhWJRPWyZ54xvB5T2LaFYZjodEaTMTulVIaD6qME0plEJtDl54fShRhCSoPOrkhpml/RR86xNT7hZUdyFzsS9fiEd8DgKBBIIXEHsAxDSKJuNxOCY/jusPvQaPYnG7lh2x24uHgw+ihVABu7N3MdXz6sW0zNQQ+Yhn5SBYiamhpWr15t/vDxpcukN6/oh4//2O1qbzVM00O4tJSCgiKU61K/cwdev5+y0nK8fl+vyYjMP9AaaUi2bd3KFZddxrx5lxOJdGIYHmEYBkMHDxmhlBJP/OcT6qhlvwG7k3vocLoIijxUv9In49vjboJ8I9QnjRQIlE4RaEtHfp9CswCN5vad93HAaqLYDPeJJxqNKUx2JnahVIqe+LvQ0TNnzjTWrl3r/PCHj/3g8xdcdGa4tMx56Y/PmT7Tw7CRozhn1vlYySTKcfjTc79BAmdPmUrVyFFYtoXEAJFSgtYKn9fHjm1bMbTi5ptvwjQ9DBpUgRACn89LKBR0hBD8+Iknjho/AA66bTjaOWQ1CgRJnWSwt4IJeWOo7axDoZDIbGBtsQ/ycNW9TMufBMDj+3/O860vU+YpPSSYa60xkLSrTuI6nmVW+wfj3m5WSvPTZUEzZ840a2trndmzZy8Yf/akOwZXnuysWfWq2dLYhC8Q5IyJU4hEukhaFknLwrEdHMfBsm2SySRWwiJpJUgmkySTCSzLojvWzYa6N7js0ksJBAJ0d0ewrDjJZJxkMolSShyuAhvIxVjaPoKL8vHrU3/C78b8nIer7qXD6UQKiSkMOpxOLgyfx51DbwXg3egH1Ox+lLBZNKC7ylqUslOB/rDZtTgsGSGP1+/X1tY6X5o9e3jl8JE/Hj3udPXXD9+Xe+t34PF6mDRjBqbHzPjvviSX6EnUhMgEKo3fH2Drhx9QUVrMhRddSFdXF6ZpIEQqp5ZSZm/KMMQRC7AMgiIvQ6f1EVQqw4KgkQfADRVf5e7KRbTabbhaUewJ86MRSzCEpFvFuHX7v2Fr+7DMp0Cg0OTJAF7hOaaKWH0KKkLU1NQwf/58I1Q++JlJU2eUdra38s76Oiml5NTx46k8aRjJZDLLVArZU1CJdNDVgmyxZBgmse4of31vM9dcfRWGNA5ZIUKIXgtIHjELEmkjGeQtwyf7ZkCalLtIKIt5W65lW3wnAA9V3cPXK66iKdHAf5zyIKf4hyEQLN79CG9H36XACB129SNSlEeZWUJA+g//viOIXB6P3xdCKNvV3ztj8tQZ/mDQWf/GWplMJCgqLuXMSdOIxbr70sRap3aIeqWZmZVrejz4fD5e+8vLTJs6mWnTphKNRtKfF+n40N+ExRFTUCFSO1aneKso8xRja6ePP1ZoAtLPzsRurvzoehqtZgC+P7yaJ0/7CfNLLwHgxbaVPLH/SUrT1zhSsebgMCZwKghxSMAf0E3KT6CAjN+fM2fOnJFjxn178EnDnA/f3Ww27WvA9HiYPONzqdUmenJgrXWWIxFCY5gmfr+fQF4eXq+PzrY2fv+b5ZQVhlh02zeIRruR0ugjZCH659T6iFWwQGBpm0GeMibkjSWRrlz7k3Rhs5CPYttZ+NENRNwoQSOPr1V8BYXigNXE7TvuxSf9HJ3e0ZjC4Jz8KT37COLItYo8oj0cxu+vWbPGnTt37pDSwUP/96jTxumm/Xvlh+9sAq0ZPXYc5YMqsBKJnlzaMPD5/fj9fqQhkVISi0ao37GdjXVvsOrF53nr9dXMPu9zfP/7S3AcF8tKorXqV6DpPlRGbyKrr//vReChEFLwpfBFuLgD0gO2dig2i1jftYmrt95KUlkoncqG7tz5APuSBwhI32FXdEbYCZXklEAV54Sm4Cr3mNJQpZzjU8CWLVuEEEKH8oueOnvy9MFCSLXhjdelchyKSss5a/J0XKXID+WTF8hLFTJdXdRv+5iNb67jYEszyUSCAw27aNmzg6ElBZz3+Wl89SsLGTtmDK+88goffPD+MVWP8ig8UOo9qY6EL4UvYnTeCOJuAnkYJZR6inmh9S/cs+shutwIP298hj+3vkzYU3RU+sIQBlEVY2HJ5YQ9RVjaOsYKWB97HTBz5kxzxYoVzpy5c++cMHHyRcH8Amdd7WrTSSYoLC7mjImT6exsp7nxAK0Hm+lobcVKJgj4fZSWlDBu9HAqwvkMGTqUyspKkskEUkp8fh9+X4BwOMzYsWMJBAIo1+mVRcg+fr3nD9mvshSHdEBIkSq0is0wiyq+zq077yYgAqgBfLmtHco8pTzVuJwX21bSareRf6Sgm52dJO7GGRkYztfLvoqjnGz7SX8L7a8UKT3HpoAMz3PttV+fYSt7SVdHu1u3ttY4sLeByspKuro6eevNNzANSXlZKaOqhnPy56ZSXlaOz+cjaSWxkjYbujagtSYcDlNUVEg4XExeXhDTNFHKwbYtbDvZJ3hn3Yvuv1t7FBIufbOGMLCUxTVlX+bFjlW80vYaJWZ4wICqUASkn4N2Kx7hOepoIv2TIMnDJ91DmbeUuBPH7FdgHc4a+j9tHoHf10uXLq347W9/t7yktNT73tvrlWmYYsb0qYwefSojTqli8OAhBEMhbNumra2Vg60HaW5uwjBNCgvDjBw5ikg0ysgRIxg7bhyRSASlFJaVxLKSCJEJtLJX8O2bOh5uB0xrccjN9F51Go2JYGnV9/hC4kp2xnZTZBYcVgmeY8jjBQJDGDTZzdx/0l1cXjyHuJPAEPKYGd/+gX1ABcyaNcuora11vnHbbf/r0f/5yLCVf3nVOedzM8wzzjgTKQWdnREaGvbw0cdbiXXH8Xq9lJYWM7zqFMrKylIuRSm8Ph/mh+8Ti8WIRqNYloWUsldpnimmRB+3kinSDjfrlNJ6fj9kR0yniD1LOQz1DuZ3I59k/ravsSNeT4kZxtHuIcI+mvANYeBql2anhW8NuYXqof9Kwk1iSHlIoO9tjcfNBWVcz8QpUy5ZuGDBgnh3zJk8ZYo5bdoMOjs7WbduLdFojIqKCsaOGUtFxSDy8vKQ0sC2bRzHRSmVUoDHg98fIJAXJBQKYRhGvw2J3pVtqnpWSpNMWgNW8kof/ib7K0JrjSEkCTfBmMAoXh7zW26u/zYr29eQL/Pxp7OcTAfb4Va8THfcdTpd+E0fj1bVcEfFTSRdK12tiGPaKDpcO7TZP+VcvHixmjNnztC5l1zyn16vj61bP5Lz5s2nvb0dr9fL7NkXEgyGUMqlu7ubaDRCR0cHlmXjODaOk+J+bNvB6/Wxfft22tvbSSTiJBLxtAXIQ6gEKSWu6xIMBhk+vCr9ev9Zqz7Cz5T1A1lBD1lmkFAJTvIM5c+jl7G06Ul+3PgkexJ78QkvfuFPNWX16sbQOuWWbG0Tc1P+fVb4HP596LeZGppIwk1kY8GR2iAH3LFzj0BHp1NOdfsdd3xv2vRpg9fWrnWvvuorhpAGfr+PlpZmGhsbaWlpIR6P4zipVSuFwDQ9eLwmHo8HmW6cCgZDJJOJtGU4OI6LlD08Ucb9pPLjVOWbEqpO1wAia02Z1Mh1XVzXPYRTya5ZMfDWZcyNIRDcUXYTVxTO4dn2P/N/2l7lb/GP6XQ6sZXTk4MJgV/6GewtZ1r+JK4svpTZBbPwCJNoMoohjWPehM8sDsMwtBBC9edazP4thJdffvkFF1988Vffe+dd95K5c43de/awc+dOCgryaW5qJpRfwMknnUxhUSHFxSWEQiFM04MQAtu2saxURqO1JhgM4jgOgwYNYuzYscRisQFWRV9/r5RLMpkADJRyME2TUH4I0zRdj+nFMAyCweCn2kat9A7lztCt3HnSrRygma3WdvYm9hNRUUxMSjxhRviGcao5Cj++Pp8NEfqkwxqAtF07OJACxLPPPqumT58eqKoa/h/79x/QZ5x+ulhdW8vaug007t/LXd+6nS/NnUs8HicQCGBZSbZt28bOnbuIxWIUFRUxcuQITqo8iUTCIpGIozXE4zFisRjd3d29FKD7ZQ2i136wQEqB4zjk5eXJhoYG1r6+dvRV1163euXKVcP27t2H3++XrutiSInH6+216iVKudhWEq1BpLvu+lub1gqFwhQGXuHFKzzZvVwHQSMR9lHPSvUKSW2lY0EPN5XauFEIwOv1pXb/erXSpKr6nm5p13UoKSmJIURja1vHHwCeeOIJnVVAmmhz5l057wtVw6smTJ482d2wfr3x9nsfkpcX4IH772XMaafR0tJCYUEBGzZs5Omnn2bjxo0cPHgQy7bx+XwMHVLJhRddyHXXXUtpSUl6EmRp5Wy/fj/iPBMTMiSc47jk5eVx8OBB7r//ATqjsYCtxCzLsqlbvxGlNF6vBzuRpKmpkda2gziOQzAYorx8EOGSYlyV4qJkhk3VpJrFxaENXH2CcHazLvNDtsW8N6XsMU1QiqamRtpaMzLwUlZWTll5BQqwLQvDNB3Hts2C/NDjf/7j76sBG1I9s4fEgIryITOvueZqvau+Xm/c9C6F4SImnj6WCePH09TURHFxmOeff54HH3yI+l27cGy7j59raW5m68dbefutt3jooQc5++yzcBw1AHeTbuPI7or1POe6LnnBIC3NTdx73/3Ekg7hkhIcx3EDgYARyAvg8/rY17CHdze/TXt7e3YOzbqRht31DKk8iYmTp+IP5OG6NkKmD0mkGn4HjBta9y9F9AANBCLdLOah7WAL77y7ieampuy+t1aavXv2UDF4CGdPmkxxcQWOk+qmDxcXdQoh7DFjxni3bNli9aFXZs2alfJHpulHa7F+/UaKyweB6zBz5kxaW1spKipkXd2bPPDv1Wzfvh3bsrKC72E9Bd3RCGvXvs59991HS0szPp/3MAEr1QOkdY9AMllQS3Mz99x7P/GkQ0FhAbZlgdZGyu0Y7Nz2MatfW0l7e3u2gs62MwJ7du/itVdfJhaNoDU4to3rOCilskG8J5i7OI6D6zq4TvrhOn1ez3zOtm2EkDQe2M9rK1+hqbExO75SmY0nwb59e1n5l5dpbWlGCLBtG9dyTK21KCsrU4cl44QQwnFcDhxoYteObUyceBY+nx+A7u5unvjxE+zevbtPGjhp0iTmzZvH8OHDcdPHfZLJJHVvvskvf/Er/H4/rutmT6dkd03QfeqrtM+nqamRe+69j6TtUlBYiG3ZPRSDaRLp6uStjeuzVLVSiokTJ3LppZdy8sknZ+fQ1dXF5rffwuPxaCGEc6SHlNI5hve4hmG4jm2x8c112LaTPdI0btw4LrnkEkaMGJEdP5FIsHH9m6C1ltJw0u0QekCCcc2aNRmqNBLtjnDFFZdy2y03ct6smUSjUfLz83nn3XfYuHEDynWzN//II4+watUqfvGLX1BXV8e1117bM4F4nFdXrWL/gf1ZK9BKD0grKKXIz8+nqbmZe+67H8tV5BcU4th2qplXSjRgmgY7tn2cXokCwzB47LHHeO2113j66aepq6tj4cKF2Tk0NOyh8cB+YZoeU2tMnXK5qYdO/a/BRGAKIUwhhAmi5z293mfbtiGlNOp3bCcajWaFf//997N27Vp+9avU+Lfddlt2/I6Odhp215te0zBRynfUSvjjjz7e0tXZQVXVcGzLwrJtpNBIKfnggw9pb2/HkAaucrniiiv41re+xYEDB1BKEQgEWLJkCWvXrmXHjh0A7Nu7l+3btjN+7Pi0Fah0vq971QJgmib1u+qprl6M7WqCoRDd3dFU8M6wnIaBazs0NzVmlbZw4UJuueWW7BxCoRCPPvoo69ato6GhQQMi2tXRWjlkyKpoZ0QLmapsRdpfK61ASKRMJwpph5BaJwpUqkXF0UqXlZUO9hhmsrOj/TwhhNd1Xc4991zuueceOjo6cFwHn8/Hww8/TN26OjZt3qSFEKL1YEvn6NEjX83Ly3s17e5VbW3twAooLCw2ah76rvJ5/RqttJHaHBcg2LV7t/L5fETtiASYMWMGiUQi20Iej8cJh8OcddZZWQUkknG1ek2t+PjjbZheL1qlOJpM1pHqs0xVwXv37aWrs4tgKERnezuk40vmPaVlZSjDIJm0sonsjBkziMfj6PQ5glgsRmFhARMmjKehoUEJIQzbst9Y/utfLXQc91PVDl6vl2Qy6Rl96ql7tNYVgJ42fZpQSmG7Dh6Ph0QySSgYYvKUyWzavEkJIYxINPLeM8ueudJNn+Csqak5tBArLy/XAKWl5Zvrd22XrhISBCQdHNdVhiFwXSVFdr9WU19fj9frxXGcPplQQ0NDNqFzHVd6vD4cLYl1x5HSSG/b9ZTuqZOEUF4xhIohJ/W5Xt8OCNDKRUqRzVf27NmTijGOg0QgpMBVmn379mU+p/MLC4K27ZhCCMH8+YoVKz5JH5Sora1VgF9rHc9Mq6GhQXi8HpTr4gqJVhrDMNizZ0923n6f3+M4jiEWL9b0E35WAemcVPz0p0vfnjdv/n2RaPR2V6mAEMITDOb5AYrDRR+OHDHS2Lx502lCCL18+XJ55ZVXMnnyZOLxOMFgkJ/97Ge89dZbSCmVEEKOHDlyhWEYZ3RHuyuF0EpmCZd06pdRp9YkY7E0Wd6LI8qkhzpVPHm9HorC4WAkEtFSSrFs2TIWLFjA6RMmEE8kCOWHePxHj/P+++8jhNCGYQqPx/OylNIBTNK59/Ei7TIMj8cTGX/66e8AVVJK9cLzL8jV/7Wa2bNn093dTTAU4vfPPcdrr72GEEJr0CUlJe8ZhuGilDnACaWBCezHn3685LmnnguEQiHv+RdeODKRSJhXXHbZGz/4wQ/+27Jly34Xi8VswFNSUsL111/P8OHD2bBhA8uWLUMppbXWbll5ufPrZ589vaO5ufmFVasKS0XQdbyOiKfXT4A4BNK/ZZ4rDhAA4pkneiGZ7JAjRox31q1bd/XLL7+8xHEcW2vtqaio4Prrr6eyspL169ezbNmydIhQevDgIdbSpY+Pnjdv3t70QWn9aU973nTTrZcsX77sT5FIxAY8BQUF3HDDDYwaNYr33nuPX/7ylyQSCQ24JSUl5vXX33zOI498ty7z+WMa6Ai7TuZZZ038g5RSA1b6wHWGYFJCCAewQ6GQPu+8874Dn81J+/Hjx7+eFuYhc0ifx3ULCgr1nDlzbk15nvnGiRm9WmqtjZkzZz7r9Xoz4zsDjG95vV49e/ZFj6erf+O4vqwjvVpEdXU148aNEyuAsX/9q66pqdFa64KJEyf+5m9/+9sXBlqpRUVFTJ0+/YevvPTSvwohdHV1NSfoEIhesGCBXLFihXrzzffLb7jhv6/YsWP75xO9ujH6zGHq9Jo1a/5rcTKZlAOZ/ic9hgVCaK1DEydOXLp9+/arurq6Bhg/zPjxE55cu7b2xvSx1BP2BR0CwOfzMXfu3OvGTxi/YejQodFBFRXWsGHDOqZNm7Zq0aJFc4SQn/k3vGitjYsvvviWUaNG1VVWVnYPGlSRHDasqnXK1Kkvf/OOO/7lszqGq9Olu8/n48Ybb7xu7LixtVVVVfGKwYOdysrK9vHjx6+66aZbF/j9/s/mG2l0L+4gEAjw0ksvVT722GMj6uvrK3oNavAZf+FH5ne/38/zzz9/8mOPPTZi+/YD5T6f7zOfQ3p8AeD1eamrqxv5ox/99LQ333x/UK/xxWf9dUAD3aA4cf72mCzhHzqH9DjiHyiD1DZmdXW17L0q/974R8/hn0EGOeSQQw455JBDDjnkkEMOOeSQQw455JBDDjnkkEMOOeSQQw455JBDDjnk0Av/F3j61DqTYOC5AAAAAElFTkSuQmCC';
@@ -90,445 +93,387 @@
   var MC_ASK = /\bmc(?:\s*(?:#|no\.?|num(?:ber)?))?\b|\bmotor\s*carrier\b/i;
   var BARE_MC_REPLY = /^\s*#?\s*([0-9]{5,8})\s*\.?\s*$/;
   var BARE_RATE_REPLY = /^\s*\$?\s*([1-9]\d?,\d{3}|[1-9]\d{2,4})\s*\$?\s*[.!?]?\s*$/;
-  var HWY_CHECK =
-    "data:image/svg+xml,%3csvg%20width='13'%20height='13'%20viewBox='0%200%2013%2013'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20fill-rule='evenodd'%20clip-rule='evenodd'%20d='M6.30466%2012.2119C9.35139%2012.2119%2011.8212%209.74201%2011.8212%206.69529C11.8212%205.8144%2011.6148%204.98173%2011.2476%204.24303L6.49714%208.99348L5.93988%209.55074L5.38262%208.99348L2.95534%206.56621L4.06986%205.45169L5.93988%207.32171L10.3341%202.92748C9.32739%201.8513%207.89458%201.17871%206.30466%201.17871C3.25794%201.17871%200.788086%203.64857%200.788086%206.69529C0.788086%209.74201%203.25794%2012.2119%206.30466%2012.2119Z'%20fill='%2354C774'/%3e%3c/svg%3e";
-  var HWY_X =
-    "data:image/svg+xml,%3csvg%20width='13'%20height='13'%20viewBox='0%200%2013%2013'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3ccircle%20cx='6.5'%20cy='6.5'%20r='5.5'%20fill='%23E11D48'/%3e%3cpath%20d='M4.2%204.2L8.8%208.8M8.8%204.2L4.2%208.8'%20stroke='%23fff'%20stroke-width='1.55'%20stroke-linecap='round'/%3e%3c/svg%3e";
-  var USPS_ST = {
-    AL: 1, AK: 1, AZ: 1, AR: 1, CA: 1, CO: 1, CT: 1, DE: 1, FL: 1, GA: 1,
-    HI: 1, ID: 1, IL: 1, IN: 1, IA: 1, KS: 1, KY: 1, LA: 1, ME: 1, MD: 1,
-    MA: 1, MI: 1, MN: 1, MS: 1, MO: 1, MT: 1, NE: 1, NV: 1, NH: 1, NJ: 1,
-    NM: 1, NY: 1, NC: 1, ND: 1, OH: 1, OK: 1, OR: 1, PA: 1, RI: 1, SC: 1,
-    SD: 1, TN: 1, TX: 1, UT: 1, VT: 1, VA: 1, WA: 1, WV: 1, WI: 1, WY: 1,
-    DC: 1, PR: 1, VI: 1, GU: 1, AS: 1, MP: 1
-  };
-  function looksLikeZipNumber(text, digitStart, digits) {
-    if (String(digits || '').length !== 5) return false;
-    var s = String(text || '');
-    if (/^\d{5}-\d{4}\b/.test(s.slice(digitStart))) return true;
-    var before = s.slice(Math.max(0, digitStart - 48), digitStart);
-    var m = before.match(/(?:^|[^A-Za-z])([A-Za-z]{2})\s+$/);
-    if (!m) return false;
-    return !!USPS_ST[m[1].toUpperCase()];
-  }
-  function looksLikePhoneNumber(text, digitStart, digitEnd, digits) {
-    var s = String(text || '');
-    var d = String(digits || '');
-    var before = s.slice(Math.max(0, digitStart - 44), digitStart);
-    var win = s.slice(Math.max(0, digitStart - 18), Math.min(s.length, digitEnd + 18));
-    if (
-      /(?:\bfax|\btele?(?:phone)?\b|\bphone\b|\bph\b|\bcell\b|\bmobile\b|\boffice\b|\bext(?:ension)?\b|\bpager\b|\bsms\b)\s*[:.#]?\s*$/i.test(
-        before
-      )
-    ) {
-      return true;
-    }
-    if (/\d{3}[-.\s]\d{3}[-.\s]$/.test(before) && d.length === 4) return true;
-    if (/\(\d{3}\)[-.\s]*\d{3}[-.\s]$/.test(before) && d.length === 4) return true;
-    if (/\+?1[-.\s]\d{3}[-.\s]\d{3}[-.\s]$/.test(before) && d.length === 4) return true;
-    if (d.length <= 4 && /\d{3}[-.\s]\d{3}[-.\s]\d{4}/.test(win)) return true;
-    if (d.length <= 4 && /\(\d{3}\)[-.\s]*\d{3}[-.\s]\d{4}/.test(win)) return true;
-    return false;
-  }
-  function looksLikeDollarAmount(text, digitStart, digits) {
-    var s = String(text || '');
-    var before = s.slice(Math.max(0, digitStart - 28), digitStart);
-    if (/\$\s*$/.test(before)) return true;
-    if (/\brates?\s*[:.\-#]?\s*$/i.test(before) && String(digits || '').length <= 5) return true;
-    return false;
-  }
+  var USPS_ST = new Set(
+    ('AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY ' +
+      'DC PR VI GU AS MP').split(' ')
+  );
   // "DOT 3456789 MC 123456", "USDOT# 3456789", "US DOT No. 3456789": the number right after a DOT
   // label is the DOT, even when the next word is "MC" (which made it look like "3456789 MC").
-  var DOT_BEFORE = /(?:\bUS[\s\u00a0.]*|\b)DOT[\s\u00a0]*(?:(?:#|:|\uFF1A|\.|-|no\.?|num(?:ber)?)[\s\u00a0]*)*$/i;
-  function looksLikeDotNumber(text, digitStart) {
-    var before = String(text || '').slice(Math.max(0, digitStart - 24), digitStart);
-    return DOT_BEFORE.test(before);
-  }
-  function isFalseMcNumber(text, digitStart, digitEnd, digits) {
-    if (looksLikeDotNumber(text, digitStart)) return true;
-    // ZIP+4 extension: the "1234" in "75201-1234".
-    if (String(digits || '').length === 4 && /\d{5}-$/.test(String(text || '').slice(Math.max(0, digitStart - 6), digitStart))) {
-      return true;
-    }
+  const DOT_BEFORE = /(?:\bUS[\s\u00a0.]*|\b)DOT[\s\u00a0]*(?:(?:#|:|\uFF1A|\.|-|no\.?|num(?:ber)?)[\s\u00a0]*)*$/i;
+  const PHONE_BEFORE = /(?:\bfax|\btele?(?:phone)?\b|\bphone\b|\bph\b|\bcell\b|\bmobile\b|\boffice\b|\bext(?:ension)?\b|\bpager\b|\bsms\b)\s*[:.#]?\s*$/i;
+  // A DOT, ZIP, phone number, amount or weight next to the word "MC".
+  function isFalseMcNumber(text, start, end, num) {
+    const before = (n) => text.slice(Math.max(0, start - n), start);
+    const len = num.length;
+    const state = before(48).match(/(?:^|[^A-Za-z])([A-Za-z]{2})\s+$/)?.[1];
     return (
-      looksLikeZipNumber(text, digitStart, digits) ||
-      looksLikePhoneNumber(text, digitStart, digitEnd, digits) ||
-      looksLikeDollarAmount(text, digitStart, digits) ||
-      // "need MC, 45000 lbs"
-      /^\s*(?:lbs?|pounds?|kgs?|miles?)\b/i.test(String(text || '').slice(digitEnd, digitEnd + 12))
+      DOT_BEFORE.test(before(24)) ||
+      (len === 4 && /\d{5}-$/.test(before(6))) ||
+      (len === 5 && (/^\d{5}-\d{4}\b/.test(text.slice(start)) || (!!state && USPS_ST.has(state.toUpperCase())))) ||
+      PHONE_BEFORE.test(before(44)) ||
+      (len === 4 && /(?:\d{3}[-.\s]|\(\d{3}\)[-.\s]*)\d{3}[-.\s]$/.test(before(44))) ||
+      (len <= 4 && /(?:\d{3}[-.\s]|\(\d{3}\)[-.\s]*)\d{3}[-.\s]\d{4}/.test(text.slice(Math.max(0, start - 18), end + 18))) ||
+      /\$\s*$/.test(before(28)) ||
+      (len <= 5 && /\brates?\s*[:.\-#]?\s*$/i.test(before(28))) ||
+      /^\s*(?:lbs?|pounds?|kgs?|miles?)\b/i.test(text.slice(end, end + 12))
     );
   }
 
   var HWY_FIELD_META = {
-    assessment: { label: 'Pass / Fail', source: 'Highway rules_assessment.summary.overall_result' },
-    units: { label: 'Power units', source: 'Highway equipment_portfolio.total_observed_power_units' },
-    safety: { label: 'Safety (BASIC)', source: 'Highway sms_basics.unsafe_driving_measure (Unsafe Driving)' },
-    alerts: { label: 'Identity alerts (ID OK / Double broker)', source: 'Highway identity_alerts  -  open alerts and type' },
-    cargo: { label: 'Cargo INS', source: 'Highway active motor truck cargo policy limit' },
-    bipd: { label: 'Auto INS', source: 'Highway active automobile liability limit' },
-    gl: { label: 'Gen Liab Ins', source: 'Highway active commercial general liability aggregate limit' },
-    connection: { label: 'Connected / Not connected', source: 'Green Connected only if Highway status is onboarded/connected. Any other status (Connect, connecting, none) is a red No Connect pill.' },
-    dnu: { label: 'Do Not Use (DNU)', source: 'Highway Do Not Use switch (connection.status do_not_dispatch)' },
-    domain: { label: 'Email domain match', source: 'Green check: exact Highway email, or same unique company domain. Public (Gmail/Yahoo/iCloud): Unmatched (yellow) if Highway has that brand but a different address; Bad email (red) if Highway does not. Unique domain with no match: Domain Mismatch (red).' },
-    truckPlate: { label: 'Truck plate', source: 'Green check if a truck plate in the email is on this carrier\'s Highway equipment list. Red if it is not.' },
-    trailerPlate: { label: 'Trailer plate', source: 'Green check if a trailer plate in the email is on this carrier\'s Highway equipment list. Red if it is not.' },
-    truckVin: { label: 'Truck VIN', source: 'Green check if a truck VIN in the email is on this carrier\'s Highway equipment list. Red if it is not.' }
+    assessment: { label: 'Pass / Fail', source: 'Does the carrier pass your Highway rules?' },
+    units: { label: 'Units', source: 'Trucks on Highway' },
+    safety: { label: 'Safety', source: 'Highway unsafe driving score' },
+    alerts: { label: 'ID alerts', source: 'Open identity alerts on Highway' },
+    cargo: { label: 'Cargo', source: 'Cargo insurance on Highway' },
+    bipd: { label: 'Auto insurance', source: 'Auto liability on Highway' },
+    gl: { label: 'Gen liability', source: 'General liability on Highway' },
+    connection: { label: 'Connected', source: 'Connected to you on Highway?' },
+    dnu: { label: 'Do Not Use', source: 'Marked Do Not Use on Highway' },
+    domain: { label: 'Email / Domain', source: 'Email \u2713: same address as on Highway. Domain \u2713: only the domain is the same.' },
+    truckPlate: { label: 'Truck plate', source: 'Plate in the email vs. the trucks on Highway' },
+    trailerPlate: { label: 'Trailer plate', source: 'Plate in the email vs. the trailers on Highway' },
+    truckVin: { label: 'Truck VIN', source: 'VIN in the email vs. the trucks on Highway' }
   };
   var C411_FIELD_META = {
-    fg: { label: 'FreightGuard (FG 8/12/26)', source: 'Carrier411 Reported Items date' },
-    authAge: { label: 'Authority age (Active 3y 4m)', source: 'Carrier411 authority status, and how long it has been active. Red: inactive, about to be revoked, a DOT under the limit, or a recent major change. Yellow: authority under the limit, but the DOT is older.' },
-    dbReport: { label: 'Double broker report \ud83e\udd21', source: 'Red: a FreightGuard was filed for double brokering. Yellow: only a broker\'s comment says it.' },
-    dbRisk: { label: 'Double broker risk (Carrier411 AI)', source: 'Carrier411 "Double brokering risk" alert. It is a guess, not a report.' },
-    loss: { label: 'Freight loss', source: 'Carrier411 unjustified loss of freight. Shown only when reported.' },
-    rating: { label: 'Safety rating (SAT/COND/UNSAT)', source: 'Carrier411 Safety Rating' },
-    related: { label: 'Related companies (Related cos)', source: 'Carrier411 "Related companies detected" on the company page' }
+    fg: { label: 'FreightGuard', source: 'Newest FreightGuard report' },
+    authAge: { label: 'Authority', source: 'How long the authority has been active' },
+    dbReport: { label: 'Double broker', source: 'Red: reported for double brokering. Yellow: only in a broker\'s comment.' },
+    dbRisk: { label: 'DB risk (AI)', source: 'Carrier411\'s AI guess. Not a report.' },
+    loss: { label: 'Freight loss', source: 'Reported loss of freight' },
+    rating: { label: 'Safety rating', source: 'Safety rating on Carrier411' },
+    related: { label: 'Related cos', source: 'Related companies found by Carrier411' }
   };
 
-  GM_addStyle(
-    '.hwy-mc-wrap{display:inline-block;white-space:nowrap;vertical-align:middle;}' +
-      '.hwy-mc-link{color:#1a73e8;text-decoration:underline;font-weight:600;cursor:pointer;' +
-      '-webkit-user-select:text;user-select:text;}' +
-      '.hwy-mc-hit,.hwy-c411-hit{display:inline-flex;align-items:center;gap:4px;cursor:pointer;}' +
-      '.hwy-mc-hit:hover,.hwy-c411-hit:hover{opacity:.85;}' +
-      '.ss-intel-card .hwy-mc-hit:hover,.ss-intel-card .hwy-c411-hit:hover{opacity:1;}' +
-      '.hwy-mc-logo{display:block;width:calc(16px * var(--ss-z,1));height:calc(16px * var(--ss-z,1));object-fit:contain;flex-shrink:0;border-radius:3px;}' +
-      '.hwy-mc-pill{display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:1px 6px;font-weight:700;border:1px solid transparent;white-space:nowrap;}' +
-      'a.hwy-mc-pill{text-decoration:none;cursor:pointer;}' +
-      '.hwy-mc-pill.ss-fail-mail{position:relative;padding-right:16px;overflow:visible;cursor:pointer;}' +
-      '.hwy-mc-pill.ss-fail-mail .ss-fail-mail-ico{position:absolute;top:-7px;right:-7px;width:16px;height:16px;display:block;pointer-events:auto;overflow:visible;cursor:pointer;}' +
-      '.ss-intel-msg .hwy-mc-hit,.ss-intel-msg .hwy-c411-hit,.ss-intel-msg .ss-intel-pills{overflow:visible;}' +
-      '.hwy-mc-pill .hwy-check,.hwy-mc-pill .hwy-x{width:calc(13px * var(--ss-z,1));height:calc(13px * var(--ss-z,1));display:block;flex:none;}' +
-      '.hwy-mc-fail{background:#F8D0D6;color:#9B1B30;border-color:#F0A8B4;}' +
-      '.hwy-mc-partial{background:#D1E7DD;color:#0F5132;border-color:#A3CFBB;}' +
-      '.hwy-mc-pass{background:#D1E7DD;color:#0F5132;border-color:#A3CFBB;}' +
-      '.hwy-mc-wait{background:#EEF2F6;color:#4B5563;border-color:#D0D7DE;}' +
-      '.hwy-mc-units-ok{background:#D1E7DD;color:#0F5132;border-color:#A3CFBB;}' +
-      '.hwy-mc-units-low{background:#F8D0D6;color:#9B1B30;border-color:#F0A8B4;}' +
-      '.hwy-mc-fg{background:#F8D0D6;color:#9B1B30;border-color:#F0A8B4;}' +
-      '.hwy-mc-nofg{background:#EEF2F6;color:#5B6B7C;border-color:#D0D7DE;}' +
-      '.hwy-mc-basic-mid,.hwy-mc-unmatch{background:#FEF08A;color:#713F12;border-color:#CA8A04;}' +
-      '.hwy-mc-conn{background:rgba(248,198,23,.28);color:#92400E;border-color:#F8C617;}' +
-      '.hwy-mc-noconn{background:#F8D0D6;color:#9B1B30;border-color:#F0A8B4;}' +
-      '.hwy-mc-dnu{background:#F8D0D6;color:#9B1B30;border-color:#E11D48;font-weight:800;}' +
-      '#ss-hwy-c411-set-wrap{display:inline-flex;align-items:center;justify-content:center;flex:none;position:relative;' +
-      'z-index:auto;margin:0 4px 0 0;vertical-align:middle;}' +
-      '#ss-hwy-c411-set-btn{width:64px;height:36px;min-width:64px;min-height:36px;border-radius:18px;cursor:pointer;flex:none;' +
-      'display:inline-flex;align-items:center;justify-content:center;position:relative;margin:0;padding:0 4px;' +
-      'background:transparent;border:0;outline:none;z-index:auto;box-sizing:border-box;color:#5f6368;overflow:visible;}' +
-      '#ss-hwy-c411-set-btn:hover{background:rgba(60,64,67,.08);}' +
-      '#ss-hwy-c411-set-btn .ss-set-icon{display:block;width:50px;height:50px;pointer-events:none;object-fit:contain;background:transparent;}' +
-      '.ss-mc-badge{position:absolute;top:-5px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;' +
-      'background:#d93025;color:#fff;font:700 10px/16px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;' +
-      'text-align:center;pointer-events:none;z-index:2;box-shadow:0 0 0 2px #fff;' +
-      'animation:ss-mc-pulse 2.6s ease-in-out infinite;}' +
-      '@keyframes ss-mc-pulse{0%,100%{background:#d93025;}50%{background:#ea4335;}}' +
-      '.ss-intel-host{display:block;margin:1px 0 0;padding:0;text-align:right;max-width:100%;}' +
-      'tr.ss-intel-tr td{padding:7px calc(2px + var(--ss-time-pad, 0px)) 1px 0 !important;text-align:right !important;vertical-align:top;' +
-      'border:0 !important;outline:none !important;box-shadow:none !important;width:100% !important;max-width:100% !important;' +
-      'box-sizing:border-box !important;overflow:hidden !important;}' +
-      '.ss-intel-msg{display:inline-flex;flex-direction:column;align-items:flex-end;gap:0;width:auto;max-width:100%;' +
-      'box-sizing:border-box;margin:0 0 0 auto !important;padding:0;float:none !important;overflow:hidden;' +
-      'font:11px/1.25 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;color:#202124;}' +
-      '.ss-intel-msg:not(#ss-intel-bar){max-width:100%;min-width:0;}' +
-      '.ss-intel-msg:not(#ss-intel-bar) .ss-intel-card{max-width:100% !important;min-width:0;width:auto;}' +
-      '.ss-intel-msg:not(#ss-intel-bar) .ss-intel-row,.ss-intel-msg:not(#ss-intel-bar) .ss-intel-pills,' +
-      '.ss-intel-msg:not(#ss-intel-bar) .hwy-mc-hit,.ss-intel-msg:not(#ss-intel-bar) .hwy-c411-hit{max-width:100%;flex-wrap:wrap;}' +
-      '.ss-intel-msg:not(#ss-intel-bar) .ss-intel-name{max-width:36ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
-      'tr.ss-intel-tr td,.ss-intel-host{max-width:100% !important;overflow:hidden !important;}' +
-      '.ss-intel-msg .ss-intel-min{display:block;position:relative;align-self:flex-start;flex:none;width:12px;height:12px;min-width:12px;' +
-      'margin:0 0 2px 0;padding:0;border:0 !important;border-radius:50%;background:transparent;box-sizing:border-box;' +
-      'cursor:pointer;outline:none;box-shadow:none;line-height:0;font-size:0;}' +
-      '.ss-intel-msg .ss-intel-min svg{display:block;width:12px;height:12px;pointer-events:none;}' +
-      '.ss-intel-msg .ss-intel-head{display:flex;flex-direction:row;align-items:center;gap:6px;align-self:flex-start;margin:0 0 2px 0;max-width:100%;min-width:0;}' +
-      '.ss-intel-msg .ss-intel-head .ss-intel-min{margin:0;}' +
-      '.ss-intel-msg .ss-intel-row .ss-intel-min{display:inline-block;align-self:center;vertical-align:middle;margin:0 6px 0 0;}' +
-      '.ss-intel-msg .ss-intel-head-name{font-weight:600;color:#202124;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}' +
-      '.ss-intel-msg .ss-intel-min:hover{filter:brightness(.94);}' +
-      '.ss-intel-msg .ss-intel-min:focus-visible{box-shadow:0 0 0 2px rgba(26,115,232,.45);}' +
-      // Concept 3 V1 card: white, 1px #dadce0 hairline, three-layer soft shadow.
-      '.ss-intel-msg.ss-v1-host:not(#ss-intel-bar){padding:1px 10px 12px 10px;}' +
-      '.ss-intel-msg .ss-intel-card{display:flex;flex-direction:column;align-items:flex-start;gap:calc(3px * var(--ss-z,1));margin:0;' +
-      'padding:calc(4px * var(--ss-z,1)) calc(12px * var(--ss-z,1)) calc(5px * var(--ss-z,1)) calc(9px * var(--ss-z,1));border:1px solid #dadce0 !important;border-radius:calc(14px * var(--ss-z,1));min-width:0;max-width:100%;' +
-      'width:max-content;background:#fff;text-align:left;box-sizing:border-box;outline:none !important;' +
-      'font:500 calc(12px * var(--ss-z,1))/calc(16px * var(--ss-z,1)) Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;' +
-      'box-shadow:0 1px 2px rgba(60,64,67,.16),0 6px 14px rgba(60,64,67,.14),0 14px 28px -8px rgba(60,64,67,.16) !important;}' +
-      '.ss-intel-msg .ss-intel-card.ss-risk,.ss-intel-msg .ss-intel-card.ss-ok,.ss-intel-msg .ss-intel-card.ss-warn{background:#fff !important;border-color:#dadce0 !important;}' +
-      '.ss-intel-msg .ss-intel-row{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:4px;margin:0;min-height:20px;}' +
-      '.ss-intel-msg .ss-intel-name{font-weight:800;font-size:calc(13px * var(--ss-z,1));letter-spacing:.2px;color:#111;white-space:nowrap;max-width:36ch;overflow:hidden;text-overflow:ellipsis;}' +
-      '.ss-intel-msg .ss-intel-card .ss-intel-mc{font-size:calc(12px * var(--ss-z,1));font-weight:800;color:#0b57d0;background:#e8f0fe;border-radius:999px;padding:0 calc(7px * var(--ss-z,1));}' +
-      '.ss-intel-msg .ss-intel-card .ss-intel-rate{font-size:calc(13px * var(--ss-z,1));font-weight:700;color:#000;margin-left:0;}' +
-      '.ss-intel-msg .ss-intel-card .ss-intel-phone{font-size:calc(13px * var(--ss-z,1));font-weight:500;color:#202124;white-space:nowrap;font-variant-numeric:tabular-nums;text-decoration:none;cursor:pointer;}' +
-      '.ss-intel-msg .ss-intel-card .ss-intel-phone:hover{text-decoration:underline;}' +
-      '.ss-phone-match{display:inline-flex;align-items:center;margin-left:3px;font-weight:800;font-size:12px;line-height:1;cursor:default;}' +
-      '.ss-phone-ok{color:#1a6d38;}' +
-      '.ss-phone-bad{color:#b91c1c;}' +
-      '.ss-intel-msg .ss-intel-card .ss-intel-sep{color:#80868b;margin:0 2px;}' +
-      '.ss-intel-msg .ss-intel-card .ss-copy-btn{padding:3px 3px;margin:0 2px 0 0;}' +
-      // Concept 3 V1 tints (secondary pills) and solid verdict / FG pills.
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-pass,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-partial,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-units-ok,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-nofg{background:#e3f1e8;color:#2e7d4f;border-color:#c3e0cc;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-fail,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-units-low,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-noconn,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-fg{background:#f6e3e0;color:#9c3a33;border-color:#ecd0cb;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-basic-mid,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-unmatch,.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-conn{background:#fbf0da;color:#9a6712;border-color:#f0dcaf;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.hwy-mc-wait{background:#f1f3f4;color:#5f6368;border-color:#e3e6e8;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.hwy-mc-pass{background:#2e7d4f;color:#fff;border-color:#2e7d4f;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.hwy-mc-fail{background:#b3433a;color:#fff;border-color:#b3433a;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.hwy-mc-partial{background:#c98a1a;color:#fff;border-color:#c98a1a;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict:hover{filter:brightness(.94);}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-fgbad{background:#b3433a;color:#fff;border-color:#b3433a;height:calc(24px * var(--ss-z,1));font-size:calc(13px * var(--ss-z,1));font-weight:800;line-height:calc(22px * var(--ss-z,1));padding:0 calc(11px * var(--ss-z,1));letter-spacing:.04em;box-shadow:0 1px 3px rgba(32,33,36,.3);}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill .hwy-check,.ss-intel-msg .ss-intel-card .hwy-mc-pill .hwy-x{order:-1;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-hit + .hwy-c411-hit{border-left:1px solid #dadce0;padding-left:10px;margin-left:4px;}' +
-      '.ss-intel-msg .ss-intel-card .ss-intel-pills{display:inline-flex;flex-wrap:wrap;align-items:center;gap:calc(6px * var(--ss-z,1));min-height:calc(24px * var(--ss-z,1));}' +
-      '.ss-intel-msg:not(#ss-intel-bar) .ss-intel-card .ss-intel-pills{overflow-x:clip;column-gap:calc(6px * var(--ss-z,1) + 15px);}' +
-      '.ss-intel-msg:not(#ss-intel-bar) .ss-intel-card .ss-intel-pills > *{border-left:1px solid #dadce0;padding-left:10px;margin-left:-11px;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-hit,.ss-intel-msg .ss-intel-card .hwy-c411-hit{gap:calc(6px * var(--ss-z,1));}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill{box-sizing:border-box;height:calc(20px * var(--ss-z,1));font-size:calc(12px * var(--ss-z,1));line-height:calc(18px * var(--ss-z,1));padding:0 calc(8px * var(--ss-z,1));}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict{height:calc(24px * var(--ss-z,1));font-size:calc(13px * var(--ss-z,1));font-weight:800;line-height:calc(22px * var(--ss-z,1));padding:0 calc(11px * var(--ss-z,1));letter-spacing:.06em;' +
-      'text-transform:uppercase;box-shadow:0 1px 3px rgba(32,33,36,.3);}' +
-      // Envelope (reply link) sits just right of the FAIL pill, same 16px size, never over the pill edge.
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.ss-fail-mail{padding-right:9px;margin-right:0;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-verdict.ss-fail-mail .ss-fail-mail-ico{position:static;top:auto;right:auto;margin:0 0 0 2px;flex:none;}' +
-      '.ss-intel-msg .ss-intel-card .hwy-mc-pill.ss-fgok{height:18px;font-size:11px;font-weight:500;line-height:16px;padding:0 7px;}' +
-      // Summary mode: MC numbers and rates in the email text stay plain text (no inline badges/links).
-      'html.ss-mode-sum .hwy-mc-wrap,html.ss-mode-sum .hwy-mc-wrap .hwy-mc-link,html.ss-mode-sum .ss-rate-wrap{display:inline !important;color:inherit !important;' +
-      'background:none !important;border:0 !important;padding:0 !important;margin:0 !important;font:inherit !important;text-decoration:none !important;' +
-      'cursor:auto !important;box-shadow:none !important;border-radius:0 !important;outline:none !important;pointer-events:none !important;white-space:inherit !important;vertical-align:baseline !important;}' +
-      'html.ss-mode-sum .hwy-mc-wrap .hwy-mc-badges{display:none !important;}' +
-      '.ss-intel-msg{--ss-z:var(--ss-bar-zoom,1);zoom:1;}' +
-      // 1.9: the bar is our own overlay on <body> (never inside Gmail's tree), pinned by script geometry.
-      '#ss-intel-bar.ss-sum-bar{display:flex !important;flex-direction:column;align-items:flex-end;width:max-content;max-width:min(calc(100vw - 16px), var(--ss-bw, calc(100vw - 16px)));box-sizing:border-box;' +
-      'position:fixed !important;top:auto;right:8px;left:auto !important;z-index:4;float:none !important;visibility:hidden;' +
-      'margin:0 !important;padding:0;border:0;background:transparent;overflow:visible;pointer-events:none;}' +
-      '#ss-intel-bar .ss-intel-card,#ss-intel-bar .ss-sum-more{pointer-events:auto;}' +
-      '#ss-intel-bar .ss-intel-card{max-width:var(--ss-bw,calc(100vw - 16px));}' +
-      '#ss-intel-bar.ss-sum-bar{flex-direction:row !important;align-items:flex-start;justify-content:flex-end;gap:6px;transition:none !important;animation:none !important;}' +
-      '#ss-intel-bar *{transition:none !important;}' +
-      '#ss-intel-bar .ss-sum-list{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0;flex:0 1 auto;}' +
-      '#ss-intel-bar .ss-sum-more{align-self:flex-start;margin:3px 0 0;padding:0;border:0;background:transparent;color:#1a73e8;font:11px/16px Roboto,Arial,sans-serif;white-space:nowrap;flex:none;cursor:pointer;}' +
-      '#ss-intel-bar .ss-sum-more:hover{text-decoration:underline;}' +
-      '#ss-intel-bar .ss-intel-card{flex-direction:row !important;flex-wrap:nowrap;align-items:center !important;gap:calc(7px * var(--ss-z,1));padding:calc(1px * var(--ss-z,1)) calc(9px * var(--ss-z,1)) calc(1px * var(--ss-z,1)) calc(6px * var(--ss-z,1));border-radius:calc(12px * var(--ss-z,1));box-sizing:border-box;max-width:var(--ss-bw,calc(100vw - 16px));min-width:0;font-size:calc(12px * var(--ss-z,1));line-height:calc(16px * var(--ss-z,1));}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-row{display:flex;flex-wrap:nowrap;flex:0 0 auto;min-width:0;min-height:0;gap:2px;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-row > *{flex:none;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-row > .ss-intel-name{flex:0 0 auto;min-width:0;max-width:36ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-name,#ss-intel-bar .ss-intel-card .ss-intel-mc,#ss-intel-bar .ss-intel-card .ss-intel-rate{font-size:calc(12px * var(--ss-z,1));font-weight:600;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-phone{font-size:calc(12px * var(--ss-z,1));font-weight:400;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-phone:hover{text-decoration:underline;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-note{display:none;}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-pills{display:flex;flex-wrap:nowrap;flex:none;min-height:0;gap:calc(4px * var(--ss-z,1));}' +
-      '#ss-intel-bar .ss-intel-card .hwy-mc-hit,#ss-intel-bar .ss-intel-card .hwy-c411-hit{gap:calc(4px * var(--ss-z,1));flex:none;}' +
-      '#ss-intel-bar .ss-intel-card .hwy-mc-hit + .hwy-c411-hit{padding-left:calc(7px * var(--ss-z,1));margin-left:1px;}' +
-      '#ss-intel-bar .ss-intel-card .hwy-mc-pill{height:calc(17px * var(--ss-z,1));font-size:calc(10.5px * var(--ss-z,1));font-weight:600;line-height:calc(15px * var(--ss-z,1));padding:0 calc(6px * var(--ss-z,1));}' +
-      '#ss-intel-bar .ss-intel-card .hwy-mc-pill.ss-verdict{height:calc(19px * var(--ss-z,1));font-size:calc(10.5px * var(--ss-z,1));font-weight:700;line-height:calc(17px * var(--ss-z,1));padding:0 calc(8px * var(--ss-z,1));letter-spacing:.04em;}' +
-      '#ss-intel-bar .ss-intel-card .hwy-mc-pill.ss-fgbad{height:calc(19px * var(--ss-z,1));font-size:calc(10.5px * var(--ss-z,1));font-weight:700;line-height:calc(17px * var(--ss-z,1));padding:0 calc(7px * var(--ss-z,1));}' +
-      '#ss-intel-bar .ss-intel-card .ss-copy-btn{padding:2px 2px;margin:0;}' +
-      '#ss-intel-bar.ss-tight .ss-intel-card{padding:0 6px 0 4px;gap:4px;}' +
-      '#ss-intel-bar.ss-tight .ss-intel-card .ss-intel-row{gap:1px;}' +
-      '#ss-intel-bar.ss-tight .ss-intel-card .ss-intel-pills{gap:3px;}' +
-      '#ss-intel-bar.ss-tight .ss-intel-card .hwy-mc-pill{padding:0 5px;}' +
-      '#ss-intel-bar.ss-tight .ss-intel-card .hwy-mc-pill.ss-verdict{padding:0 6px;}' +
-      '#ss-intel-bar.ss-tight .ss-intel-card .hwy-mc-hit + .hwy-c411-hit{padding-left:5px;margin-left:0;}' +
-      // Too wide for one line: Highway and Carrier411 each start a line, one logo under the other.
-      '#ss-intel-bar.ss-sum-wrap .ss-intel-card{align-items:flex-start !important;padding-top:2px;padding-bottom:2px;}' +
-      '#ss-intel-bar.ss-sum-wrap .ss-intel-card .ss-intel-row{min-height:calc(19px * var(--ss-z,1));}' +
-      '#ss-intel-bar.ss-sum-wrap .ss-intel-card .ss-intel-pills{flex-direction:column;align-items:flex-start;flex:0 1 auto;gap:2px;}' +
-      '#ss-intel-bar.ss-sum-wrap .ss-intel-card .ss-intel-pills > *{flex:0 1 auto;flex-wrap:wrap;row-gap:2px;margin-left:0 !important;padding-left:0 !important;border-left:0;}' +
-      '#ss-intel-bar.ss-sum-stack .ss-intel-card{flex-direction:column !important;}' +
-      '#ss-intel-bar.ss-sum-stack .ss-intel-card .ss-intel-row{flex-wrap:wrap;}' +
-      '#ss-intel-bar.ss-thin .ss-intel-card{padding-top:0;padding-bottom:0;}' +
-      '#ss-intel-bar.ss-thin .ss-intel-card .hwy-mc-pill{height:calc(14px * var(--ss-z,1));line-height:calc(12px * var(--ss-z,1));}' +
-      '#ss-intel-bar.ss-thin .ss-intel-card .hwy-mc-pill.ss-verdict,#ss-intel-bar.ss-thin .ss-intel-card .hwy-mc-pill.ss-fgbad{height:calc(15px * var(--ss-z,1));line-height:calc(13px * var(--ss-z,1));}' +
-      '#ss-intel-bar .ss-intel-card .ss-intel-row > .ss-intel-name{min-width:28px;}' +
-      '#ss-intel-bar.ss-tight .ss-intel-card .ss-copy-btn{width:12px;padding:0;}' +
-      '.ss-copy-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:content-box;' +
-      'width:16px;height:18px;padding:3px 8px 3px 10px;margin:0 1px 0 -4px;' +
-      'border:0;background:transparent;color:#5f6368;cursor:pointer;flex:none;vertical-align:middle;line-height:0;' +
-      'transition:color .12s ease,transform .12s ease;}' +
-      '.ss-copy-btn:hover{color:#1a73e8;}' +
-      '.ss-copy-btn.ss-copied{color:#15803d;}' +
-      '.ss-copy-btn.ss-copied svg{animation:ss-copy-pop .28s ease;}' +
-      '@keyframes ss-copy-pop{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}' +
-      '.ss-intel-msg .ss-intel-mc{color:#1a73e8;font-weight:700;cursor:default;}' +
-      '.ss-intel-msg .ss-intel-rate{color:#1a73e8;font-weight:800;margin-left:6px;white-space:nowrap;}' +
-      '.ss-rate-wrap{color:#1a73e8;font-weight:700;text-decoration:underline;cursor:pointer;' +
-      '-webkit-user-select:text;user-select:text;}' +
-      '#ss-hwy-c411-panel .ss-set-ver{font:700 11px/18px inherit;color:#92400e;flex:none;white-space:nowrap;margin-left:8px;}' +
-      '.ss-notes-pill{margin-left:8px;padding:1px 8px;border-radius:999px;border:1px solid #dadce0;background:#eef3fb;' +
-      'color:#1a73e8;font:600 11px/18px inherit;cursor:pointer;flex:none;}' +
-      '.ss-notes-pill:hover{background:#d3e3fd;}' +
-      '.ss-org-box{margin:10px 4px 8px;padding:10px 10px 8px;border:1px solid #c5ced6;border-radius:10px;background:#e6ebf0;}' +
-      '.ss-org-box p{margin:0 0 8px;font-size:12px;line-height:1.4;color:#5f6368;}' +
-      '.ss-org-box-need{background:#fff6d9;border-color:#e8c547;box-shadow:0 0 0 2px rgba(232,197,71,.35);}' +
-      '.ss-org-box-need p{color:#7a4e00;font-weight:700;}' +
-      '.ss-login-notes{margin:8px 12px 0;display:flex;flex-direction:column;gap:6px;}' +
-      '.ss-login-note{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e8c547;border-radius:10px;background:#fff6d9;}' +
-      '.ss-login-note .ss-login-lab{flex:1;font-size:12px;font-weight:700;color:#7a4e00;line-height:1.3;}' +
-      '.ss-login-note .hwy-mc-logo{width:16px;height:16px;flex:none;}' +
-      '.ss-login-note .hwy-mc-pill{cursor:pointer;}' +
-      '.ss-login-note.ss-login-done{border-color:#7cc68a;background:#e7f6ea;}' +
-      '.ss-login-note.ss-login-done .ss-login-lab{color:#1d6b2c;}' +
-      '.hwy-mc-pill.ss-login-action{background:#e8f0fe !important;color:#1967d2 !important;border:1px solid #aecbfa !important;font-weight:600;cursor:pointer;}' +
-      '.hwy-mc-pill.ss-login-action::before{content:"\\1F511\\00a0";font-size:10px;}' +
-      '#ss-hwy-c411-mc-badge.ss-badge-paused{background:#FEF08A !important;color:#713F12 !important;font-weight:700;letter-spacing:-1px;}' +
-      '.hwy-mc-pill.ss-partial-click{cursor:pointer;text-decoration:underline dotted;}' +
-      '.ss-partial-pop{position:absolute;z-index:2147483647;background:#fff;border:1px solid #dadce0;border-radius:8px;box-shadow:0 4px 14px rgba(60,64,67,.25);padding:8px 10px;font:12px/1.45 Roboto,Arial,sans-serif;color:#202124;width:260px;}' +
-      '.ss-partial-pop b{display:block;margin-bottom:4px;font-size:12px;color:#b06000;}' +
-      '.ss-partial-pop ul{margin:0;padding:0;}' +
-      '.ss-partial-pop li{margin:2px 0 2px 14px;}' +
-      '.ss-partial-pop a{color:#1a73e8;text-decoration:none;font-weight:500;display:inline-block;margin-top:6px;}' +
-      '.ss-ign-list{margin:8px 0 2px;font-size:12px;}' +
-      '.ss-ign-title{font-weight:700;color:#3c4043;margin:0 0 4px;}' +
-      '.ss-ign-row{display:flex;align-items:center;gap:8px;padding:2px 0;}' +
-      '.ss-ign-mc{font-weight:700;color:#1a73e8;min-width:78px;}' +
-      '.ss-ign-why{color:#5f6368;flex:1;}' +
-      '.ss-ign-x{padding:1px 8px;border:1px solid #dadce0;border-radius:6px;background:#fff;font:12px inherit;cursor:pointer;color:#3c4043;}' +
-      '.ss-ign-x:hover{background:#f1f3f4;}' +
-      '.ss-ign-empty{color:#5f6368;}' +
-      '.ss-signout-note{margin:8px 0 0;font-size:12px;line-height:1.4;color:#5f6368;}' +
-      '.ss-org-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}' +
-      '.ss-org-row b{font-size:13px;}' +
-      '.ss-org-mc{width:88px;padding:5px 8px;border:1px solid #dadce0;border-radius:6px;font:13px inherit;background:#fff;}' +
-      '.ss-org-warn{margin:6px 0 0;font-size:12px;color:#b45309;}' +
-      '.ss-org-err{margin:6px 0 0;font-size:12px;color:#b91c1c;}' +
-      '.ss-org-ok{margin-left:6px;padding:4px 10px;border:0;border-radius:6px;background:#1a73e8;color:#fff;font:600 12px inherit;cursor:pointer;}' +
-      '.ss-org-no{margin-left:4px;padding:4px 8px;border:1px solid #dadce0;border-radius:6px;background:#fff;font:12px inherit;cursor:pointer;}' +
-      '#ss-ss-callout{position:fixed;z-index:2147483646;width:380px;max-width:calc(100vw - 24px);box-sizing:border-box;' +
-      'padding:14px 16px 14px;background:' +
-      CALLOUT_BG +
-      ';color:#202124;border:1px solid #e8c547;border-radius:10px;' +
-      'box-shadow:0 8px 28px rgba(15,23,42,.22);font:13px/1.4 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;}' +
-      '#ss-ss-callout .ss-co-x{position:absolute;top:6px;right:6px;width:28px;height:28px;border:0;border-radius:50%;' +
-      'background:#f4e4a8;cursor:pointer;font-size:16px;line-height:28px;color:#3c4043;}' +
-      '#ss-ss-callout h4{margin:0 34px 6px 0;font-size:13px;line-height:1.35;font-weight:800;white-space:nowrap;}' +
-      '#ss-ss-callout .ss-co-ver{margin:0 34px 8px 0;font-size:12px;font-weight:700;color:#92400e;}' +
-      '#ss-ss-callout .ss-co-body{white-space:pre-wrap;overflow-wrap:break-word;max-width:100%;color:#3c4043;font-size:12px;line-height:1.45;}' +
-      '#ss-ss-callout .ss-co-caret{position:absolute;width:0;height:0;border:' +
-      CARET_PX +
-      'px solid transparent;}' +
-      '#ss-ss-callout .ss-co-field{display:flex;align-items:center;gap:6px;margin-top:10px;}' +
-      '#ss-ss-callout .ss-co-field input{width:100px;padding:5px 8px;border:1px solid #dadce0;border-radius:6px;font:13px inherit;background:#fff;}' +
-      '#ss-ss-callout .ss-co-go{margin-top:10px;padding:6px 12px;border:0;border-radius:6px;background:#1a73e8;color:#fff;font:600 12px inherit;cursor:pointer;}' +
-      '#ss-ss-callout .ss-co-err{margin-top:6px;color:#b91c1c;font-size:12px;}' +
-      '.ss-intel-msg .ss-intel-note{color:#9b1b30;font-weight:700;font-size:10px;}' +
-      '.ss-intel-msg .ss-intel-pills{display:inline-flex;flex-wrap:wrap;justify-content:flex-start;gap:3px;align-items:center;margin:0;min-width:0;}' +
-      '.ss-intel-msg .hwy-mc-hit,.ss-intel-msg .hwy-c411-hit{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap;min-width:0;}' +
-      '.ss-conn-tip.ss-conn-tip-wrap{white-space:pre-line;max-width:380px;}' +
-      '.ss-conn-tip{position:fixed !important;left:0;top:0;z-index:2147483647;pointer-events:none !important;background:#fff;border:1px solid #c5ced6;border-radius:10px;' +
-      'padding:8px 10px;font:400 12px/17px Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;color:#202124;white-space:nowrap;' +
-      'box-shadow:0 1px 2px rgba(60,64,67,.16),0 8px 20px rgba(60,64,67,.18);}' +
-      '.ss-conn-tip .ss-tip-head,.ss-fast-tip .ss-tip-head{display:block;font-weight:800;color:#111;margin:0 0 3px;}' +
-      '.ss-fast-tip{position:fixed;z-index:2147483647;max-width:380px;padding:8px 10px;border-radius:10px;box-sizing:border-box;' +
-      'background:#fff;border:1px solid #c5ced6;color:#202124;font:400 12px/17px Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;' +
-      'white-space:pre-wrap;pointer-events:none;' +
-      'box-shadow:0 1px 2px rgba(60,64,67,.16),0 8px 20px rgba(60,64,67,.18);}' +
-      '.ss-fast-tip .ss-tip-hwy{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:4px;background:#fbf0da;color:#202124;font-weight:600;}' +
-      '.ss-auth-card{position:fixed;z-index:2147483647;pointer-events:none;background:#ffffff;color:#1f2328;border:1px solid #dadce0;border-radius:10px;padding:11px 14px;font:400 11.5px/1.5 Roboto,Arial,sans-serif;box-shadow:0 6px 18px rgba(60,64,67,.18);max-width:470px;white-space:normal;text-align:left;box-sizing:border-box;}' +
-      '.ss-auth-card .ss-auth-head{font-weight:700;margin:0 0 4px;font-size:12px;line-height:1.4;}' +
-      '.ss-auth-card .ss-auth-head.ss-auth-fail{color:#b91c1c;}' +
-      '.ss-auth-card .ss-auth-head.ss-auth-basic-mid{color:#9a6712;}' +
-      '.ss-auth-card .ss-auth-head.ss-auth-pass{color:#1a6d38;}' +
-      '.ss-auth-card .ss-auth-line{color:#1f2328;}' +
-      '.ss-auth-card .ss-auth-line b{font-weight:700;}' +
-      '.ss-auth-card .ss-auth-caret{position:absolute;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;}' +
-      '.ss-auth-card.ss-auth-below .ss-auth-caret{top:-6px;border-bottom:6px solid #ffffff;}' +
-      '.ss-auth-card.ss-auth-above .ss-auth-caret{bottom:-6px;border-top:6px solid #ffffff;}' +
-      '#ss-hwy-c411-panel .ss-lu-top{margin:10px 12px 4px;}' +
-      '#ss-hwy-c411-panel .ss-lu-row{display:flex;gap:6px;align-items:center;}' +
-      '#ss-hwy-c411-panel .ss-lu-row input{flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid #c5ced6;border-radius:6px;font:12px inherit;}' +
-      '#ss-hwy-c411-panel .ss-lu-row button{height:28px;padding:0 10px;border:0;border-radius:6px;background:#1a73e8;color:#fff;font:700 12px inherit;cursor:pointer;}' +
-      '#ss-hwy-c411-panel .ss-lu-err{margin:6px 0 0;color:#b91c1c;font-size:12px;}' +
-      '#ss-hwy-c411-panel .ss-lu-err:empty{display:none;}' +
-      '#ss-hwy-c411-panel .ss-lu-result{margin-top:8px;width:100%;max-width:100%;min-width:0;overflow:hidden;box-sizing:border-box;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-msg{display:flex !important;flex-direction:column !important;align-items:stretch !important;width:100% !important;max-width:100% !important;min-width:0 !important;overflow:hidden;padding:0 !important;box-sizing:border-box;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-card{position:relative;display:flex !important;flex-direction:column !important;align-items:stretch !important;width:100% !important;max-width:100% !important;min-width:0;overflow:hidden;box-sizing:border-box;padding:6px 8px 7px;gap:4px;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-row{display:flex !important;flex-wrap:wrap !important;align-items:center;gap:4px;max-width:100%;min-width:0;overflow:visible;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-name{flex:0 1 auto;min-width:0;max-width:100% !important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-mc,#ss-hwy-c411-panel .ss-lu-result .ss-intel-phone,#ss-hwy-c411-panel .ss-lu-result .ss-intel-sep,#ss-hwy-c411-panel .ss-lu-result .ss-intel-min,#ss-hwy-c411-panel .ss-lu-result .ss-lu-phone{flex:none;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-lu-phone{display:inline-flex;align-items:center;gap:4px;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-phone{font-size:11px;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-copy-btn{display:none !important;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-pills,#ss-hwy-c411-panel .ss-lu-result .hwy-mc-hit,#ss-hwy-c411-panel .ss-lu-result .hwy-c411-hit{display:flex !important;flex-wrap:wrap !important;align-items:center;align-content:flex-start;gap:3px;width:100%;max-width:100%;min-width:0;overflow:hidden;box-sizing:border-box;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-pills{width:100%;max-width:100%;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .ss-intel-card .ss-intel-pills > *{border-left:0;padding-left:0;margin-left:0;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-logo{width:calc(14px * var(--ss-z,1));height:calc(14px * var(--ss-z,1));}' +
-      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill{height:calc(18px * var(--ss-z,1));font-size:calc(10px * var(--ss-z,1));line-height:calc(16px * var(--ss-z,1));padding:0 calc(5px * var(--ss-z,1));}' +
-      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill.ss-verdict,#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill.ss-fgbad{height:calc(20px * var(--ss-z,1));font-size:calc(10px * var(--ss-z,1));line-height:calc(18px * var(--ss-z,1));padding:0 calc(6px * var(--ss-z,1));}' +
-      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill[data-ss-short]{font-size:0 !important;}' +
-      '#ss-hwy-c411-panel .ss-lu-result .hwy-mc-pill[data-ss-short]::after{content:attr(data-ss-short);font-size:10px;font-weight:700;}' +
-      '#ss-hwy-c411-panel .ss-lu-clear{margin-top:6px;height:24px;padding:0 8px;border:1px solid #c5ced6;border-radius:6px;background:#fff;color:#3c4043;font:600 11px inherit;cursor:pointer;}' +
-      '.ss-intel-msg,.ss-intel-msg .ss-intel-card{width:fit-content !important;max-width:100% !important;}' +
-      '#ss-intel-bar.ss-sum-bar{max-width:none !important;}' +
-      '#ss-intel-bar .ss-intel-card{max-width:var(--ss-bw,100%) !important;}' +
-      '.ss-intel-msg{display:inline-flex !important;}' +
-      '#ss-intel-bar.ss-sum-bar{display:inline-flex !important;}' +
-      '.ss-share-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin:0 0 0 4px;padding:0;border:0;border-radius:6px;background:transparent;color:#3c4043;cursor:pointer;flex:none;}' +
-      '.ss-intel-msg:is(:not(#ss-intel-bar),.ss-sum-wrap) .ss-intel-card:has(> .ss-share-btn){position:relative;padding-right:34px;}' +
-      '.ss-intel-msg:is(:not(#ss-intel-bar),.ss-sum-wrap) .ss-share-btn{position:absolute;top:4px;right:5px;margin:0;}' +
-      '.ss-share-btn:hover{background:#e8f0fe;color:#0b57d0;}' +
-      '.ss-share-btn svg{display:block;width:16px;height:16px;}' +
-      '.ss-share-toast{position:fixed;z-index:2147483647;padding:6px 10px;border-radius:8px;background:#202124;color:#fff;font:600 12px/16px Roboto,Arial,sans-serif;pointer-events:none;}' +
-      'mark.ss-eq-hi,.ss-rate-wrap.ss-eq-hi{font:inherit;color:inherit;border-radius:2px;padding:0 1px;' +
-      'box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);}' +
-      'mark.ss-eq-hi-pass,.ss-rate-wrap.ss-eq-hi-pass{background:#86efac;}' +
-      'mark.ss-eq-hi-fail,.ss-rate-wrap.ss-eq-hi-fail{background:#fda4af;}' +
-      '#ss-hwy-c411-panel{position:fixed !important;top:0 !important;right:0 !important;bottom:0 !important;left:auto !important;' +
-      'width:360px !important;max-width:92vw !important;min-width:0 !important;height:100vh !important;height:100dvh !important;' +
-      'margin:0 !important;border:0 !important;padding:0 !important;transform:none !important;' +
-      'z-index:2147483647 !important;background:#d8dee5 !important;color:#202124 !important;' +
-      'box-shadow:-8px 0 28px rgba(15,23,42,.22) !important;display:flex !important;flex-direction:column !important;' +
-      'font:13px/1.35 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif !important;' +
-      'visibility:visible !important;opacity:1 !important;pointer-events:auto !important;overflow:hidden !important;}' +
-      '#ss-hwy-c411-panel:not(.ss-open){right:-380px !important;}' +
-      '#ss-hwy-c411-panel.ss-open{right:0 !important;inset:0 0 0 auto !important;}' +
-      '#ss-hwy-c411-panel .ss-set-head{display:flex;align-items:center;gap:8px;padding:12px 12px 10px;border-bottom:1px solid #c5ced6;background:#cfd6de;}' +
-      '#ss-hwy-c411-panel .ss-set-title{font-weight:700;font-size:14px;flex:1;}' +
-      '#ss-hwy-c411-panel .ss-set-close{width:28px;height:28px;border:0;background:#c2cad3;border-radius:50%;cursor:pointer;font-size:16px;line-height:28px;color:#3c4043;}' +
-      '#ss-hwy-c411-panel .ss-set-close:hover{background:#b5bec7;}' +
-      '#ss-hwy-c411-panel .ss-set-search{display:block;margin:8px 4px;padding:6px 10px;border:1px solid #cdd5dc;border-radius:8px;width:calc(100% - 8px);box-sizing:border-box;font:13px/1.3 inherit;background:#fff;}' +
-      '#ss-hwy-c411-panel .ss-set-body{flex:1 1 auto;overflow:auto;overflow-x:hidden;padding:6px 8px;min-height:240px;min-width:0;max-width:100%;box-sizing:border-box;}' +
-      '#ss-hwy-c411-panel .ss-set-sec{margin:8px 4px 4px;padding:6px 8px 4px;border:1px solid #c5ced6;border-radius:10px;background:#e6ebf0;}' +
-      '#ss-hwy-c411-panel:not(.ss-adv) .ss-adv-page,#ss-hwy-c411-panel.ss-adv > :not(.ss-set-head,.ss-adv-page){display:none;}' +
-      '#ss-hwy-c411-panel .ss-adv-open,#ss-hwy-c411-panel .ss-adv-back{border:0;background:none;color:#1a73e8;font:600 13px inherit;text-align:left;cursor:pointer;}' +
-      '#ss-hwy-c411-panel .ss-adv-open{padding:11px 16px;border-top:1px solid #c5ced6;background:#cfd6de;}' +
-      '#ss-hwy-c411-panel .ss-adv-back{padding:6px 4px;}' +
-      '#ss-hwy-c411-panel .ss-set-sec-off{background:#fff6d9;border-color:#e8c547;}' +
-      '#ss-hwy-c411-panel .cs-r{display:flex;align-items:center;gap:8px;}' +
-      '#ss-hwy-c411-panel .cs-r2{margin-top:8px;min-height:28px;}' +
-      '#ss-hwy-c411-panel .cs-run{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px 0 8px;border-radius:999px;border:1px solid #b9c3cd;background:#fff;color:#3c4043;font:600 12px/22px inherit;cursor:pointer;}' +
-      '#ss-hwy-c411-panel .cs-run.cs-paused{background:#1a73e8;border-color:#1a73e8;color:#fff;}' +
-      '#ss-hwy-c411-panel .cs-seg{margin-left:auto;display:inline-flex;align-items:stretch;border:1px solid #b9c3cd;border-radius:7px;overflow:visible;background:#fff;height:26px;box-sizing:border-box;flex:none;}' +
-      '#ss-hwy-c411-panel .cs-opt{display:inline-flex;align-items:center;justify-content:center;padding:0 10px;min-width:30px;font:600 12px/22px inherit;color:#3c4043;cursor:pointer;border-left:1px solid #b9c3cd;}' +
-      '#ss-hwy-c411-panel .cs-opt:first-child{border-left:0;}' +
-      '#ss-hwy-c411-panel .cs-opt.cs-on{background:#1a73e8;color:#fff;}' +
-      '#ss-hwy-c411-panel .cs-lbl{font-size:12px;font-weight:700;color:#5f6368;padding-left:2px;}' +
-      '#ss-hwy-c411-panel .cs-note{margin:4px 2px 2px;font-size:11px;line-height:1.3;color:#5f6368;}' +
-      '#ss-hwy-c411-panel .ss-set-hint{margin:2px 6px 8px;font-size:12px;line-height:1.35;color:#5f6368;}' +
-      '#ss-hwy-c411-panel .ss-set-sec h3{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#5f6368;}' +
-      '#ss-hwy-c411-panel .ss-set-sec h3 img{width:14px;height:14px;border-radius:3px;}' +
-      '#ss-hwy-c411-panel .ss-src-sw{margin-left:auto;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;color:#1a73e8;}' +
-      '#ss-hwy-c411-panel .ss-src-track{position:relative;width:30px;height:16px;border-radius:9px;background:#1a73e8;transition:background .15s;}' +
-      '#ss-hwy-c411-panel .ss-src-knob{position:absolute;top:2px;left:16px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .15s;}' +
-      '#ss-hwy-c411-panel .ss-src-sw.ss-src-off{color:#80868b;}' +
-      '#ss-hwy-c411-panel .ss-src-off .ss-src-track{background:#c4c7c5;}' +
-      '#ss-hwy-c411-panel .ss-src-off .ss-src-knob{left:2px;}' +
-      '#ss-hwy-c411-panel .ss-set-row{display:flex !important;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;cursor:pointer;' +
-      'box-sizing:border-box !important;min-height:30px;color:#202124;font-size:13px;line-height:1.25;}' +
-      '#ss-hwy-c411-panel .ss-set-row:hover{background:#d0d8e0;}' +
-      '#ss-hwy-c411-panel .ss-set-row.ss-hidden-row{display:none !important;}' +
-      '#ss-hwy-c411-panel .ss-set-row.ss-set-dragging{opacity:.72;outline:2px dashed #1a73e8;outline-offset:-2px;background:#e8f0fe;}' +
-      '#ss-hwy-c411-panel .ss-set-row.ss-set-drop-before,#ss-hwy-c411-panel .ss-set-row.ss-set-drop-after{outline:2px solid #1a73e8;outline-offset:-2px;background:#eef4ff;}' +
-      '#ss-hwy-c411-panel .ss-set-row.ss-set-drop-before{box-shadow:inset 0 3px 0 0 #1a73e8;}' +
-      '#ss-hwy-c411-panel .ss-set-row.ss-set-drop-after{box-shadow:inset 0 -3px 0 0 #1a73e8;}' +
-      '#ss-hwy-c411-panel .ss-set-grip{color:#9aa0a6;font-size:14px;letter-spacing:-1px;user-select:none;cursor:grab;}' +
-      '#ss-hwy-c411-panel .ss-set-check{width:16px;height:16px;flex:none;border:2px solid #5f6368;border-radius:4px;background:#fff;color:#fff;text-align:center;font:700 11px/12px sans-serif;box-sizing:border-box;}' +
-      '#ss-hwy-c411-panel .ss-set-check[aria-checked="true"]{background:#1a73e8;border-color:#1a73e8;}' +
-      '#ss-hwy-c411-panel .ss-set-lab{flex:1;cursor:pointer;color:#202124;font-size:13px;}' +
-      '#ss-hwy-c411-panel .ss-set-row.ss-has-extra{flex-wrap:wrap;align-items:flex-start;}' +
-      '#ss-hwy-c411-panel .ss-set-extra{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:1px 0 2px 38px;font-size:12px;color:#5f6368;cursor:default;}' +
-      '#ss-hwy-c411-panel .ss-set-nlab{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:default;}' +
-      '#ss-hwy-c411-panel .ss-set-num{width:58px;padding:3px 6px;border:1px solid #dadce0;border-radius:6px;font:12px/1.2 inherit;background:#fff;color:#202124;}' +
-      '#ss-hwy-c411-panel .ss-set-depth{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 2px 2px;font-size:12px;font-weight:700;color:#202124;}' +
-      '#ss-hwy-c411-panel .ss-set-range{width:100%;margin:4px 0 2px;accent-color:#1a73e8;}' +
-      '#ss-hwy-c411-shade{position:fixed;inset:0;z-index:2147483646;background:rgba(15,23,42,.18);display:none;}' +
-      '#ss-hwy-c411-shade.ss-open{display:block;}'
-  );
+  GM_addStyle(`
+    /* ---- MC numbers and rates in the email text */
+    .hwy-mc-wrap{display:inline-block;white-space:nowrap;vertical-align:middle;}
+    :is(.hwy-mc-link,.ss-rate-wrap){color:#1a73e8;text-decoration:underline;cursor:pointer;-webkit-user-select:text;user-select:text;}
+    .hwy-mc-link{font-weight:600;}
+    .ss-rate-wrap{font-weight:700;}
+    /* With one bar per thread they stay plain text. */
+    html.ss-mode-sum :is(.hwy-mc-wrap,.hwy-mc-wrap .hwy-mc-link,.ss-rate-wrap){display:inline !important;color:inherit !important;background:none !important;border:0 !important;padding:0 !important;margin:0 !important;font:inherit !important;text-decoration:none !important;cursor:auto !important;box-shadow:none !important;border-radius:0 !important;outline:none !important;pointer-events:none !important;white-space:inherit !important;vertical-align:baseline !important;}
+    :is(mark,.ss-rate-wrap).ss-eq-hi{font:inherit;color:inherit;border-radius:2px;padding:0 1px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);}
+    :is(mark,.ss-rate-wrap).ss-eq-hi-pass{background:#86efac;}
+    :is(mark,.ss-rate-wrap).ss-eq-hi-fail{background:#fda4af;}
+
+    /* ---- The settings button in Gmail's header */
+    #ss-hwy-c411-set-wrap{display:inline-flex;align-items:center;justify-content:center;flex:none;position:relative;margin:0 4px 0 0;vertical-align:middle;}
+    #ss-hwy-c411-set-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;position:relative;width:64px;height:36px;margin:0;padding:0 4px;border:0;border-radius:18px;outline:none;box-sizing:border-box;background:transparent;color:#5f6368;overflow:visible;cursor:pointer;}
+    #ss-hwy-c411-set-btn:hover{background:rgba(60,64,67,.08);}
+    #ss-hwy-c411-set-btn .ss-set-icon{display:block;width:50px;height:50px;pointer-events:none;object-fit:contain;}
+    #ss-hwy-c411-notice{position:absolute;top:-5px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#d93025;color:#fff;font:700 10px/16px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;text-align:center;pointer-events:none;z-index:2;box-shadow:0 0 0 2px #fff;animation:ss-pulse 2.6s ease-in-out infinite;}
+    #ss-hwy-c411-notice.ss-paused{background:#FEF08A !important;color:#713F12;letter-spacing:-1px;}
+    @keyframes ss-pulse{50%{background:#ea4335;}}
+
+    /* ---- Pills: the same colors everywhere. Green good, yellow look at it, red bad, light blue waiting. */
+    .hwy-mc-pill{display:inline-flex;align-items:center;gap:3px;box-sizing:border-box;border:0;border-radius:4px;padding:1px 6px;font-weight:700;white-space:nowrap;}
+    a.hwy-mc-pill{text-decoration:none;cursor:pointer;}
+    .hwy-mc-pass,.hwy-mc-partial,.hwy-mc-units-ok{background:#e3f3e8;color:#1f6b3e;}
+    .hwy-mc-basic-mid,.hwy-mc-unmatch{background:#fbf0da;color:#8a5a0c;}
+    .hwy-mc-fail,.hwy-mc-noconn,.hwy-mc-dnu{background:#fbe4e1;color:#a3271d;}
+    .hwy-mc-wait{background:#e8f0fe;color:#1a56b0;}
+    .ss-verdict.hwy-mc-pass{background:#2e7d4f;color:#fff;}
+    .ss-verdict.hwy-mc-partial{background:#a8e7c4;color:#035f3d;}
+    .ss-verdict.hwy-mc-fail{background:#b3433a;color:#fff;}
+    .ss-login-action,.ss-mark,.ss-fail-reply{cursor:pointer;}
+    .ss-mark{justify-content:center;}
+    .ss-mark svg,.ss-mail-ico{display:block;flex:none;}
+    .hwy-mc-logo{display:block;flex:none;object-fit:contain;border-radius:3px;}
+    .ss-plus,.ss-more-hwy{display:none;}
+
+    /* ---- Small things on a card */
+    .ss-copy-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:content-box;flex:none;width:16px;height:18px;margin:0 2px 0 0;padding:3px;border:0;background:transparent;color:#5f6368;cursor:pointer;vertical-align:middle;line-height:0;transition:color .12s ease,transform .12s ease;}
+    .ss-copy-btn.ss-copied{color:#15803d;}
+    .ss-copy-btn.ss-copied svg{animation:ss-copy-pop .28s ease;}
+    @keyframes ss-copy-pop{40%{transform:scale(1.25)}}
+    .ss-phone-match{display:inline-flex;align-items:center;margin-left:3px;font-weight:800;font-size:12px;line-height:1;cursor:default;}
+    .ss-phone-ok{color:#1a6d38;}
+    .ss-phone-bad{color:#b91c1c;}
+    .ss-share-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;margin:0 0 0 4px;padding:0;border:0;border-radius:6px;background:transparent;color:#3c4043;cursor:pointer;}
+    .ss-share-btn:hover{background:#e8f0fe;color:#0b57d0;}
+    .ss-share-btn svg{display:block;width:16px;height:16px;}
+    .ss-share-toast{position:fixed;z-index:2147483647;padding:6px 10px;border-radius:8px;background:#202124;color:#fff;font:600 12px/16px Roboto,Arial,sans-serif;pointer-events:none;}
+    .ss-intel-note{color:#9b1b30;font-weight:700;font-size:10px;}
+
+    /* ---- A card: carrier on the first line, results on the second */
+    .ss-intel-card{display:flex;flex-direction:column;box-sizing:border-box;min-width:0;background:#fff;text-align:left;}
+    .ss-intel-row{display:flex;align-items:center;justify-content:flex-start;min-width:0;}
+    .ss-intel-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .ss-intel-mc{background:#e8f0fe;color:#0b57d0;white-space:nowrap;cursor:default;}
+    .ss-intel-phone{white-space:nowrap;font-variant-numeric:tabular-nums;text-decoration:none;cursor:pointer;}
+    .ss-intel-phone:hover{text-decoration:underline;}
+    .ss-intel-rate{white-space:nowrap;}
+    .ss-intel-pills,.hwy-mc-hit,.hwy-c411-hit{display:flex;align-items:center;min-width:0;}
+    .hwy-mc-hit,.hwy-c411-hit{cursor:pointer;}
+
+    /* The flat card: the toolbar bar, a search in the menu, and the copied image. */
+    .ss-flat{align-items:stretch;justify-content:center;gap:1px;min-height:40px;padding:1px 5px;border-radius:8px;color:#1d1d1f;font:500 13px/20px Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;box-shadow:0 0 0 1px rgba(0,0,0,.13),0 3px 9px -1px rgba(0,0,0,.14);}
+    .ss-flat .ss-intel-row{flex:none;height:19px;}
+    .ss-flat .ss-intel-row > *{flex:none;}
+    .ss-flat .ss-intel-row > .ss-intel-name{flex:0 1 auto;min-width:0;font:700 13.5px/19px Roboto,Arial,sans-serif;}
+    .ss-flat .ss-intel-mc{margin-left:6px;padding:0 5px;border-radius:4px;font:700 12.5px/16px Roboto,Arial,sans-serif;}
+    .ss-flat :is(.ss-intel-phone,.ss-intel-rate){margin-left:8px;color:inherit;}
+    .ss-flat .ss-intel-rate{font-weight:700;}
+    .ss-flat .ss-phone-match{margin-left:4px;}
+    .ss-flat .ss-copy-btn{width:14px;margin:0;padding:0 2px 0 4px;color:#7b8794;}
+    .ss-flat .ss-copy-btn svg{width:12px;height:12px;}
+    .ss-flat :is(.ss-share-btn,.ss-top-next){height:16px;border-radius:4px;background:rgba(0,122,255,.1);color:#007aff;}
+    .ss-flat :is(.ss-share-btn,.ss-top-next):hover{background:rgba(0,122,255,.2);}
+    .ss-flat .ss-share-btn{width:22px;margin:0 0 0 8px;}
+    .ss-flat .ss-share-btn svg{width:14px;height:14px;}
+    .ss-intel-card .ss-forget{padding:0 5px;border:0;background:none;color:#5f6368;font:600 12px/16px Roboto,Arial,sans-serif;cursor:pointer;}
+    .ss-flat .ss-top-next{margin-left:8px;padding:0 7px;border:0;font:600 11.5px/16px Roboto,Arial,sans-serif;white-space:nowrap;cursor:pointer;}
+    .ss-flat .ss-intel-pills{align-items:flex-start;gap:5px;flex:none;width:max-content;min-height:18px;}
+    .ss-flat :is(.hwy-mc-hit,.hwy-c411-hit,.ss-more-hwy){align-items:center;gap:2px;flex:none;box-sizing:border-box;min-height:18px;padding:1px;border-radius:5px;background:#fff;box-shadow:0 0 0 1px #cfd6de;cursor:pointer;}
+    .ss-flat .hwy-mc-logo{width:14px;height:14px;margin:0 2px;}
+    .ss-flat .hwy-mc-pill{justify-content:center;flex:none;height:16px;padding:0 5px;font:600 11px/16px Roboto,Arial,sans-serif;}
+    .ss-flat :is(.hwy-mc-fail,.hwy-mc-noconn,.hwy-mc-dnu){font-weight:700;}
+    .ss-flat .hwy-mc-pill.ss-mark{width:16px;padding:0;}
+    .ss-flat .ss-mark svg{width:12px;height:12px;}
+    .ss-flat .ss-mail-ico{width:11.5px;height:8.5px;}
+    .ss-shot{position:fixed;left:0;top:0;width:max-content;visibility:hidden;}
+
+    /* The cards on the subject line and on an email. */
+    .ss-intel-host{display:block;margin:1px 0 0;padding:0;text-align:right;max-width:100%;overflow:hidden;}
+    tr.ss-intel-tr td{padding:7px calc(2px + var(--ss-time-pad, 0px)) 1px 0 !important;text-align:right !important;vertical-align:top;border:0 !important;outline:none !important;box-shadow:none !important;width:100% !important;max-width:100% !important;box-sizing:border-box !important;overflow:hidden !important;}
+    .ss-intel-msg{--ss-z:var(--ss-bar-zoom,1);display:inline-flex;flex-direction:column;align-items:flex-end;width:fit-content;max-width:100%;min-width:0;box-sizing:border-box;margin:0 0 0 auto;padding:1px 10px 12px;overflow:hidden;color:#202124;}
+    .ss-intel-card:not(.ss-flat){
+      align-items:flex-start;gap:calc(3px * var(--ss-z));width:fit-content;max-width:100%;padding:calc(4px * var(--ss-z)) calc(12px * var(--ss-z)) calc(5px * var(--ss-z)) calc(9px * var(--ss-z));border:1px solid #dadce0;border-radius:calc(14px * var(--ss-z));font:500 calc(12px * var(--ss-z))/calc(16px * var(--ss-z)) Roboto,Arial,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;box-shadow:0 1px 2px rgba(60,64,67,.16),0 6px 14px rgba(60,64,67,.14),0 14px 28px -8px rgba(60,64,67,.16);
+      .ss-intel-row{flex-wrap:wrap;gap:4px;max-width:100%;min-height:20px;}
+      .ss-intel-min{display:inline-block;flex:none;width:12px;height:12px;margin:0 6px 0 0;border-radius:50%;box-sizing:border-box;cursor:pointer;outline:none;line-height:0;font-size:0;}
+      .ss-intel-min svg{display:block;width:12px;height:12px;pointer-events:none;}
+      .ss-intel-min:hover{filter:brightness(.94);}
+      .ss-intel-min:focus-visible{box-shadow:0 0 0 2px rgba(26,115,232,.45);}
+      .ss-intel-name{max-width:36ch;font-weight:800;font-size:calc(13px * var(--ss-z));letter-spacing:.2px;color:#111;}
+      .ss-intel-mc{padding:0 calc(7px * var(--ss-z));border-radius:999px;font-weight:800;}
+      .ss-intel-rate{font-size:calc(13px * var(--ss-z));font-weight:700;color:#000;}
+      .ss-intel-phone{font-size:calc(13px * var(--ss-z));color:#202124;}
+      .ss-intel-sep{color:#80868b;margin:0 2px;}
+      .ss-copy-btn:hover{color:#1a73e8;}
+      .ss-intel-pills{flex-wrap:wrap;max-width:100%;min-height:calc(24px * var(--ss-z));gap:calc(6px * var(--ss-z)) calc(6px * var(--ss-z) + 15px);overflow-x:clip;}
+      .hwy-mc-hit,.hwy-c411-hit{flex-wrap:wrap;max-width:calc(100% + 11px);gap:calc(6px * var(--ss-z));margin-left:-11px;padding-left:10px;border-left:1px solid #dadce0;}
+      .hwy-mc-logo{width:calc(16px * var(--ss-z));height:calc(16px * var(--ss-z));}
+      .hwy-mc-pill{height:calc(20px * var(--ss-z));padding:0 calc(8px * var(--ss-z));border-radius:calc(4px * var(--ss-z));font-size:calc(12px * var(--ss-z));line-height:calc(20px * var(--ss-z));}
+      .hwy-mc-pill.ss-mark{width:calc(22px * var(--ss-z));padding:0;}
+      .ss-mark svg{width:calc(13px * var(--ss-z));height:calc(13px * var(--ss-z));}
+      .ss-mail-ico{width:calc(11.5px * var(--ss-z));height:calc(8.5px * var(--ss-z));}
+      &:has(> .ss-share-btn){position:relative;padding-right:calc(9px * var(--ss-z));}
+      &:has(> .ss-share-btn) .ss-intel-row{padding-right:24px;}
+      > .ss-share-btn{position:absolute;top:calc(3px * var(--ss-z));right:calc(6px * var(--ss-z));margin:0;}
+    }
+
+    /* ---- The bar on the subject line: our own layer on top of Gmail, placed by the script */
+    #ss-intel-bar *{transition:none !important;}
+    #ss-intel-bar.ss-sum-bar{
+      position:fixed;right:8px;z-index:4;flex-direction:row;align-items:flex-start;justify-content:flex-end;gap:6px;max-width:none;padding:0;visibility:hidden;overflow:visible;pointer-events:none;
+      .ss-sum-list{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0;}
+      .ss-sum-more{flex:none;margin:3px 0 0;padding:0;border:0;background:transparent;color:#1a73e8;font:11px/16px Roboto,Arial,sans-serif;white-space:nowrap;cursor:pointer;pointer-events:auto;}
+      .ss-sum-more:hover{text-decoration:underline;}
+      .ss-intel-card{flex-direction:row;align-items:center;gap:calc(7px * var(--ss-z));max-width:var(--ss-bw,100%);padding:calc(1px * var(--ss-z)) calc(9px * var(--ss-z)) calc(1px * var(--ss-z)) calc(6px * var(--ss-z));border-radius:calc(12px * var(--ss-z));pointer-events:auto;}
+      .ss-intel-row{flex:none;flex-wrap:nowrap;gap:2px;min-height:0;}
+      .ss-intel-row > *{flex:none;}
+      .ss-intel-row > .ss-intel-name{min-width:28px;}
+      :is(.ss-intel-name,.ss-intel-mc,.ss-intel-rate){font-size:calc(12px * var(--ss-z));font-weight:600;}
+      .ss-intel-phone{font-size:calc(12px * var(--ss-z));font-weight:400;}
+      .ss-intel-note{display:none;}
+      .ss-copy-btn{margin:0;padding:2px;}
+      .ss-intel-card:has(> .ss-share-btn){padding-right:3px;}
+      .ss-intel-card:has(> .ss-share-btn) .ss-intel-row{padding-right:0;}
+      .ss-share-btn{position:static;width:20px;height:20px;margin:0 0 0 -4px;}
+      .ss-intel-pills{flex:none;flex-wrap:nowrap;min-height:0;gap:calc(4px * var(--ss-z));overflow:visible;}
+      :is(.hwy-mc-hit,.hwy-c411-hit){flex:none;gap:calc(4px * var(--ss-z));margin:0;padding:0;border:0;}
+      .hwy-mc-hit + .hwy-c411-hit{margin-left:1px;padding-left:calc(7px * var(--ss-z));border-left:1px solid #dadce0;}
+      .hwy-mc-pill{height:calc(17px * var(--ss-z));padding:0 calc(6px * var(--ss-z));font-size:calc(10.5px * var(--ss-z));font-weight:600;line-height:calc(17px * var(--ss-z));}
+      .hwy-mc-pill.ss-mark{width:calc(19px * var(--ss-z));padding:0;}
+      &.ss-tight .ss-intel-card{padding:0 6px 0 4px;gap:4px;}
+      &.ss-tight .ss-intel-row{gap:1px;}
+      &.ss-tight .ss-intel-pills{gap:3px;}
+      &.ss-tight .hwy-mc-pill:not(.ss-mark){padding:0 5px;}
+      &.ss-tight .hwy-mc-hit + .hwy-c411-hit{margin-left:0;padding-left:5px;}
+      &.ss-tight .ss-copy-btn{width:12px;padding:0;}
+      /* Too wide for one line: the results go on a second line, then Highway and Carrier411 each get their own. */
+      &.ss-sum-wrap .ss-intel-card{flex-direction:column;align-items:flex-start;gap:2px;padding-top:2px;padding-bottom:2px;}
+      &.ss-sum-wrap .ss-intel-card:has(> .ss-share-btn){padding-right:calc(6px * var(--ss-z));}
+      &.ss-sum-wrap .ss-intel-card:has(> .ss-share-btn) .ss-intel-row{padding-right:22px;}
+      &.ss-sum-wrap .ss-intel-row{min-height:calc(19px * var(--ss-z));}
+      &.ss-sum-wrap .ss-share-btn{position:absolute;top:1px;right:3px;margin:0;}
+      &.ss-sum-stack .ss-intel-row{flex-wrap:wrap;}
+      &.ss-sum-stack .ss-intel-pills{flex:0 1 auto;flex-direction:column;align-items:flex-start;gap:2px;}
+      &.ss-sum-stack .ss-intel-pills > *{flex:0 1 auto;flex-wrap:wrap;row-gap:2px;margin-left:0 !important;padding-left:0 !important;border-left:0;}
+      &.ss-thin .ss-intel-card{padding-top:0;padding-bottom:0;}
+      &.ss-thin .hwy-mc-pill{height:calc(14px * var(--ss-z));line-height:calc(14px * var(--ss-z));}
+    }
+
+    /* ---- The bar in Gmail's toolbar: 40px high, always the same spot. */
+    #ss-intel-bar.ss-top{
+      position:fixed;display:block;z-index:4;width:max-content;max-width:var(--ss-w);height:40px;margin:0;padding:0;overflow:visible;visibility:hidden;
+      .ss-top-card{display:flex;box-sizing:border-box;height:40px;border-radius:8px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.13),0 3px 9px -1px rgba(0,0,0,.14);}
+      .ss-tight .hwy-mc-pill:not(.ss-mark){padding:0 2.5px;font-size:10.5px;letter-spacing:-.1px;}
+      .ss-tight .hwy-mc-logo{width:14px;height:14px;margin:0 1px;}
+      .ss-tight .ss-intel-pills{gap:5px;}
+      .ss-hid{display:none;}
+      .ss-fold .ss-plus{display:inline-flex;width:13px;height:18px;padding:0;margin-left:-3px;font-weight:800;line-height:18px;}
+      .ss-nophone .ss-intel-phone,.ss-intel-note{display:none;}
+      /* On hover: what did not fit goes to a second line, and nothing else moves. */
+      &.ss-open{z-index:6;}
+      &.ss-open .ss-intel-card{width:max-content;min-width:100%;max-width:var(--ss-room);}
+      &.ss-open .ss-plus{display:none;}
+      &.ss-open .ss-hid{display:inline-flex;}
+      &.ss-open .ss-intel-pills{flex-wrap:wrap;width:auto;row-gap:4px;}
+      &.ss-open .hwy-c411-hit{flex-wrap:wrap;}
+      &.ss-open .ss-more-hwy:not(:empty){display:flex;flex-wrap:wrap;}
+      &.ss-open .ss-nophone .ss-intel-phone{display:inline;order:1;}
+      /* Loading: gray shapes. No carrier: a search box. */
+      .ss-top-wait{flex-direction:column;justify-content:center;gap:1px;width:min(var(--ss-lw,520px),var(--ss-w));padding:1px 5px;}
+      :is(.ss-top-l1,.ss-top-l2){display:flex;align-items:center;gap:9px;height:19px;}
+      .ss-top-l2{gap:3px;height:18px;}
+      .ss-top-wait i{display:block;height:11px;min-width:0;border-radius:5px;background:#e6eaee;}
+      .ss-top-l2 i{height:16px;border-radius:4px;background:#eff2f5;}
+      .ss-top-none{align-items:center;gap:9px;padding:0 8px 0 11px;font:500 13px/20px Roboto,Arial,sans-serif;color:#5b6675;white-space:nowrap;}
+      .ss-top-none input{flex:0 1 180px;min-width:0;height:28px;box-sizing:border-box;padding:0 11px;border:0;border-radius:7px;background:#f3f6f9;box-shadow:inset 0 0 0 1px #d5dbe1;font:400 13px Roboto,Arial,sans-serif;color:#1d1d1f;outline:none;}
+      .ss-top-none input:focus{background:#fff;box-shadow:inset 0 0 0 2px rgba(0,122,255,.55);}
+      .ss-top-none button{flex:none;height:28px;padding:0 14px;border:0;border-radius:7px;background:#007aff;color:#fff;font:600 13px Roboto,Arial,sans-serif;cursor:pointer;}
+      .ss-top-none button:hover{background:#0a6fe0;}
+    }
+
+    /* ---- Hover tips */
+    .ss-fast-tip{white-space:pre-wrap;position:fixed !important;z-index:2147483647;box-sizing:border-box;max-width:400px;padding:9px 12px;border:0;border-radius:11px;background:#fff;color:#1d1d1f;font:400 12.5px/18px Roboto,Arial,sans-serif;pointer-events:none !important;box-shadow:0 0 0 .5px rgba(0,0,0,.2),0 10px 28px rgba(15,30,50,.2);}
+    .ss-fast-tip .ss-tip-head{display:block;margin:0 0 2px;font-weight:700;}
+    .ss-fast-tip .ss-tip-warn{color:#8a5a0c;}
+    .ss-fast-tip .ss-tip-fail{color:#b3433a;}
+    .ss-fast-tip .ss-tip-pass{color:#1f6b3e;}
+    .ss-fast-tip .ss-tip-small{margin-top:5px;font-size:11.5px;line-height:16px;color:#6e6e73;}
+    .ss-fast-tip :is(.ss-tip-from,.ss-tip-main){font-weight:600;}
+    .ss-fast-tip .ss-tip-in{padding-left:21px;}
+    .ss-fast-tip .ss-tip-li{margin-top:3px;padding-left:10px;text-indent:-10px;}
+    .ss-fast-tip .ss-tip-foot{margin-top:7px;padding-top:6px;border-top:1px solid #e6eaee;}
+    .ss-fast-tip .ss-tip-note{margin-left:8px;color:#6e6e73;font-weight:400;}
+    .ss-fast-tip .ss-tip-tag{margin-left:8px;padding:1px 7px;border-radius:7px;background:rgba(0,122,255,.12);color:#0062cc;font-size:11px;font-weight:600;}
+    .ss-fast-tip .hwy-mc-logo{display:inline-block;width:15px;height:15px;margin-right:6px;vertical-align:-3px;}
+    /* ---- The menu */
+    #ss-hwy-c411-panel{
+      position:fixed !important;inset:8px 8px 8px auto !important;width:404px !important;max-width:calc(100vw - 16px) !important;min-width:0 !important;height:auto !important;margin:0 !important;padding:0 !important;border:0 !important;border-radius:22px !important;transform:none !important;z-index:2147483647 !important;display:flex !important;flex-direction:column !important;overflow:hidden !important;visibility:visible !important;opacity:1 !important;pointer-events:auto !important;font-size:13px;line-height:1.35;color:#1d1d1f !important;background:rgba(240,246,250,.82) !important;-webkit-backdrop-filter:blur(28px) saturate(1.7);backdrop-filter:blur(28px) saturate(1.7);box-shadow:0 0 0 .5px rgba(0,0,0,.16),0 18px 50px rgba(15,30,50,.28),inset 0 1px 0 rgba(255,255,255,.9) !important;
+      &:not(.ss-open){right:-424px !important;}
+      .ss-set-head{display:flex;align-items:center;gap:9px;flex:none;padding:4px 12px 4px 8px;background:linear-gradient(100deg,rgba(255,255,255,.95),rgba(243,248,252,.7) 45%,rgba(200,218,238,.75));}
+      .ss-set-star{position:relative;flex:none;width:44px;height:50px;}
+      .ss-set-star svg{position:absolute;left:8.5px;top:6.5px;display:block;}
+      .ss-set-star i{position:absolute;width:6px;font:700 5.5px/6px Arial,sans-serif;text-align:center;color:#cc1414;}
+      .ss-star-n{left:19px;top:0;}
+      .ss-star-s{left:19px;top:44px;}
+      .ss-star-w{left:2px;top:22px;}
+      .ss-star-e{left:36px;top:22px;}
+      .ss-set-name{flex:1;min-width:0;white-space:nowrap;}
+      .ss-set-title{font:800 15px/18px Roboto,Arial,sans-serif;letter-spacing:.08em;color:#111827;}
+      .ss-set-title b{font-weight:800;color:#d6182a;}
+      .ss-set-ver{font:400 11px/14px Roboto,Arial,sans-serif;color:#5b6675;}
+      .ss-set-ver button{padding:0;border:0;background:none;color:inherit;font:600 11px/14px Roboto,Arial,sans-serif;text-decoration:underline;text-decoration-color:rgba(128,140,155,.6);text-underline-offset:2px;cursor:pointer;}
+      .ss-set-ver button:hover{color:#d6182a;}
+      .ss-set-run{display:inline-flex;align-items:center;gap:7px;flex:none;height:26px;padding:0 11px 0 10px;border:0;border-radius:13px;background:rgba(255,255,255,.62);color:#1d1d1f;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.1),inset 0 1px 0 rgba(255,255,255,.95);}
+      .ss-set-run:hover{background:#fff;}
+      .ss-set-run i{width:8px;height:8px;border-radius:50%;background:#34c759;box-shadow:0 0 0 3px rgba(52,199,89,.2);}
+      .ss-set-run.ss-off i{background:#ff9f0a;box-shadow:0 0 0 3px rgba(255,159,10,.22);}
+      .ss-lu-top{flex:none;padding:10px 14px 4px;}
+      .ss-lu-row{display:flex;gap:7px;}
+      .ss-lu-row input{flex:1;min-width:0;}
+      .ss-lu-result{margin-top:8px;}
+      .ss-lu-result .ss-intel-msg{display:block;width:100%;padding:0;overflow:visible;}
+      .ss-lu-result .ss-flat{gap:5px;padding:8px 9px 9px 11px;border-radius:14px;box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.07);}
+      .ss-lu-result .ss-intel-row{flex-wrap:wrap;height:auto;row-gap:2px;}
+      .ss-lu-result .ss-intel-name{max-width:calc(100% - 24px);}
+      .ss-lu-result :is(.ss-intel-mc,.ss-intel-phone){margin-left:0;}
+      .ss-lu-result .ss-copy-btn{margin-right:4px;}
+      .ss-lu-result .ss-intel-pills{flex-direction:column;width:auto;}
+      .ss-lu-result :is(.hwy-mc-hit,.hwy-c411-hit){flex-wrap:wrap;}
+      .ss-lu-clear{height:26px;margin-top:7px;padding:0 12px;border:0;border-radius:13px;background:rgba(116,116,128,.13);color:#3c3c43;font-size:12px;font-weight:600;cursor:pointer;}
+      .ss-set-body{flex:1 1 auto;min-width:0;min-height:0;overflow:hidden auto;padding:4px 10px;box-sizing:border-box;}
+      .ss-adv-page{padding:10px 10px 16px;}
+      .ss-adv-open{flex:none;padding:12px 18px;border:0;border-top:.5px solid rgba(0,0,0,.12);background:none;color:#007aff;font-size:13.5px;font-weight:500;text-align:left;cursor:pointer;}
+      .ss-adv-back{height:30px;margin:2px 4px 4px;padding:0 14px 0 11px;border:0;border-radius:15px;background:rgba(255,255,255,.75);box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.08);color:#007aff;font-size:13px;font-weight:600;cursor:pointer;}
+      .ss-adv-back:hover{background:#fff;}
+      .ss-set-sec{margin:8px 4px;padding:9px 11px 8px;border-radius:18px;background:rgba(255,255,255,.5);box-shadow:0 0 0 .5px rgba(0,0,0,.09);}
+      .ss-adv-page .ss-set-sec{padding:12px 14px;}
+      .ss-set-sec h3{display:flex;align-items:center;gap:7px;margin:0 0 5px;font-size:14px;font-weight:600;line-height:22px;color:#1d1d1f;}
+      .ss-set-sec h3 img{width:17px;height:17px;}
+      .ss-set-hint{margin:0 0 4px;font-size:12px;line-height:17px;color:#6e6e73;}
+      .ss-set-search{display:block;width:calc(100% - 8px);margin:8px 4px;}
+      .cs-r{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px;padding-left:2px;}
+      .cs-r + .cs-r{margin-top:6px;}
+      .cs-seg{display:inline-flex;flex:none;height:28px;box-sizing:border-box;padding:2px;border-radius:14px;background:rgba(116,116,128,.13);}
+      .cs-opt{min-width:14px;padding:0 12px;border-radius:12px;text-align:center;font-size:12.5px;font-weight:500;line-height:24px;color:#3c3c43;cursor:pointer;}
+      .cs-opt.cs-on{background:#fff;color:#007aff;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.16),0 0 0 .5px rgba(0,0,0,.05);}
+      .ss-sw{position:relative;flex:none;width:38px;height:22px;border-radius:11px;background:rgba(120,120,128,.28);cursor:pointer;}
+      h3 .ss-sw{margin-left:auto;}
+      .ss-sw-knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);}
+      .ss-sw[aria-checked="true"]{background:#007aff;}
+      .ss-sw[aria-checked="true"] .ss-sw-knob{left:18px;}
+      .ss-set-list{display:grid;grid-template-rows:repeat(var(--ss-rows),auto);grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;gap:4px 6px;padding:2px 0;}
+      .ss-set-row{position:relative;isolation:isolate;display:flex;align-items:center;align-self:center;gap:4px;min-width:0;min-height:28px;margin-left:18px;padding:0 5px 0 2px;box-sizing:border-box;cursor:grab;}
+      .ss-set-row:active{cursor:grabbing;}
+      .ss-set-row::before{content:attr(data-n);position:absolute;left:-20px;width:16px;text-align:right;font:700 11px/14px Roboto,Arial,sans-serif;color:#5f6368;}
+      .ss-set-row::after{content:"";position:absolute;inset:0 0 0 12px;z-index:-1;border-radius:13px;background:rgba(116,116,128,.07);}
+      .ss-set-row:hover::after{background:rgba(255,255,255,.95);box-shadow:0 0 0 .5px rgba(0,122,255,.5),0 1px 4px rgba(0,122,255,.18);}
+      .ss-set-row.ss-set-dragging{opacity:.5;}
+      .ss-set-row.ss-set-drop-before::after{box-shadow:0 -3px 0 -1px #007aff;}
+      .ss-set-row.ss-set-drop-after::after{box-shadow:0 3px 0 -1px #007aff;}
+      .ss-set-grip{flex:none;padding-right:7px;font:700 13px/14px Arial,sans-serif;letter-spacing:-2px;color:#6b7782;user-select:none;}
+      .ss-set-row:hover .ss-set-grip{color:#007aff;}
+      .ss-set-check{flex:none;width:16px;height:16px;box-sizing:border-box;border:1.5px solid #b4b8bf;border-radius:5px;background:#fff;color:#fff;text-align:center;font:700 11px/13px sans-serif;cursor:pointer;}
+      .ss-set-check[aria-checked="true"]{border-color:#007aff;background:#007aff;}
+      .ss-set-lab{flex:none;white-space:nowrap;font-size:13px;letter-spacing:-.1px;}
+      .ss-set-extra{display:flex;flex-direction:column;align-items:flex-end;gap:2px;margin-left:auto;padding:3px 0;cursor:default;}
+      .ss-set-nlab{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;font-size:11.5px;color:#6e6e73;}
+      .ss-set-num{width:26px;height:20px;box-sizing:border-box;padding:0;border:0;border-radius:6px;background:rgba(116,116,128,.14);text-align:center;font-size:12px;color:#1d1d1f;appearance:textfield;-moz-appearance:textfield;outline:none;}
+      .ss-set-num::-webkit-inner-spin-button{appearance:none;-webkit-appearance:none;margin:0;}
+      .ss-set-num:focus{background:#fff;box-shadow:0 0 0 2px rgba(0,122,255,.45);}
+      [data-id="authAge"] .ss-set-num{width:20px;}
+      [data-id="authAge"]{flex-wrap:wrap;row-gap:0;padding-top:4px;padding-bottom:4px;}
+      [data-id="authAge"]::before{top:8px;}
+      [data-id="authAge"] .ss-set-extra{display:contents;}
+      [data-id="authAge"] .ss-set-nlab{margin-left:auto;}
+      [data-id="authAge"] .ss-set-nlab ~ .ss-set-nlab{flex:1 0 100%;justify-content:flex-end;margin-top:2px;}
+      .ss-dot{flex:none;width:8px;height:8px;border-radius:50%;background:#34c759;}
+      .ss-dot-red{background:#ff3b30;}
+      .ss-dot-yellow{background:#ffb800;}
+      .ss-set-depth{display:flex;align-items:center;justify-content:space-between;margin:4px 0 2px;}
+      .ss-set-depth span{padding:2px 10px;border-radius:10px;background:rgba(0,122,255,.1);color:#007aff;font-weight:600;}
+      .ss-set-range{appearance:none;-webkit-appearance:none;width:100%;height:4px;margin:14px 0 12px;border-radius:2px;background:rgba(116,116,128,.25);}
+      .ss-set-range::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.22);cursor:pointer;}
+      .ss-org-mc{width:100%;margin:5px 0 4px;background:#fff;}
+      .ss-org-box-need{box-shadow:0 0 0 2px rgba(255,159,10,.55);}
+      .ss-ign-row{display:flex;align-items:center;gap:8px;min-height:38px;}
+      .ss-ign-row + .ss-ign-row{border-top:.5px solid rgba(0,0,0,.1);}
+      .ss-ign-mc{min-width:78px;font-weight:600;}
+      .ss-ign-why{flex:1;font-size:12px;color:#6e6e73;}
+      .ss-ign-x{height:26px;padding:0 12px;border:0;border-radius:13px;background:rgba(255,59,48,.1);color:#d70015;font-size:12px;font-weight:600;cursor:pointer;}
+      .ss-ign-x:hover{background:rgba(255,59,48,.18);}
+      .ss-login-notes{display:flex;flex-direction:column;gap:6px;flex:none;margin:10px 14px 0;}
+      .ss-login-note{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 7px 0 14px;border-radius:20px;background:rgba(255,255,255,.75);box-shadow:0 0 0 1.5px rgba(255,159,10,.6);}
+      .ss-login-note.ss-login-done{box-shadow:0 0 0 1.5px rgba(52,199,89,.6);}
+      .ss-login-lab{flex:1;font-weight:500;}
+      .ss-login-note .hwy-mc-pill{height:28px;padding:0 14px;border-radius:14px;background:#007aff;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;}
+    }
+    #ss-hwy-c411-panel,#ss-ss-callout{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,sans-serif;}
+    #ss-hwy-c411-shade{position:fixed;inset:0;z-index:2147483646;background:rgba(15,23,42,.1);display:none;}
+    #ss-hwy-c411-shade.ss-open{display:block;}
+    #ss-hwy-c411-panel :is(button,input),#ss-ss-callout :is(button,input){font-family:inherit;}
+    .ss-round-x{display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:rgba(60,64,72,.1);color:#4b5563;cursor:pointer;}
+    .ss-round-x:hover{background:rgba(60,64,72,.2);}
+    #ss-hwy-c411-panel :is(.ss-lu-row input,.ss-set-search,.ss-org-mc),#ss-ss-callout input{height:36px;box-sizing:border-box;padding:0 15px;border:0;border-radius:18px;background:rgba(255,255,255,.75);box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.07);font-size:13.5px;color:#1d1d1f;outline:none;}
+    #ss-hwy-c411-panel :is(.ss-lu-row input,.ss-set-search,.ss-org-mc):focus,#ss-ss-callout input:focus{background:#fff;box-shadow:0 0 0 2px rgba(0,122,255,.45);}
+    #ss-hwy-c411-panel .ss-lu-row button,#ss-ss-callout .ss-co-field button{height:36px;padding:0 17px;border:0;border-radius:18px;background:#007aff;color:#fff;font-size:13.5px;font-weight:600;cursor:pointer;box-shadow:0 1px 3px rgba(0,122,255,.3);}
+    #ss-hwy-c411-panel .ss-lu-row button:hover,#ss-ss-callout .ss-co-field button:hover{background:#0a6fe0;}
+    #ss-hwy-c411-panel :is(.ss-lu-err,.ss-org-err),#ss-ss-callout .ss-co-err{margin:6px 4px 0;color:#d70015;font-size:12px;}
+    #ss-hwy-c411-panel :is(.ss-lu-err,.ss-org-err):empty,#ss-ss-callout .ss-co-err:empty{display:none;}
+    #ss-hwy-c411-panel:not(.ss-adv) .ss-adv-page,#ss-hwy-c411-panel.ss-adv > :not(.ss-set-head,.ss-adv-page){display:none;}
+    /* ---- The pop-up under the settings button */
+    #ss-ss-callout{position:fixed;z-index:2147483646;width:360px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:17px 20px 18px;border-radius:22px;background:rgba(244,248,251,.9);-webkit-backdrop-filter:blur(28px) saturate(1.7);backdrop-filter:blur(28px) saturate(1.7);box-shadow:0 0 0 .5px rgba(0,0,0,.16),0 18px 50px rgba(15,30,50,.28),inset 0 1px 0 rgba(255,255,255,.9);color:#1d1d1f;font-size:13px;line-height:19px;}
+    #ss-ss-callout .ss-round-x{position:absolute;top:13px;right:13px;}
+    #ss-ss-callout h4{margin:0 34px 0 0;font-size:17px;font-weight:700;line-height:22px;}
+    #ss-ss-callout .ss-co-ver{font-size:12px;line-height:18px;color:#6e6e73;}
+    #ss-ss-callout .ss-co-body{margin-top:9px;white-space:pre-line;overflow-wrap:break-word;color:#3c3c43;}
+    #ss-ss-callout .ss-co-field{display:flex;gap:7px;margin-top:12px;}
+    #ss-ss-callout .ss-co-field input{flex:1;min-width:0;background:#fff;}
+  `);
 
   // ==== Small helpers ====
   const DAY = 86400000;
@@ -656,12 +601,10 @@
     dropOrgMcWraps(n);
     return n;
   }
-  function renderIgnoreList(host) {
-    if (!host) return;
-    const list = loadIgnoreList();
-    host.replaceChildren(el('div', 'ss-ign-title', 'Ignored everywhere (no bar, no badge):'));
-    if (!list.length) host.append(el('div', 'ss-ign-empty', 'None yet.'));
-    list.forEach((mc, i) => {
+  function renderIgnoreList(host = document.getElementById('ss-ign-list')) {
+    host?.replaceChildren();
+    loadIgnoreList().forEach((mc, i) => {
+      if (!host) return;
       const row = el('div', 'ss-ign-row', null, { 'data-ss-ign': mc });
       const x = el('button', 'ss-ign-x', 'Remove', { type: 'button', title: 'Stop ignoring MC ' + mc });
       onTap(x, () => {
@@ -671,12 +614,9 @@
         if (inp) inp.value = loadIgnoreList().join(', ');
         renderIgnoreList(host);
       });
-      row.append(el('span', 'ss-ign-mc', 'MC ' + mc), el('span', 'ss-ign-why', i ? 'Added by you' : 'Your company MC'), x);
+      row.append(el('span', 'ss-ign-mc', 'MC ' + mc), el('span', 'ss-ign-why', i ? 'Added by you' : 'Your company'), x);
       host.append(row);
     });
-  }
-  function refreshIgnoreListUi() {
-    renderIgnoreList(document.getElementById('ss-ign-list'));
   }
   function rescanAfterIgnoreChange() {
     document.querySelectorAll('[data-ss-scanned]').forEach((n) => n.removeAttribute('data-ss-scanned'));
@@ -695,7 +635,8 @@
   const loginOpened = {};
   const loginDone = {};
   function noticeReasons() {
-    if (isPaused()) return ['Carrier Vetting is paused'];
+    if (otherCopy) return ['An older copy is also on. Turn it off in Tampermonkey.'];
+    if (isPaused()) return ['Broker Defender is paused'];
     const out = orgMcNeeded() ? ['Enter your company MC'] : [];
     return out.concat(['hwy', 'c411'].filter(signedOut).map((s) => 'Sign in to ' + SITES[s].name));
   }
@@ -703,18 +644,18 @@
     const was = session[site];
     if (!fromStore) save(SITES[site].key, ok ? '1' : '0');
     session[site] = ok;
-    syncMcBadge();
+    syncNotice();
     if (was === ok) return;
     if (site === 'c411' && ok) dropC411LoginCache();
     paintLoginNotes(was === false && ok ? site : '');
     if (site === 'c411') ok ? refreshOpenC411AfterLogin() : showC411LoggedOut();
     else if (was === false && ok) refreshOpenHwyAfterLogin();
   }
-  // Every MC that has a badge or a bar card in the open thread.
+  // Every MC that has pills or a bar card in the open thread.
   function threadMcs(shownOnly) {
     const host = openThreadRoot();
     if (!host || !inGmail()) return [];
-    const nodes = [...host.querySelectorAll('.hwy-mc-wrap[data-hwy-mc], .ss-intel-card[data-ss-mc]')];
+    const nodes = [...host.querySelectorAll('.hwy-mc-wrap[data-hwy-mc], .ss-intel-card[data-ss-mc]'), ...document.querySelectorAll('#ss-intel-bar .ss-intel-card')];
     return uniq(nodes.filter((n) => !shownOnly || isShown(n)).map((n) => n.getAttribute('data-hwy-mc') || n.getAttribute('data-ss-mc')));
   }
   const fgGood = (fg) => !!fg && !fg.login && !fg.error;
@@ -757,7 +698,7 @@
     row.append(logoImg(s.logo, s.alt), el('span', 'ss-login-lab', done ? 'Signed in to ' + s.name + ' \u2713' : 'Sign in to ' + s.name + ' for results.'));
     if (done) return row;
     const pill = el('span', 'hwy-mc-pill hwy-mc-wait', loginOpened[site] ? 'Waiting\u2026' : 'Log In', {
-      title: 'Opens the sign-in page. This note clears by itself once you are signed in.'
+      title: 'Opens the sign-in page. Results come back on their own.'
     });
     onTap(pill, () => {
       loginOpened[site] = true;
@@ -826,18 +767,17 @@
     if (out ? signedOut('c411') : srcOn('c411')) probeC411Session();
   }
   // The red count on the settings button.
-  function syncMcBadge() {
+  function syncNotice() {
     const btn = document.getElementById('ss-hwy-c411-set-btn');
     if (!btn) return;
     const n = noticeReasons().length;
     const paused = isPaused();
-    let b = document.getElementById('ss-hwy-c411-mc-badge');
-    btn.classList.toggle('ss-btn-paused', paused);
+    let b = document.getElementById('ss-hwy-c411-notice');
     if (!n) return b && b.remove();
-    if (!b) btn.append((b = el('span', 'ss-mc-badge', '', { id: 'ss-hwy-c411-mc-badge', 'aria-label': 'Open Settings' })));
+    if (!b) btn.append((b = el('span', 'ss-notice', '', { id: 'ss-hwy-c411-notice', 'aria-label': 'Open Settings' })));
     const label = paused ? 'II' : String(n);
     if (b.textContent !== label) b.textContent = label;
-    b.classList.toggle('ss-badge-paused', paused);
+    b.classList.toggle('ss-paused', paused);
   }
   function shouldIgnore(mc) {
     const n = normMc(mc);
@@ -876,8 +816,8 @@
   const formatSafety = (n) => (isNum(n) ? String(Number(n)) : '?');
   const safetyPillText = (n) => 'Safety ' + formatSafety(n);
   function unitsPillText(n) {
-    if (n == null || n === '') return '? units';
-    return Number(n) === 1 ? '1 unit' : (isNum(n) ? Number(n) : n) + ' units';
+    if (n == null || n === '') return '? Units';
+    return Number(n) === 1 ? '1 Unit' : (isNum(n) ? Number(n) : n) + ' Units';
   }
 
   // ==== Dates. Carrier411 writes "AUG 12, 2026", "8/12/26" or "2026-08-12". ====
@@ -925,7 +865,7 @@
   function compactAssessment(label) {
     const l = lower(label);
     if (l === 'pass') return 'Pass';
-    const hit = [['partial', 'Partial'], ['incomplete', 'Inc'], ['no mc', 'None'], ['sign', 'Sign in'], ['lookup', 'Error'], ['fail', 'Fail']].find((p) => l.includes(p[0]));
+    const hit = [['partial', 'P. Pass'], ['incomplete', 'Incomplete'], ['no mc', 'Not On Highway'], ['sign', 'Sign In'], ['lookup', 'Error'], ['fail', 'Fail']].find((p) => l.includes(p[0]));
     return hit ? hit[1] : label || ' - ';
   }
   const isHwyFailLabel = (label) => lower(label).includes('fail') && !lower(label).includes('lookup');
@@ -935,8 +875,7 @@
     return a.includes('partial') ? 'hwy-mc-partial' : a === 'pass' ? 'hwy-mc-pass' : 'hwy-mc-wait';
   }
   function unitsClass(fleet) {
-    if (!isNum(fleet)) return 'hwy-mc-wait';
-    return Number(fleet) >= loadThresh().unitsMin ? 'hwy-mc-units-ok' : 'hwy-mc-units-low';
+    return isNum(fleet) && Number(fleet) >= loadThresh().unitsMin ? 'hwy-mc-units-ok' : 'hwy-mc-basic-mid';
   }
   function moneyShort(n) {
     const v = Number(n);
@@ -947,30 +886,29 @@
   function cargoPill(amount) {
     const s = isNum(amount) && moneyShort(amount);
     if (!s) return null;
-    if (Number(amount) === 0) return { text: 'Cargo none', cls: 'hwy-mc-fail', title: 'No cargo insurance on file' };
+    if (Number(amount) === 0) return { text: 'No Cargo', cls: 'hwy-mc-fail', title: 'No cargo insurance on file' };
     const short = (x) => moneyShort(x).slice(1).toUpperCase();
     const k = Number(loadThresh().cargoMinK);
     const min = k >= 0 ? k * 1000 : 100000;
     const ok = Number(amount) >= min;
-    const text = 'Cargo INS ' + short(amount);
-    return { text, cls: ok ? 'hwy-mc-pass' : 'hwy-mc-fail', title: ok ? 'Cargo insurance ' + short(amount) : text + ' is below ' + short(min) };
+    return { text: 'Cargo ' + short(amount), cls: ok ? 'hwy-mc-pass' : 'hwy-mc-fail', title: 'Cargo insurance ' + short(amount) + (ok ? '' : ' is below ' + short(min)) };
   }
   function liabilityPill(amount, label, title, clsFor) {
     const s = isNum(amount) && moneyShort(amount);
     const n = Number(amount);
-    return s ? { text: label + ' ' + s, cls: clsFor(n), title: title + ' ' + (n > 0 ? '$' + n.toLocaleString() : 'none on file') } : null;
+    return s ? { text: n > 0 ? label + ' ' + s.slice(1).toUpperCase() : 'No ' + label, cls: clsFor(n), title: title + ' ' + (n > 0 ? '$' + n.toLocaleString() : 'none on file') } : null;
   }
   const bipdPill = (amount) => liabilityPill(amount, 'Auto', 'Auto insurance', (n) => (n >= 750000 ? 'hwy-mc-pass' : n > 0 ? 'hwy-mc-basic-mid' : 'hwy-mc-fail'));
-  const glPill = (amount) => liabilityPill(amount, 'Gen Liab Ins', 'General liability', (n) => (n > 0 ? 'hwy-mc-pass' : 'hwy-mc-fail'));
-  const DB_REPORT = '\ud83e\udd21 Double broker report';
+  const glPill = (amount) => liabilityPill(amount, 'Gen Liab', 'General liability', (n) => (n > 0 ? 'hwy-mc-pass' : 'hwy-mc-fail'));
+  const DB_REPORT = 'Double Broker';
   function alertPill(info) {
     if (!info || !isNum(info.count)) return null;
     const n = Number(info.count);
     if (n <= 0) return { text: 'ID OK', cls: 'hwy-mc-pass', title: 'No open Highway identity alerts' };
     const types = lower((info.types || []).join(' '));
-    const kind = [['double', DB_REPORT, 'double brokering'], ['hostage', 'HOSTAGE', 'hostage load'], ['theft', 'THEFT', 'identity theft']].find((k) => types.includes(k[0]));
+    const kind = [['double', DB_REPORT, 'double brokering'], ['hostage', 'Hostage Load', 'hostage load'], ['theft', 'ID Theft', 'identity theft']].find((k) => types.includes(k[0]));
     if (kind) return { text: kind[1], cls: 'hwy-mc-fail', title: 'Highway identity alert: ' + kind[2] };
-    return { text: 'ID ' + n, cls: 'hwy-mc-fail', title: n + ' open Highway identity alert(s)' };
+    return { text: plural(n, 'ID Alert'), cls: 'hwy-mc-fail', title: plural(n, 'open identity alert') + ' on Highway' };
   }
   function ratingPill(v) {
     const s = lower(v);
@@ -980,11 +918,8 @@
     return short && { text: short, cls, title: 'Carrier411 safety rating ' + String(v) };
   }
   function safetyClass(score) {
-    if (!isNum(score)) return 'hwy-mc-wait';
-    const n = Number(score);
-    const t = loadThresh();
-    if (n <= t.safetyGreen) return 'hwy-mc-pass';
-    return n <= t.safetyRed && n <= t.safetyYellow ? 'hwy-mc-basic-mid' : 'hwy-mc-fail';
+    if (!isNum(score)) return 'hwy-mc-basic-mid';
+    return Number(score) < loadThresh().safetyRed ? 'hwy-mc-pass' : 'hwy-mc-fail';
   }
   // Safety hover: the score, then crashes and unsafe driving violations, newest first.
   function safetyTip(hwy) {
@@ -1022,13 +957,10 @@
       }
     ).then(then);
   }
-  function logoImg(src, alt) {
-    const img = el('img', 'hwy-mc-logo', null, { src, alt: alt || '', width: 16, height: 16, decoding: 'async', draggable: 'false' });
-    return img;
-  }
+  const logoImg = (src, alt) => el('img', 'hwy-mc-logo', null, { src, alt: alt || '', width: 16, height: 16, decoding: 'async', draggable: 'false' });
 
   // ==== Settings ====
-  const DEFAULT_THRESH = { unitsMin: 10, cargoMinK: 100, safetyGreen: 0, safetyYellow: 3, safetyRed: 3, authAgeYears: 1, changeYears: 5 };
+  const DEFAULT_THRESH = { unitsMin: 10, cargoMinK: 100, safetyRed: 3, authAgeYears: 1, changeYears: 5 };
   const HWY_ON = 'assessment units safety alerts -cargo -bipd -gl connection dnu domain -truckPlate -trailerPlate -truckVin';
   const C411_ON = 'fg dbReport authAge -dbRisk loss -rating -related';
   const rowsFrom = (spec) => spec.split(' ').map((id) => ({ id: id.replace('-', ''), on: id[0] !== '-' }));
@@ -1036,8 +968,8 @@
   const MIGRATIONS = {
     equipMig: (s) => s.hwy.forEach((r) => /^(truckPlate|trailerPlate|truckVin)$/.test(r.id) && (r.on = false)),
     msgDepthMigrated10: (s) => s.msgDepth === 20 && (s.msgDepth = 10),
-    displayMigratedSummary: (s) => (s.display = 'summary'),
-    displayMigratedSummary22: (s) => (s.display = 'summary'),
+    // Once: everyone starts with the bar in the toolbar. What they pick later stays.
+    toolbarBar: (s) => (s.display = 'top'),
     dbRiskOff: (s) => s.c411.forEach((r) => r.id === 'dbRisk' && (r.on = false))
   };
   function mergeThresh(got) {
@@ -1060,12 +992,10 @@
     const size = (v) => ([1, 2, 3].includes(Number(v)) ? Number(v) : 2);
     const out = {
       paused: !!s.paused,
-      ui: 'bar',
-      display: s.display === 'email' ? 'email' : 'summary',
+      display: ['email', 'summary'].includes(s.display) ? s.display : 'top',
       barSize: size(s.barSize),
       barSizeEmail: size(s.barSizeEmail || s.barSize),
       msgDepth: clampMsgDepth(s.msgDepth),
-      layoutVer: 1,
       shareIcon: s.shareIcon !== false,
       hwy: mergeRows(HWY_ON, s.hwy),
       c411: mergeRows(C411_ON, s.c411),
@@ -1086,7 +1016,7 @@
       MIGRATIONS[k](s);
       s[k] = 1;
     });
-    if (todo.length || (parsed && (!parsed.layoutVer || (parsed.ui && parsed.ui !== 'bar')))) saveSettings(s);
+    if (todo.length) saveSettings(s);
     return s;
   }
   function saveSettings(s) {
@@ -1095,9 +1025,27 @@
     quiet(s.paused ? applyPausedState : applyUiMode);
   }
   const loadThresh = () => loadSettings().thresh;
-  const isPaused = () => loadSettings().paused;
-  // 'summary' = one bar for the open thread (default), 'email' = a bar on top of each email.
-  const summaryMode = () => loadSettings().display === 'summary';
+  const isPaused = () => otherCopy || loadSettings().paused;
+  // Another copy of this script (for example the one with the old name) is on. Two would fight over the page, so this one waits.
+  let otherCopy = false;
+  const COPY_ID = Math.random().toString(36).slice(2);
+  function ownCopy(n) {
+    // The other copy may also paint into our bar.
+    if (n.getAttribute('data-ss-copy') === COPY_ID && !(n.classList.contains('ss-top') && n.querySelector('.ss-sum-list'))) return true;
+    if (!otherCopy) {
+      otherCopy = true;
+      setTimeout(() => {
+        dropNode(document.getElementById('ss-hwy-c411-set-wrap'));
+        injectSettingsBtn();
+        applyPausedState();
+        showSsCallout('copy');
+      });
+    }
+    return false;
+  }
+  // 'top' = one bar in Gmail's toolbar (default), 'summary' = one bar next to the subject, 'email' = a bar on each email.
+  const summaryMode = () => loadSettings().display !== 'email';
+  const topMode = () => loadSettings().display === 'top';
   const shareIconOn = () => loadSettings().shareIcon;
   // A source that is off: no lookups, no chips, no sign-in notices, and saved results are hidden.
   const srcOn = (which) => loadSettings().src[which];
@@ -1108,41 +1056,23 @@
   // dot -> MC map from Highway results this tab already has (mcStore and the Highway cache).
   // No network. Rebuilt at most once per task.
   function knownDotOwners() {
-    var memo = memoTask();
+    const memo = memoTask();
     if (memo.dots) return memo.dots;
-    var map = {};
-    function take(mc, hwy) {
-      if (!hwy || !hwy.dot) return;
-      var d = normMc(hwy.dot);
-      if (d && d !== mc && !map[d]) map[d] = mc;
-    }
-    try {
-      Object.keys(mcStore).forEach(function (mc) {
-        take(mc, mcStore[mc] && mcStore[mc].hwy);
-      });
-      var all = readCache('hwy');
-      Object.keys(all).forEach(function (mc) {
-        take(mc, all[mc]);
-      });
-    } catch (e) {}
-    memo.dots = map;
+    const map = (memo.dots = {});
+    const take = (mc, hwy) => {
+      const d = normMc(hwy?.dot);
+      if (d && d !== mc) map[d] = map[d] || mc;
+    };
+    Object.keys(mcStore).forEach((mc) => take(mc, mcStore[mc]?.hwy));
+    Object.entries(readCache('hwy')).forEach(([mc, hwy]) => take(mc, hwy));
     return map;
   }
   // The MC whose Highway DOT is this number, when that MC is also in the same text.
   function dotTwinIn(mc, text) {
-    var owner = knownDotOwners()[mc];
-    if (!owner) return '';
-    var rx = new RegExp('(^|[^0-9])0*' + owner + '(?![0-9])');
-    return rx.test(String(text || '')) ? owner : '';
+    const owner = knownDotOwners()[mc];
+    return owner && new RegExp('(^|[^0-9])0*' + owner + '(?![0-9])').test(text) ? owner : '';
   }
-  function dropDotTwins(mcs) {
-    if (!mcs || mcs.length < 2) return mcs;
-    var owners = knownDotOwners();
-    return mcs.filter(function (mc) {
-      var owner = owners[mc];
-      return !(owner && mcs.indexOf(owner) >= 0);
-    });
-  }
+  const dropDotTwins = (mcs) => mcs.filter((mc) => !mcs.includes(knownDotOwners()[mc]));
   // Every MC number in a text, in order: "MC 123456", "123456 MC", "MC/DOT 123456 / 3456789", or split by a space or
   // line break ("MC 1234<br>56").
   function findMcMatches(text) {
@@ -1191,66 +1121,18 @@
 
   // ==== Email addresses ====
   const EMAIL_RE = /[a-z0-9._%+\-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
+  // host -> the first host of the same company.
   const PUBLIC_MAIL = Object.fromEntries(
-    Object.entries({
-      Gmail: 'gmail.com googlemail.com',
-      Yahoo: 'yahoo.com ymail.com rocketmail.com',
-      AOL: 'aol.com aim.com',
-      Hotmail: 'hotmail.com',
-      Outlook: 'outlook.com',
-      Live: 'live.com',
-      MSN: 'msn.com',
-      iCloud: 'icloud.com me.com mac.com',
-      Proton: 'protonmail.com proton.me pm.me',
-      GMX: 'gmx.com gmx.net gmx.us',
-      'Mail.com': 'mail.com email.com usa.com consultant.com post.com engineer.com myself.com',
-      Zoho: 'zoho.com zohomail.com',
-      Yandex: 'yandex.com ya.ru',
-      'Mail.ru': 'mail.ru bk.ru inbox.ru list.ru internet.ru',
-      Rambler: 'rambler.ru',
-      'Ukr.net': 'ukr.net',
-      'I.UA': 'i.ua ua.fm email.ua',
-      'Meta.ua': 'meta.ua',
-      'ABV.bg': 'abv.bg',
-      'WP.pl': 'wp.pl',
-      'O2.pl': 'o2.pl',
-      Onet: 'onet.pl op.pl',
-      Interia: 'interia.pl',
-      'Web.de': 'web.de',
-      Libero: 'libero.it',
-      Rediff: 'rediffmail.com',
-      QQ: 'qq.com',
-      NetEase: '163.com 126.com',
-      Tuta: 'tutanota.com tuta.io tuta.com tutamail.com',
-      Fastmail: 'fastmail.com fastmail.fm',
-      Hushmail: 'hushmail.com',
-      DuckDuckGo: 'duck.com',
-      'Inbox.com': 'inbox.com',
-      Juno: 'juno.com netzero.net netzero.com',
-      EarthLink: 'earthlink.net mindspring.com',
-      Comcast: 'comcast.net',
-      'AT&T': 'att.net ameritech.net pacbell.net swbell.net prodigy.net',
-      SBC: 'sbcglobal.net',
-      Verizon: 'verizon.net',
-      BellSouth: 'bellsouth.net',
-      Cox: 'cox.net',
-      Charter: 'charter.net',
-      Spectrum: 'rr.com twc.com roadrunner.com spectrum.net',
-      CenturyLink: 'centurylink.net embarqmail.com centurytel.net q.com',
-      Frontier: 'frontier.com frontiernet.net',
-      Windstream: 'windstream.net',
-      Optimum: 'optonline.net optimum.net suddenlink.net',
-      Mediacom: 'mediacombb.net mchsi.com',
-      TDS: 'tds.net',
-      'Cable One': 'cableone.net',
-      WOW: 'wowway.com',
-      HughesNet: 'hughes.net',
-      Bell: 'bell.net sympatico.ca',
-      Rogers: 'rogers.com',
-      Shaw: 'shaw.ca',
-      Telus: 'telus.net',
-      Videotron: 'videotron.ca'
-    }).flatMap(([brand, hosts]) => hosts.split(' ').map((h) => [h, brand]))
+    (
+      'gmail.com googlemail.com|yahoo.com ymail.com rocketmail.com|aol.com aim.com|hotmail.com|outlook.com|live.com|msn.com|icloud.com me.com mac.com' +
+      '|protonmail.com proton.me pm.me|gmx.com gmx.net gmx.us|mail.com email.com usa.com consultant.com post.com engineer.com myself.com|zoho.com zohomail.com' +
+      '|yandex.com ya.ru|mail.ru bk.ru inbox.ru list.ru internet.ru|rambler.ru|ukr.net|i.ua ua.fm email.ua|meta.ua|abv.bg|wp.pl|o2.pl|onet.pl op.pl|interia.pl' +
+      '|web.de|libero.it|rediffmail.com|qq.com|163.com 126.com|tutanota.com tuta.io tuta.com tutamail.com|fastmail.com fastmail.fm|hushmail.com|duck.com' +
+      '|inbox.com|juno.com netzero.net netzero.com|earthlink.net mindspring.com|comcast.net|att.net ameritech.net pacbell.net swbell.net prodigy.net' +
+      '|sbcglobal.net|verizon.net|bellsouth.net|cox.net|charter.net|rr.com twc.com roadrunner.com spectrum.net' +
+      '|centurylink.net embarqmail.com centurytel.net q.com|frontier.com frontiernet.net|windstream.net|optonline.net optimum.net suddenlink.net' +
+      '|mediacombb.net mchsi.com|tds.net|cableone.net|wowway.com|hughes.net|bell.net sympatico.ca|rogers.com|shaw.ca|telus.net|videotron.ca'
+    ).split('|').flatMap((g) => g.split(' ').map((h, i, all) => [h, all[0]]))
   );
   function normEmail(s) {
     const m = lower(s).trim().replace(/^mailto:/, '').split('?')[0].match(EMAIL_RE);
@@ -1292,59 +1174,80 @@
 
   // ==== The email / domain check pill ====
   const sameMailbox = (a, b) => a.replace('@googlemail.com', '@gmail.com') === b.replace('@googlemail.com', '@gmail.com');
-  function domainTip(from, status, list) {
-    const primary = list.find((e) => e.startsWith('dispatch@')) || list[0];
-    const lines = from ? [{ text: from }, { text: status }] : [{ text: 'No carrier email in this message' }];
-    if (primary) lines.push({ text: primary, hi: true });
-    list.filter((e) => e !== primary).forEach((e) => lines.push({ text: e }));
+  // look: 'warn', 'fail' or 'pass'
+  function domainTip(from, look, status, list) {
+    if (!from) return 'No carrier email in this message';
+    const icon = { warn: '\u26a0 ', fail: '\u2715 ', pass: '\u2713 ' }[look] || '';
+    const lines = [{ text: icon + status, cls: 'ss-tip-' + look }, { text: 'This email came from', cls: 'ss-tip-small' }, { text: from, cls: 'ss-tip-from ss-tip-' + look }];
+    if (list.length) lines.push({ text: 'On Highway', cls: 'ss-tip-small' }, { text: list[0], logo: HWY_LOGO, tag: list.length > 1 ? 'Main' : '' });
+    list.slice(1, 9).forEach((e) => lines.push({ text: e.replace(/^holder@/, '@'), cls: 'ss-tip-in' }));
+    if (list.length > 9) lines.push({ text: '+' + (list.length - 9) + ' more', cls: 'ss-tip-in' });
+    if (look === 'warn') lines.push({ text: 'Call to confirm.', cls: 'ss-tip-foot' });
     return { plain: lines.map((l) => l.text).join('\n'), lines };
   }
-  function domainBadge(gmailAddr, hwyEmails) {
+  function emailPill(gmailAddr, hwyEmails) {
     const from = normEmail(gmailAddr);
     const list = uniq((hwyEmails || []).map(normEmail)).filter(Boolean);
     const brand = publicMailBrand(emailDomain(from));
     const domains = list.map(emailDomain);
-    const pill = (text, cls, status) => ({ text, cls: 'hwy-mc-' + cls, title: domainTip(from, status, list), fast: true, ...(cls === 'pass' && { check: true }) });
-    if (!from) return pill('No carrier email', 'wait');
-    if (isSelfOrCoworkerAddr(from)) return pill('Team email', 'wait', 'Team email');
-    if (list.some((e) => sameMailbox(e, from))) return pill(brand || 'Domain', 'pass', 'Exact match on Highway');
-    if (brand && domains.some((d) => publicMailBrand(d) === brand)) return pill('Unmatched', 'unmatch', 'Not the Highway address');
-    if (brand) return pill('Bad email', 'fail', 'Not on Highway');
-    if (domains.includes(emailDomain(from))) return pill('Domain', 'pass', 'Domain matches Highway');
-    return pill('Domain Mismatch', 'fail', "Domain doesn't match Highway email");
+    const pill = (text, look, status, more) => ({ text, cls: 'hwy-mc-' + ({ warn: 'unmatch', none: 'wait' }[look] || look), title: domainTip(from, look, status, list), ...more });
+    if (!from) return pill('No Carrier Email', 'none');
+    if (isSelfOrCoworkerAddr(from)) return { text: 'Team Email', cls: 'hwy-mc-wait', title: 'Sent by your team' };
+    if (list.some((e) => sameMailbox(e, from))) return pill('Email \u2713', 'pass', 'Same email as on Highway');
+    if (domains.includes(emailDomain(from)) && !brand) return pill('Domain \u2713', 'pass', 'Same domain as on Highway');
+    const unsure = (status) => pill("Can't Verify", 'warn', status, { envelope: true });
+    if (!list.length) return unsure('No email on Highway');
+    // A free address (Gmail, Yahoo) says nothing about the company: it is the exact one, or it can't be verified.
+    const free = domains.filter((d) => publicMailBrand(d));
+    if (brand) return unsure(free.length ? 'Not the email on Highway' : 'Highway has a company email');
+    if (free.length === domains.length) return unsure('Highway only has free emails');
+    return pill('Email Mismatch', 'fail', "Domain doesn't match Highway");
   }
-  // Highway's email list is only known once the carrier detail came back. Until then: grey "Domain ?".
+  // Highway's email list is only known once the carrier detail came back. Until then: "Email ?".
   function hwyEmailsKnown(h) {
     if (!h || h.nocache || h.login) return false;
     return !h.id || !!h.emails?.length || hwyParts(h).includes('d');
   }
-  function domainBadgeFor(gmailAddr, h) {
+  function emailPillFor(gmailAddr, h) {
     const from = normEmail(gmailAddr);
-    if (hwyEmailsKnown(h) || !from || isSelfOrCoworkerAddr(from)) return domainBadge(gmailAddr, h?.emails);
+    if (hwyEmailsKnown(h) || !from || isSelfOrCoworkerAddr(from)) return emailPill(gmailAddr, h?.emails);
     return {
-      text: 'Domain ?',
+      text: 'Email ?',
       cls: 'hwy-mc-wait',
-      title: "Waiting for Highway's email list for this carrier (or the lookup failed). The check fills in when it arrives.",
-      fast: true
+      title: "Waiting for Highway's emails for this carrier"
     };
   }
 
-  // ==== Which MCs each sender used in a thread (kept 24 hours) ====
+  // ==== Which MCs each sender used in a thread (kept 7 days, the oldest day goes as a new one starts) ====
   let addrMcMem = null;
   let addrMcTimer = 0;
+  let addrMcDay = '';
+  const dayStart = (back) => new Date(new Date().setHours(0, 0, 0, 0)).setDate(new Date().getDate() - back);
+  // A thread without its own Gmail ID is only known by its subject ("#inbox..."), so it is kept for one day.
+  function recentMcs(all) {
+    const [week, today] = [dayStart(MC_DAYS - 1), dayStart(0)];
+    const recs = Object.entries(all).filter(([k, rec]) => rec?.ts >= (k[0] === '#' ? today : week));
+    return Object.fromEntries(recs.sort((a, b) => b[1].ts - a[1].ts).slice(0, MC_MAX));
+  }
   function loadAddrMcMap() {
-    addrMcMem = addrMcMem || readObj(ADDR_MC_KEY) || {};
-    Object.keys(addrMcMem).forEach((k) => {
-      if (!(Date.now() - addrMcMem[k]?.ts <= ADDR_MC_TTL)) delete addrMcMem[k];
-    });
+    const day = new Date().toDateString();
+    if (!addrMcMem || addrMcDay !== day) addrMcMem = recentMcs(addrMcMem || readObj(ADDR_MC_KEY) || {});
+    addrMcDay = day;
     return addrMcMem;
   }
   function saveAddrMcNow() {
     if (!addrMcTimer) return;
     clearTimeout(addrMcTimer);
     addrMcTimer = 0;
-    saveObj(ADDR_MC_KEY, addrMcMem || {});
+    // Other tabs save here too: the newest of each wins, so a removed carrier stays removed.
+    const mine = loadAddrMcMap();
+    Object.entries(readObj(ADDR_MC_KEY) || {}).forEach(([k, rec]) => {
+      if (!(mine[k]?.ts >= rec?.ts)) mine[k] = rec;
+    });
+    addrMcMem = recentMcs(mine);
+    saveObj(ADDR_MC_KEY, addrMcMem);
   }
+  const saveAddrMcSoon = () => (addrMcTimer = addrMcTimer || setTimeout(saveAddrMcNow, 700));
   const addrMcKey = (tid, email) => tid + '\x1e' + email;
   function rememberAddrMc(addr, mcs, tid) {
     const e = normEmail(addr);
@@ -1353,14 +1256,45 @@
     const map = loadAddrMcMap();
     const key = addrMcKey(tid, e);
     const prev = map[key]?.mcs || [];
-    const merged = good(prev.concat(mcs || []));
+    // A cut-off preview (MC 1234) goes once the whole number (MC 123456) is known.
+    const merged = good(prev.concat(mcs || [])).filter((mc, i, all) => !all.some((f) => f !== mc && f.startsWith(mc)));
     if (!good(mcs).length || merged.join() === prev.join()) return;
     map[key] = { mcs: merged, ts: Date.now() };
-    addrMcTimer = addrMcTimer || setTimeout(saveAddrMcNow, 700);
+    saveAddrMcSoon();
   }
   function assignedMcsForAddr(addr, tid) {
     const rec = tid && loadAddrMcMap()[addrMcKey(tid, normEmail(addr))];
     return uniq(rec?.mcs || []).filter((mc) => mc && !shouldIgnore(mc) && !threadCutSnippetMc(mc));
+  }
+  // The carriers of a whole thread, as the bar showed them last. Kept in the same map.
+  function savedMcs(key) {
+    return uniqMcs(key && loadAddrMcMap()[key]?.mcs);
+  }
+  function saveThreadMcs(key, mcs) {
+    const map = loadAddrMcMap();
+    const ts = Date.now();
+    if (!key || !mcs.length || (isToday(map[key]?.ts) && savedMcs(key).join() === mcs.join())) return;
+    // Its 7 days start again each day the thread is opened, also for its senders.
+    Object.keys(map).forEach((k) => k.startsWith(addrMcKey(key, '')) && (map[k].ts = ts));
+    map[key] = { mcs: mcs.slice(0, 20), ts };
+    saveAddrMcSoon();
+  }
+  function forgetThreadMc(key, mc) {
+    Object.entries(loadAddrMcMap()).forEach(([k, rec]) => {
+      if (k.split('\x1e')[0] === key) Object.assign(rec, { mcs: rec.mcs.filter((m) => m !== mc), ts: Date.now() });
+    });
+    scanGen++;
+    topBar.since = 0;
+    saveAddrMcSoon();
+    schedulePaintBar();
+  }
+  // Saved carriers that are not in the emails being read ("MC 1234" was a cut-off preview of MC 123456).
+  // With more than one carrier, each keeps its own sender.
+  function savedItems(key, root, items) {
+    const old = savedMcs(key).filter((mc) => !items.some((it) => it.mc.startsWith(mc)));
+    if (items.length + old.length < 2) return old.map((mc) => ({ mc, msg: threadMessages(root).slice(-1)[0] || root, rate: null }));
+    const senders = Object.entries(loadAddrMcMap()).filter(([k]) => k.startsWith(addrMcKey(key, '')));
+    return old.map((mc) => ({ mc, msg: el('div'), rate: null, from: senders.find(([, rec]) => rec.mcs.includes(mc))?.[0].split('\x1e')[1] || '' }));
   }
   const THREAD_ID_ATTRS = ['data-legacy-thread-id', 'data-thread-perm-id', 'data-thread-id'];
   const attrThreadId = (n) => THREAD_ID_ATTRS.map((a) => n.getAttribute(a)).find(Boolean)?.replace(/^#/, '') || '';
@@ -1431,15 +1365,18 @@
     });
   }
   // Results from before an update are dropped, so a changed lookup starts clean.
-  function resetHwyCacheOnUpdate() {
+  function resetCachesOnUpdate() {
     if (read(CACHE_VER_KEY, '') === SCRIPT_VERSION) return;
-    caches.hwy.mem = {};
-    save(CACHE_KEY, '{}');
+    Object.values(caches).forEach((c) => {
+      c.mem = {};
+      save(c.key, '{}');
+    });
     save(CACHE_VER_KEY, SCRIPT_VERSION);
   }
+  const isToday = (ts) => new Date(ts).toDateString() === new Date().toDateString();
   function cacheStillGood(hit) {
     if (!hit?.ts) return false;
-    return fgGood(hit) ? new Date(hit.ts).toDateString() === new Date().toDateString() : Date.now() - hit.ts < 120000;
+    return fgGood(hit) ? isToday(hit.ts) : Date.now() - hit.ts < 120000;
   }
   function dropStaleCache(all) {
     const byAge = Object.keys(all).sort((a, b) => (all[b]?.ts || 0) - (all[a]?.ts || 0));
@@ -1523,6 +1460,10 @@
     if (res.status === 401 || /\/broker\/login|\/onboarding\/sign-|\/users\/sign_in|\/login/i.test(res.finalUrl || '')) return true;
     return !/^[{[]/.test(text) && /<html|<!doctype/i.test(text) && /password|sign in|log in|broker\/login/i.test(text);
   }
+  const httpOk = (res) => res.status >= 200 && res.status < 300;
+  // fail(why) returns the handler for that failure.
+  const request = (url, accept, timeout, fail, onload, more) =>
+    GM_xmlhttpRequest({ method: 'GET', url, anonymous: false, timeout, headers: { Accept: accept }, onload, onerror: fail('network'), ontimeout: fail('timeout'), onabort: fail('abort'), ...more });
   const hwyRequests = {};
   function gmGet(url, mc) {
     return new Promise((resolve, reject) => {
@@ -1532,25 +1473,14 @@
         fn(arg);
       };
       const fail = (msg) => () => settle(reject, new Error(msg));
-      req = GM_xmlhttpRequest({
-        method: 'GET',
-        url,
-        anonymous: false,
-        timeout: 10000,
-        headers: { Accept: 'application/json' },
-        onload(res) {
-          const text = String(res.responseText || '');
-          const sure = hwyLogoutEvidence(res);
-          const isHtml = /<html|<!doctype/i.test(text);
-          const ok = res.status >= 200 && res.status < 300;
-          const json = ok && !sure && parseJson(text);
-          if (json) return settle(resolve, json.v);
-          if (sure || (res.status === 403 && !isChallenge(text)) || (ok && isHtml)) return settle(reject, Object.assign(new Error('login'), { code: 'login', sure }));
-          fail(ok ? 'bad json' : 'HTTP ' + res.status)();
-        },
-        onerror: fail('network'),
-        ontimeout: fail('timeout'),
-        onabort: fail('abort')
+      req = request(url, 'application/json', 10000, fail, (res) => {
+        const text = String(res.responseText || '');
+        const sure = hwyLogoutEvidence(res);
+        const ok = httpOk(res);
+        const json = ok && !sure && parseJson(text);
+        if (json) return settle(resolve, json.v);
+        if (sure || (res.status === 403 && !isChallenge(text)) || (ok && /<html|<!doctype/i.test(text))) return settle(reject, Object.assign(new Error('login'), { code: 'login', sure }));
+        fail(ok ? 'bad json' : 'HTTP ' + res.status)();
       });
       if (mc && req) (hwyRequests[mc] = hwyRequests[mc] || new Set()).add(req);
     });
@@ -1712,11 +1642,11 @@
   function collectHwyEmails(obj) {
     const from = (n) => (typeof n === 'string' ? n : n ? [n.email, n.value].find((x) => typeof x === 'string') ?? (n.email_address ? from(n.email_address) : n.domain || '') : '');
     const ci = obj?.contact_information || {};
-    const lists = [[ci.dispatch_contact], ci.email_addresses, obj?.email_addresses, ci.contacts, obj?.contacts, obj?.company_domains];
+    const lists = [ci.email_addresses, obj?.email_addresses, ci.contacts, obj?.contacts, obj?.company_domains];
     return lists.flatMap((l, i) =>
       (Array.isArray(l) ? l : [])
         .map(from)
-        .map((v) => (v && !v.includes('@') && i ? 'holder@' + v : v))
+        .map((v) => (v && !v.includes('@') && i > 3 ? 'holder@' + v : v))
         .map((v) => lower(v).trim().replace(/^mailto:/, '').split('?')[0])
         .filter((v) => v.includes('@') && !v.endsWith('@highway.com'))
     );
@@ -1772,10 +1702,12 @@
     const at = connDateOf(conn) || (list || []).filter((c) => connKind(c?.status) === 'connected').map(connDateOf).find(Boolean);
     if (at) result.connAt = at;
   }
-  // The connections answer is final: a connected carrier without a date gets '' so it is not asked again.
+  // The connections answer is final: a connected carrier without a date or a record gets '' so it is not asked again.
   function applyHwyConns(result, src) {
     applyHwyConn(result, src);
-    if (connKind(result.connStatus) === 'connected') result.connAt = result.connAt || '';
+    if (connKind(result.connStatus) !== 'connected') return;
+    result.connAt = result.connAt || '';
+    if (!connFirst(src)) result.invAt = result.invAt || '';
   }
   // "4/17/26" in local time, or ''.
   function connDateText(iso) {
@@ -1868,7 +1800,11 @@
   function applyHwyFacts(result, obj) {
     const alerts = pickAlerts(obj);
     if (alerts.count != null) Object.assign(result, { alerts: alerts.count, alertTypes: alerts.types });
-    result.emails = uniq((result.emails || []).concat(collectHwyEmails(obj)));
+    // The dispatch contact is the main email, so it goes first.
+    const ci = obj?.contact_information || {};
+    const isMain = (c) => lower(c?.is_type) === 'dispatch';
+    const main = collectHwyEmails({ contacts: [ci.dispatch_contact].concat([ci.contacts, obj?.contacts, ci.email_addresses, obj?.email_addresses].flatMap((l) => (Array.isArray(l) ? l.filter(isMain) : []))).filter(Boolean) });
+    result.emails = uniq(main.concat(result.emails || [], collectHwyEmails(obj)));
     applyHwyConn(result, obj);
     applyHwySafety(result, obj);
   }
@@ -1934,9 +1870,10 @@
     const val = (x) => (isObj(x) ? x.number || x.value : x);
     const plate = alnum([lcv.license_plate_number, lcv.plate_number, lcv.plate, v?.license_plate_number, v?.plate_number, isObj(lcv.license_plate) && lcv.license_plate].map(val).find(Boolean));
     const vin = alnum(v?.vin || v?.VIN);
+    const about = [v?.year, squash(v?.make)].filter(Boolean).join(' ').slice(0, 34);
     const type = lower(v?.is_type || v?.type || v?.vehicle_type);
     const kind = type.includes('trailer') ? 'trailer' : /power|^truck$|^tractor$/.test(type) ? 'truck' : 'other';
-    return plate || vin ? { plate, vin, kind } : null;
+    return plate || vin ? { plate, vin, kind, about } : null;
   }
   function loadHwyVehicles(mc, id, result) {
     if (!id || !result || Array.isArray(result.vehicles) || result.vehiclesFailed) return Promise.resolve(result);
@@ -1946,8 +1883,10 @@
         const data = await gmGet(HWY_API + 'carriers/' + enc(id) + '/vehicles?page=' + page + '&per_page=100', mc);
         const list = firstList(data, ['vehicles', 'carrier_vehicles', 'results', 'data', 'items']) || [];
         all.push(...list.map(slimVehicle).filter(Boolean));
-        if (list.length < 50) break;
+        if (list.length < 50) return all;
       }
+      // A very big fleet: a miss is then not proof.
+      result.vehiclesCut = true;
       return all;
     };
     return (hwyVehiclesInflight[mc] =
@@ -1961,6 +1900,7 @@
           (err) => {
             if (err.sure) setSession('hwy', false);
             result.vehiclesFailed = true;
+            notifyMc(mc);
           }
         )
         .then(() => {
@@ -2157,11 +2097,21 @@
     const n = fg.dbCount;
     return 'Carrier411: ' + (n && fg.count > n ? n + ' of ' + fg.count + ' FreightGuard reports are' : n > 1 ? n + ' FreightGuard reports' : 'FreightGuard report') + ' for double brokering';
   }
-  function fgTipText(fg) {
-    const dates = (fg.dates || []).map(compactFgDate);
-    const head = dates.length && fg.count <= dates.length ? 'FreightGuard ' + dates.join(', ') : plural(fg.count || 1, 'FreightGuard report') + (dates.length ? ', newest ' + dates[0] : '');
+  // The newest three reports, then the reasons. A click on the pill opens the rest on Carrier411.
+  function fgTip(fg) {
+    const dates = (fg.dates?.length ? fg.dates : [fg.date]).filter(Boolean).slice(0, 3);
+    const total = Math.max(fg.count || 1, dates.length);
+    const ago = (d) => {
+      const m = Math.floor(monthsSinceDate(parseAuthDate(d)) ?? -1);
+      return m < 0 ? '' : m < 1 ? 'this month' : m < 12 ? plural(m, 'month') + ' ago' : plural(Math.floor(m / 12), 'year') + ' ago';
+    };
+    const lines = [{ text: total > 1 ? total + ' FreightGuard Reports' : 'FreightGuard Report', cls: 'ss-tip-fail' }];
+    dates.forEach((d, i) => lines.push({ text: compactFgDate(d), cls: i ? '' : 'ss-tip-main', note: ago(d), tag: i || total < 2 ? '' : 'Latest' }));
     const reasons = fg.reasons || [];
-    return [head, ...reasons.slice(0, 8), reasons.length > 8 && '+' + (reasons.length - 8) + ' more'].filter(Boolean).join('\n');
+    if (reasons.length) lines.push({ text: total > 1 ? 'Reasons in all reports' : 'Reasons', cls: 'ss-tip-small' }, ...reasons.slice(0, 6).map((r) => ({ text: r })));
+    if (reasons.length > 6) lines.push({ text: '+' + (reasons.length - 6) + ' more' });
+    lines.push({ text: total > dates.length ? 'Click to see all ' + total + ' on Carrier411' : 'Click to open Carrier411', cls: 'ss-tip-foot' });
+    return { plain: lines.map((l) => [l.text, l.note, l.tag].filter(Boolean).join(' ')).join('\n'), lines };
   }
   // ---- Authority: "COMMON MAINTAINED: 6 YEARS 2 MONTHS", active since, DOT start, renames
   function c411MaintMonths(text) {
@@ -2286,7 +2236,8 @@
   function c411ContactDiff(snaps) {
     const out = { nameChange: null, addrChanges: 0, phoneChanges: 0, firstRecord: snaps[0]?.date || '', lastChange: '' };
     const changed = [];
-    const same = (a, b) => lower(squash(a)) === lower(squash(b));
+    // Commas and periods do not count.
+    const same = (a, b) => alnum(a) === alnum(b);
     snaps.slice(1).forEach((cur, i) => {
       const prev = snaps[i];
       if (prev.name && cur.name && !same(prev.name, cur.name)) {
@@ -2329,7 +2280,7 @@
     html = String(html || '');
     const plain = stripHtml(html);
     const password = /type=["']password["']/i.test(html);
-    const outText = password || /unauthorized=1/i.test(html) || /please log in/i.test(plain);
+    const outText = password || /unauthorized=1/i.test(html) || /please (?:log in|enter your username)/i.test(plain);
     if (html.startsWith(C411_LOGGED_OUT_MARK) || (outText && !/USDOT\s+\d+/i.test(plain))) return { ok: false, login: true, hasFg: false };
 
     const tables = c411Tables(html);
@@ -2362,7 +2313,8 @@
       dot: grab(plain, /USDOT\s+(\d+)/i)
     };
   }
-  const isC411Challenge = (html) => isChallenge(String(html || ''));
+  // A login form or a member page can also load Cloudflare code; only the check page itself counts.
+  const isC411Challenge = (html) => isChallenge(String(html || '')) && !/type=["']password["']/i.test(html) && !c411LooksSignedIn(html);
   const c411LooksSignedIn = (html) => /USDOT\s+\d+|sign out|log out|my carriers/i.test(html);
 
   // ==== Carrier411: saved results ====
@@ -2407,29 +2359,18 @@
   function gmGetHtml(url) {
     return new Promise((resolve, reject) => {
       const fail = (msg) => () => reject(new Error(msg));
-      GM_xmlhttpRequest({
-        method: 'GET',
-        url,
-        anonymous: false,
-        timeout: 15000,
-        // cf_clearance is stored only for the carrier411.com site partition. Without this Cloudflare returns 403.
-        cookiePartition: { topLevelSite: 'https://carrier411.com' },
-        headers: { Accept: 'text/html' },
-        onload(res) {
-          const html = String(res.responseText || '');
-          const at = String(res.finalUrl || '');
-          // Signed-out members get bounced off /manager/ pages to the public site.
-          const bounced = /carrier411\.com/i.test(at) && !/\/manager\//i.test(at) && !/USDOT\s+\d+/i.test(html);
-          const out = !isC411Challenge(html) && (/unauthorized=1|login|signin|sign_in/i.test(at) || bounced || res.status === 401);
-          if (out) return resolve(C411_LOGGED_OUT_MARK + html);
-          const ok = res.status >= 200 && res.status < 300;
-          if (ok || (res.status !== 429 && !isC411Challenge(html) && parseC411Page(html).login)) return resolve(html);
-          fail(res.status === 429 ? '429' : 'HTTP ' + res.status)();
-        },
-        onerror: fail('network'),
-        ontimeout: fail('timeout'),
-        onabort: fail('abort')
-      });
+      const onload = (res) => {
+        const html = String(res.responseText || '');
+        const at = String(res.finalUrl || '');
+        // Signed-out members get bounced off /manager/ pages to the public site.
+        const bounced = /carrier411\.com/i.test(at) && !/\/manager\//i.test(at) && !/USDOT\s+\d+/i.test(html);
+        const out = !isC411Challenge(html) && (/unauthorized=1|login|signin|sign_in/i.test(at) || bounced || res.status === 401);
+        if (out) return resolve(C411_LOGGED_OUT_MARK + html);
+        if (httpOk(res) || (res.status !== 429 && !isC411Challenge(html) && parseC411Page(html).login)) return resolve(html);
+        fail(res.status === 429 ? '429' : 'HTTP ' + res.status)();
+      };
+      // cf_clearance is stored only for the carrier411.com site partition. Without this Cloudflare returns 403.
+      request(url, 'text/html', 15000, fail, onload, { cookiePartition: { topLevelSite: 'https://carrier411.com' } });
     });
   }
   // Shared by all tabs. A Cloudflare "Just a moment" (HTTP 403) or a 429 pauses Carrier411 lookups everywhere:
@@ -2448,11 +2389,12 @@
     saveObj(C411_BACKOFF_KEY, { until: now + Math.min(30000 * 2 ** (n - 1), 300000), n, at: now });
   }
   function c411Answered() {
-    setSession('c411', true);
     const o = c411Block();
-    if (!o.until && !o.n) return;
-    saveObj(C411_BACKOFF_KEY, { until: 0, n: 0, at: Date.now() });
-    setTimeout(refreshOpenC411AfterLogin, 0);
+    const held = !!(o.until || o.n);
+    // First the pause, then the session: other tabs look carriers up again as soon as they hear of the session.
+    if (held) saveObj(C411_BACKOFF_KEY, { until: 0, n: 0, at: Date.now() });
+    setSession('c411', true);
+    if (held) setTimeout(refreshOpenC411AfterLogin, 0);
   }
   let c411BackoffTimer = 0;
   function retryAfterC411Backoff(delay) {
@@ -2513,6 +2455,7 @@
     }
     if (data.login) setSession('c411', false);
     else if (data.ok) c411Answered();
+    else if (data.challenge || data.slow) noteC411Blocked();
     // At most 5 seconds: the chips never wait longer for these pages. If one fails they show without it, and the next look after 5 minutes tries again.
     const extra = (job) => Promise.race([job, sleep(5000).then(() => Promise.reject())]).catch(() => void (data.retryAt = Date.now() + 300000));
     if (needsComments(data)) data.dbNote = (await extra(readBrokerComments(html))) || '';
@@ -2559,7 +2502,7 @@
         focused = true;
         await sleep(250 + Math.random() * 100);
       } else {
-        const out = await c411Queue(() => fetchC411Claimed(mc, takeOver));
+        const out = await c411Queue(() => (c411BackedOff() ? c411Fail({ challenge: true }) : fetchC411Claimed(mc, takeOver)));
         if (out) return out;
         takeOver = false;
       }
@@ -2585,10 +2528,8 @@
         delete c411Inflight[mc];
         if (out.login) return out;
         if (!out.error) delete failAt['c' + mc];
-        else if (out.challenge || out.slow) {
-          noteC411Blocked();
-          retryAfterC411Backoff();
-        } else noteFail('c' + mc, 300000);
+        else if (out.challenge || out.slow) retryAfterC411Backoff();
+        else noteFail('c' + mc, 300000);
         return out;
       }));
   }
@@ -2620,6 +2561,7 @@
       };
       const hit = getC411Cached(mc);
       if (hit) return show(hit);
+      if (c411Cooling()) return;
       if (mcStore[mc]) {
         mcStore[mc].fg = null;
         notifyMc(mc);
@@ -2655,9 +2597,15 @@
       if (isC411Challenge(html)) return;
       const live = parseC411Page(html);
       if (live.login) return setSession('c411', false);
-      if (c411LooksSignedIn(html)) setSession('c411', true);
+      if (!c411LooksSignedIn(html)) return;
       const m = location.search.match(/docket=MC0*(\d+)/i);
-      if (m) setC411Cached(m[1], live);
+      if (m) {
+        setC411Cached(m[1], live);
+        persistCaches();
+      }
+      // A page that opened after the pause began shows that Carrier411 answers again. An older open tab does not.
+      if (performance.timeOrigin > (c411Block().at || 0)) c411Answered();
+      else setSession('c411', true);
     };
     readPageNow();
     window.addEventListener('pageshow', readPageNow);
@@ -2689,16 +2637,17 @@
     },
     [C411_BACKOFF_KEY](oldV, newV, remote) {
       const [was, now] = [parseObj(oldV), parseObj(newV)];
+      if (inGmail() && !document.hidden) schedulePaintBar();
       if (remote !== false && was && (was.until || was.n) && now && !now.until && !now.n && session.c411 !== false) refreshOpenC411AfterLogin();
     },
     [ORG_MC_KEY](oldV, newV) {
       ignoreListMem = null;
       const [was, now] = [parseMcList(oldV), parseMcList(newV)];
       if (now.length) closeCalloutIf(true);
-      syncMcBadge();
+      syncNotice();
       now.forEach(dropOrgMcWraps);
       if (was.some((mc) => !now.includes(mc))) rescanAfterIgnoreChange();
-      refreshIgnoreListUi();
+      renderIgnoreList();
     },
     ss_org_mc_snooze: () => closeCalloutIf(true),
     [SETTINGS_KEY]() {
@@ -2724,16 +2673,12 @@
   function placeNear(box, anchor, gap) {
     const r = anchor.getBoundingClientRect();
     const [w, h] = [box.offsetWidth, box.offsetHeight];
-    const below = r.bottom + gap + h <= window.innerHeight - 8;
+    // Under the whole toolbar bar, so the tip never covers its second line.
+    const bottom = Math.max(r.bottom, anchor.closest('.ss-top .ss-intel-card')?.getBoundingClientRect().bottom || 0);
+    const below = bottom + gap + h <= window.innerHeight - 8;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
     box.style.left = Math.round(left) + 'px';
-    box.style.top = Math.round(below ? r.bottom + gap : Math.max(8, r.top - h - gap)) + 'px';
-    return { below, caret: Math.min(Math.max(r.left + r.width / 2 - left - 6, 12), w - 20) };
-  }
-  // First line bold, the rest under it.
-  function tipBody(text) {
-    const [head, ...rest] = String(text).split('\n');
-    return rest.length ? [el('div', 'ss-tip-head', head), el('div', '', rest.join('\n'))] : [head];
+    box.style.top = Math.round(below ? bottom + gap : Math.max(8, r.top - h - gap)) + 'px';
   }
   const isHovered = (n) => !!n && n.isConnected && !!quiet(() => n.matches(':hover'));
   let fastTipEl = null;
@@ -2742,7 +2687,17 @@
     if (fastTipEl) fastTipEl.remove();
     fastTipEl = fastTipAnchor = null;
   }
-  // text: a string, or { plain, lines: [{ text, hi }] }
+  // One line of a tip: { text, cls, logo, note, tag }, or { pairs: [[bold label, text]] }
+  function tipLine(l, i) {
+    const row = el('div', (i ? '' : 'ss-tip-head ') + (l.cls || ''));
+    if (l.logo) row.append(logoImg(l.logo));
+    row.append(l.text || '');
+    l.pairs?.forEach(([label, rest], n) => row.append(n ? ' \u00b7 ' : '', el('b', '', label), rest));
+    if (l.note) row.append(el('span', 'ss-tip-note', l.note));
+    if (l.tag) row.append(el('span', 'ss-tip-tag', l.tag));
+    return row;
+  }
+  // text: a string, or { plain, lines: [see tipLine] }
   function showFastTip(anchor, text) {
     const plain = String((isObj(text) ? text.plain : text) || '');
     if (!anchor || !plain || (fastTipAnchor === anchor && fastTipEl?.getAttribute('data-ss-tip') === plain)) return;
@@ -2751,8 +2706,8 @@
     if (!anchor.isConnected || !r.width || !r.height) return;
     fastTipAnchor = anchor;
     fastTipEl = el('div', 'ss-fast-tip', null, { 'data-ss-tip': plain });
-    if (text.lines) fastTipEl.append(...text.lines.map((l, i) => el('div', (i ? '' : 'ss-tip-head') + (l.hi ? ' ss-tip-hwy' : ''), l.text)));
-    else fastTipEl.append(...tipBody(plain));
+    const lines = text.lines || plain.split('\n').map((t) => ({ text: t }));
+    fastTipEl.append(...(text.lines || lines[1] ? lines.map(tipLine) : [plain]));
     inPage(fastTipEl);
     placeNear(fastTipEl, anchor, 4);
   }
@@ -2772,31 +2727,7 @@
     showFastTip(anchor, 'Copied');
     setTimeout(() => (restoreTip && isHovered(anchor) ? showFastTip(anchor, restoreTip) : hideFastTip()), 1400);
   }
-  // The light panel under Connected / Not connected / DNU.
-  let connTipEl = null;
-  let connTipAnchor = null;
-  function hideConnTip() {
-    connTipAnchor = null;
-    if (connTipEl) connTipEl.style.display = 'none';
-  }
-  function bindConnTip(pill, text, wrap) {
-    pill.addEventListener('mouseenter', () => {
-      inPage((connTipEl = connTipEl || el('div', '', null, { 'data-ss-panel': '1' })));
-      connTipAnchor = pill;
-      connTipEl.className = 'ss-conn-tip' + (wrap ? ' ss-conn-tip-wrap' : '');
-      connTipEl.replaceChildren(...tipBody(typeof text === 'function' ? text() : text));
-      connTipEl.style.display = 'block';
-      placeNear(connTipEl, pill, 4);
-    });
-    pill.addEventListener('mouseleave', hideConnTip);
-    return pill;
-  }
-  // The authority card under "Active 3y 4m".
-  let authAgeCard = null;
-  function hideAuthAgeCard() {
-    if (authAgeCard) authAgeCard.remove();
-    authAgeCard = null;
-  }
+  // ---- The authority behind "Active 3y 4m"
   const fgAgeMonths = (fg) => (isNum(fg.effectiveMonths) ? fg.effectiveMonths : fg.authMonths);
   const authRedYears = () => (loadThresh().authAgeYears >= 0 ? loadThresh().authAgeYears : 1);
   const isYoungAuth = (fg) => isNum(fgAgeMonths(fg)) && Number(fgAgeMonths(fg)) < authRedYears() * 12;
@@ -2825,17 +2756,13 @@
   }
   const authHash = (fg) => (fg.authority !== 'inactive' && !fg.revoking && (majorChange(fg) || fg.nameChange || fg.addrChanges || fg.phoneChanges) ? '#contactchangealert' : '#authority');
   const plural = (n, word, many) => n + ' ' + word + (Number(n) === 1 ? '' : many || 's');
-  function showAuthAgeCard(anchor, fg) {
-    hideFastTip();
-    hideAuthAgeCard();
-    const card = (authAgeCard = el('div', 'ss-auth-card'));
-    const line = (...pairs) => {
-      const row = el('div', 'ss-auth-line');
-      pairs.filter((p) => p[1]).forEach(([label, rest], i) => row.append(i ? ' \u00b7 ' : '', el('b', '', label), rest));
-      if (row.textContent) card.append(row);
-    };
+  function authTip(fg) {
     const [color, , why] = authState(fg);
-    card.append(el('div', 'ss-auth-head ss-auth-' + color, (color === 'pass' ? '\u2713 ' : '\u26a0 ') + why));
+    const lines = [{ text: (color === 'pass' ? '\u2713 ' : '\u26a0 ') + why, cls: 'ss-tip-' + (color === 'basic-mid' ? 'warn' : color) }];
+    const line = (...pairs) => {
+      const known = pairs.filter((p) => p[1]);
+      if (known.length) lines.push({ pairs: known });
+    };
     const ch = fg.nameChange;
     line(['Renamed ', ch?.date && authDateShort(ch.date) + ': ' + ch.fromName + ' \u2192 ' + ch.toName]);
     const age = authAgeShort(fg.authMonths);
@@ -2846,36 +2773,19 @@
     line(['MC on record since: ', !h.since && monthsSinceDate(parseAuthDate(fg.firstRecord)) - fg.authMonths >= 12 && authDateShort(fg.firstRecord)]);
     const [ac, pc] = [fg.addrChanges || 0, fg.phoneChanges || 0];
     line(['Authority history: ', ac + pc > 0 && plural(ac, 'address change') + ', ' + plural(pc, 'phone change')]);
-    const caret = el('span', 'ss-auth-caret');
-    card.append(caret);
-    inPage(card);
-    const at = placeNear(card, anchor, 10);
-    card.classList.add(at.below ? 'ss-auth-below' : 'ss-auth-above');
-    caret.style.left = Math.round(at.caret) + 'px';
+    return { plain: why, lines };
   }
-  document.addEventListener(
-    'scroll',
-    () => {
-      hideConnTip();
-      hideAuthAgeCard();
-      if (!isHovered(fastTipAnchor)) hideFastTip();
-    },
-    true
-  );
+  document.addEventListener('scroll', () => isHovered(fastTipAnchor) || hideFastTip(), true);
   // A repaint can remove the hovered pill without a mouseleave.
-  document.addEventListener('mouseover', () => connTipAnchor && !connTipAnchor.isConnected && hideConnTip(), true);
+  document.addEventListener('mouseover', () => fastTipAnchor && !fastTipAnchor.isConnected && hideFastTip(), true);
 
   // ==== Pills ====
-  const SHORT_LABELS = { [DB_REPORT]: '\ud83e\udd21 DB report', 'Double broker risk': 'DB risk', 'Domain Mismatch': 'Mismatch', 'Not connected': 'Not conn.', 'No carrier email': 'No email', Connected: 'Conn.' };
-  const shortPillLabel = (text) => SHORT_LABELS[text] || text.replace(/^(\d+|\?) units?$/, '$1u');
   function addPill(parent, cls, text, title) {
     const p = el('span', 'hwy-mc-pill ' + cls, text);
-    if (shortPillLabel(text) !== text) p.setAttribute('data-ss-short', shortPillLabel(text));
     if (title) bindHoverTip(p, title);
     parent.append(p);
     return p;
   }
-  const markImg = (ok) => el('img', ok ? 'hwy-check' : 'hwy-x', null, { src: ok ? HWY_CHECK : HWY_X, alt: '', width: 13, height: 13, draggable: 'false' });
 
   // ---- Plates and VINs in the email, checked against the carrier's Highway equipment list
   const wordSet = (s) => new Set(s.split(' '));
@@ -2898,12 +2808,12 @@
   }
   // cue: the word "plate" or "tag" is right next to it.
   function looksLikePlateToken(p, cue) {
-    if (p.length < (cue ? 5 : 6) || p.length > 8 || PLATE_STOP.has(p) || badSuffix(p)) return false;
+    if (p.length < (cue ? 5 : 6) || p.length > 8 || PLATE_STOP.has(p) || (!cue && badSuffix(p))) return false;
     if (/^(MC|DOT|US|USDOT)[0-9]+$|^[0-9]{2,3}X[0-9]{2,3}$|^X[0-9]+$|^[0-9]+X$/.test(p)) return false;
     const prefix = p.match(/^[A-Z]+/)?.[0] || '';
     const nums = p.replace(/[^0-9]/g, '').length;
     if (prefix && PLATE_STOP.has(prefix) && nums === p.length - prefix.length) return false;
-    if (!cue && USPS_ST[prefix] && p.length === 7 && nums === 5) return false;
+    if (!cue && USPS_ST.has(prefix) && p.length === 7 && nums === 5) return false;
     return nums === p.length ? !!cue : nums >= 2;
   }
   function plateKindFromLeft(left) {
@@ -2912,51 +2822,123 @@
     const truck = last(/\b(?:TRUCKS?|TRACTORS?|POWER\s*UNITS?)\b/g);
     return trailer === truck ? 'unlabeled' : trailer > truck ? 'trailer' : 'truck';
   }
-  function findEquipMentions(text) {
+  // The check digit of a North American VIN.
+  function vinChecks(vin) {
+    const at = '0123456789.ABCDEFGH..JKLMN.P.R..STUVWXYZ';
+    const sum = [...vin].reduce((n, c, i) => n + (at.indexOf(c) % 10) * [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2][i], 0) % 11;
+    return vin[8] === (sum === 10 ? 'X' : String(sum));
+  }
+  const PLATE_CUE = /\b(?:LICENSE\s*PLATES?|LIC(?:ENSE)?\s*PLATES?|PLATES?|PLTS?|TAGS?|L\/P|LP)\b(?:\s*(?:#|NO\.?|NUM(?:BER)?)?)?:?/g;
+  const EQUIP_HINT = /\b(?:VIN|PLATES?|PLTS?|TAGS?)\b|\b(?=[A-Z]*[0-9])[A-HJ-NPR-Z0-9]{17}\b|\b(?:TRUCKS?|TRACTORS?|TRAILERS?|TRL)\b.{0,24}?\b(?=[A-Z]*[0-9])[A-Z0-9-]{5,8}\b/;
+  // What the email mentions. vehicles: the carrier's Highway list, so plates of any format on it are found by themselves.
+  function findEquipMentions(text, vehicles) {
     const upper = squash(text).toUpperCase();
-    const found = { truck: [], trailer: [], unlabeled: [], vins: [] };
+    const found = { truck: [], trailer: [], unlabeled: [], vins: [], tails: [], hint: EQUIP_HINT.test(upper) };
     const used = new Set();
+    const isUsed = (at, len) => {
+      for (let k = at; k < at + len; k++) if (used.has(k)) return true;
+      return false;
+    };
     const use = (at, len) => {
       for (let k = at; k < at + len; k++) used.add(k);
     };
     for (const m of upper.matchAll(/\b([A-HJ-NPR-Z0-9]{17})\b/g)) {
-      if (!/[A-Z]/.test(m[1]) || !/[0-9]/.test(m[1])) continue;
-      found.vins.push(m[1]);
+      if (!/[A-Z]/.test(m[1]) || !/[0-9]{4}$/.test(m[1])) continue;
+      if (!vinChecks(m[1]) && !/\bVIN\b/.test(upper.slice(Math.max(0, m.index - 40), m.index)) && !vehicles?.some((v) => v.vin === m[1])) continue;
       use(m.index, 17);
+      // "Trailer VIN" of a trailer that is not on the list says nothing about the truck.
+      if (/\bTRAILER\W{0,3}S?\s*VIN\b\W*(?:IS|NO|NUMBER)?\W*$/.test(upper.slice(Math.max(0, m.index - 30), m.index))) continue;
+      found.vins.push(m[1]);
+    }
+    // "VIN last 6: 123456"
+    for (const m of upper.matchAll(/\bVIN\b[^A-Z0-9]{0,4}(?:(?:LAST|#|NO\.?|NUMBER|ENDS?|ENDING|IN|IS|DIGITS|OF)[^A-Z0-9]{0,3}|[4-8](?![A-Z0-9])[^A-Z0-9]{0,3}){0,5}([A-HJ-NPR-Z0-9]{6,8})\b/g)) {
+      const at = m.index + m[0].length - m[1].length;
+      if (!/[0-9]{4}$/.test(m[1]) || isUsed(at, m[1].length)) continue;
+      found.tails.push(m[1]);
+      use(at, m[1].length);
+    }
+    const onList = new Map((vehicles || []).filter((v) => v.plate.length >= 5 && v.plate.replace(/[^0-9]/g, '').length >= 2).map((v) => [v.plate, v.kind === 'trailer' ? 'trailer' : 'truck']));
+    if (onList.size) {
+      const words = [...upper.matchAll(/[A-Z0-9]+/g)];
+      // A plate can be written "XP 12345" or "4ZZ-1234".
+      words.forEach((w, i) => {
+        let joined = '';
+        for (let k = i; k < Math.min(i + 3, words.length); k++) {
+          if (k > i && !/^[ .-]{1,2}$/.test(upper.slice(words[k - 1].index + words[k - 1][0].length, words[k].index))) break;
+          joined += words[k][0];
+          const len = words[k].index + words[k][0].length - w.index;
+          if (!onList.has(joined) || isUsed(w.index, len)) continue;
+          found[onList.get(joined)].push(joined);
+          use(w.index, len);
+          break;
+        }
+      });
     }
     const plate = (raw, at, cue) => {
+      // "ME 1234567", "123456 TX": the state is not part of the plate.
+      const st = cue && raw.match(/^(?:([A-Z]{2})[- ])?([A-Z0-9]+?)(?:[- ]([A-Z]{2}))?$/);
+      if (st?.[1] && USPS_ST.has(st[1])) [raw, at] = [raw.slice(3), at + 3];
+      if (st?.[3] && USPS_ST.has(st[3])) raw = raw.slice(0, -3);
       const p = alnum(raw);
-      if (used.has(at) || !looksLikePlateToken(p, cue) || plateLooksLikeMeasure(upper, at, at + raw.length)) return;
+      if (isUsed(at, raw.length) || !looksLikePlateToken(p, cue) || plateLooksLikeMeasure(upper, at, at + raw.length)) return;
       use(at, raw.length);
       found[plateKindFromLeft(upper.slice(Math.max(0, at - 36), at))].push(p);
     };
-    const near = /\b([0-9]{1,3}[A-Z]{2,4}[0-9]{1,4}|[A-Z]{1,3}[\- ]?[0-9]{3,6}[A-Z]{0,2}|[A-Z]{3,4}[0-9]{2,4}|[0-9]{3,6}[\- ]?[A-Z]{1,3}|[0-9]{5,8})\b/g;
-    for (const cue of upper.matchAll(/\b(?:LICENSE\s*PLATES?|LIC(?:ENSE)?\s*PLATES?|PLATES?|PLTS?|TAGS?|L\/P|\bLP\b)(?:\s*(?:#|NO\.?|NUM(?:BER)?)?)?:?/g)) {
+    const near = /\b((?=[A-Z]*[0-9][A-Z]*[0-9])[A-Z0-9]{5,8}|[A-Z]{1,3}[\- ]?[0-9]{3,6}[A-Z]{0,2}|[0-9]{3,6}[\- ][A-Z]{1,3})\b/g;
+    for (const cue of upper.matchAll(PLATE_CUE)) {
       const from = Math.max(0, cue.index - 14);
-      for (const m of upper.slice(from, cue.index + cue[0].length + 24).matchAll(near)) plate(m[0], from + m.index, true);
+      for (const m of upper.slice(from, cue.index + cue[0].length + 24).matchAll(near)) {
+        // In front of the word it has to be right next to it: "XP12345 plate", not "PO 1234567 tag along".
+        if (from + m.index > cue.index || (cue.index - from - m.index - m[0].length <= 1 && !/^\s*ALONG/.test(upper.slice(cue.index + cue[0].length)))) plate(m[0], from + m.index, true);
+      }
     }
     for (const m of upper.matchAll(/\b([0-9]{1,3}[A-Z]{3}[0-9]{1,3}|[A-Z]{1,3}[-\s]?[0-9]{4,6}[A-Z]{0,2}|[0-9]{4,6}[-\s]?[A-Z]{1,3})\b/g)) plate(m[0], m.index, false);
-    Object.keys(found).forEach((k) => (found[k] = uniq(found[k])));
+    Object.keys(found).forEach((k) => k !== 'hint' && (found[k] = uniq(found[k])));
     return found;
   }
-  // { truckPlate, trailerPlate, truckVin }: pills for what the email mentions.
-  function planEquipPills(msg, mc, hwy) {
-    if (!extrasOn('hwy', ['truckPlate', 'trailerPlate', 'truckVin'])) return {};
-    const found = findEquipMentions(unquotedMessageText(messageBodyBox(msg)));
-    const plates = found.truck.length + found.trailer.length + found.unlabeled.length;
-    if ((plates && extrasOn('hwy', ['truckPlate', 'trailerPlate'])) || (found.vins.length && extrasOn('hwy', ['truckVin']))) loadHwyVehicles(mc, hwy.id, hwy);
-    if (!Array.isArray(hwy.vehicles)) return {};
-    const list = (test, key) => hwy.vehicles.filter((v) => v?.[key] && test(v.kind === 'trailer')).map((v) => v[key]);
-    const [trucks, trailers, vins] = [list((t) => !t, 'plate'), list((t) => t, 'plate'), list((t) => !t, 'vin')];
-    const spec = (text, vals, have) => {
-      if (!vals.length) return null;
-      const ok = vals.some((v) => have.includes(v));
-      return { text, vals, ok, cls: ok ? 'hwy-mc-pass' : 'hwy-mc-fail', title: (ok ? 'On' : 'Not on') + " this carrier's Highway equipment list." };
+  const equipOn = () => extrasOn('hwy', ['truckPlate', 'trailerPlate', 'truckVin']);
+  // The email to read: a carrier often sends the VIN in a later reply that has no MC in it. So with one carrier in the
+  // chain, take the newest open email from outside that has a VIN or a plate.
+  function equipMessage(msg) {
+    const root = topMode() && msg && openThreadRoot();
+    if (!root || !root.contains(msg) || uniq(threadMcs()).length > 1) return msg;
+    const has = (m) => {
+      const f = findEquipMentions(unquotedMessageText(messageBodyBox(m)), mcStore[threadMcs()[0]]?.hwy?.vehicles);
+      return f.vins.length + f.tails.length + f.truck.length + f.trailer.length > 0;
     };
+    const open = threadMessages(root).filter((m) => isExpandedMsg(m) && !isSelfOrCoworkerAddr(messageFromAddr(m))).slice(-8).reverse();
+    return open.find(has) || msg;
+  }
+  // { truckPlate, trailerPlate, truckVin }: pills for what the email mentions.
+  function planEquipPills(cardMsg, mc, hwy) {
+    if (!equipOn()) return {};
+    const msg = equipMessage(cardMsg);
+    const listed = Array.isArray(hwy.vehicles);
+    const found = findEquipMentions(unquotedMessageText(messageBodyBox(msg)), hwy.vehicles);
+    if (found.hint) loadHwyVehicles(mc, hwy.id, hwy);
+    if (!listed && !hwy.vehiclesFailed) return {};
+    const all = hwy.vehicles || [];
+    const trailers = all.filter((v) => v.kind === 'trailer');
+    const trucks = all.filter((v) => v.kind !== 'trailer');
+    // same(value, vehicle): is it this one. sure: a miss really means it is not on Highway.
+    const spec = (text, what, vals, have, same, sure) => {
+      if (!vals.length) return null;
+      const hits = vals.map((v) => have.find((x) => same(v, x)));
+      const missing = vals.filter((v, i) => !hits[i]);
+      const look = !missing.length ? 'pass' : sure && listed && !hwy.vehiclesCut ? 'fail' : 'warn';
+      const status = { pass: "\u2713 On this carrier's Highway list", fail: "\u2715 Not on this carrier's Highway list", warn: hwy.vehiclesFailed ? '\u26a0 Highway did not answer' : "\u26a0 Can't verify. Highway has no full list of " + what + '.' }[look];
+      const lines = [{ text: status, cls: 'ss-tip-' + look }].concat(vals.map((v, i) => ({ text: v, note: (hits[i] ? '\u2713 ' + (hits[i].about || '') : missing.length < vals.length ? '\u2715' : '').trim() })));
+      return { text: text + { pass: ' \u2713', fail: ' \u2715', warn: ' ?' }[look], vals, msg, ok: look === 'pass', cls: 'hwy-mc-' + (look === 'warn' ? 'unmatch' : look), title: { plain: lines.map((l) => [l.text, l.note].filter(Boolean).join(' ')).join('\n'), lines } };
+    };
+    const samePlate = (p, v) => v.plate === p;
+    const sameVin = (p, v) => v.vin === p || (p.length < 17 && v.vin.endsWith(p));
+    // A trailer's VIN says nothing about the truck.
+    const truckVins = found.vins.concat(found.tails).filter((p) => !trailers.some((v) => sameVin(p, v)));
+    const plates = (list) => list.length > 0 && list.every((v) => v.plate);
     return {
-      truckPlate: spec('Truck plate', found.truck.concat(found.unlabeled.filter((p) => trucks.includes(p))), trucks),
-      trailerPlate: spec('Trailer plate', found.trailer.concat(found.unlabeled.filter((p) => !trucks.includes(p) && trailers.includes(p))), trailers),
-      truckVin: spec('Truck VIN', found.vins, vins)
+      truckPlate: spec('Truck Plate', 'truck plates', found.truck, trucks, samePlate, plates(trucks)),
+      trailerPlate: spec('Trailer Plate', 'trailer plates', found.trailer, trailers, samePlate, plates(trailers)),
+      truckVin: spec('Truck VIN', 'truck VINs', truckVins, trucks, sameVin, trucks.length > 0)
     };
   }
 
@@ -3008,38 +2990,13 @@
     });
   }
 
-  // ---- "Why Partial" list
-  let partialPopEl = null;
-  function closePartialPop() {
-    if (partialPopEl) partialPopEl.remove();
-    partialPopEl = null;
-  }
-  function togglePartialPop(anchor, mc, reasons) {
-    const same = partialPopEl?._ssAnchor === anchor;
-    closePartialPop();
-    if (same) return;
-    hideFastTip();
-    const pop = (partialPopEl = el('div', 'ss-partial-pop'));
-    pop._ssAnchor = anchor;
-    const ul = el('ul');
-    ul.append(...reasons.map((r) => el('li', '', r)));
-    pop.append(el('b', '', 'Why Partial (Highway rules)'), ul, el('a', '', 'Open on Highway \u2197', { href: hwyPageUrl(mc), target: '_blank', rel: 'noopener noreferrer' }));
-    const r = anchor.getBoundingClientRect();
-    pop.style.left = Math.max(4, Math.min(window.innerWidth - 270, r.left + window.scrollX)) + 'px';
-    pop.style.top = r.bottom + window.scrollY + 4 + 'px';
-    inPage(pop);
-  }
-  document.addEventListener('mousedown', (ev) => partialPopEl && !ev.target.closest?.('.ss-partial-pop') && ev.target !== partialPopEl._ssAnchor && closePartialPop(), true);
-  document.addEventListener('keydown', (ev) => ev.key === 'Escape' && closePartialPop(), true);
-
-  // ---- Highway pills, one entry per setting. x = { hit, hwy, from, msg, mc, sumSender, equip }
+  // ---- Highway pills, one entry per setting. x = { hit, hwy, from, msg, mc, equip }
   const plainPill = (hit, p) => p && addPill(hit, p.cls, p.text, p.title);
   function equipPill(x, spec) {
     if (!spec) return;
     const p = plainPill(x.hit, spec);
-    p.append(markImg(spec.ok));
     bindHighlight(p, () => {
-      eqHiState = { msg: x.msg, vals: spec.vals, fail: !spec.ok };
+      eqHiState = { msg: spec.msg, vals: spec.vals, fail: !spec.ok };
       paintEquipHi();
     });
   }
@@ -3049,19 +3006,41 @@
     if (!isNum(fg?.trucks)) return 'Power units on Highway';
     return 'Power units on Highway\nFMCSA: ' + plural(fg.trucks, 'truck') + (isNum(fg.inspections) ? ', ' + plural(fg.inspections, 'inspection') + ' in 2 years' : '');
   }
+  const envelopeIco = () =>
+    svg(19, { viewBox: '0 0 19 14', class: 'ss-mail-ico', 'aria-hidden': 'true', fill: '#fff', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linejoin': 'round' }, [
+      ['rect', { x: '1', y: '1', width: '17', height: '12', rx: '1.8' }],
+      ['path', { d: 'M1.8 2.4l7.7 5.8 7.7-5.8', fill: 'none' }]
+    ]);
+  // Pass and Fail are a small square with a check or an X. A partial pass says "P. Pass".
+  const VERDICT_MARKS = { Pass: 'M3 8.6l3.3 3.3L13 4.7', Fail: 'M4 4l8 8M12 4l-8 8' };
+  const verdictIco = (d) =>
+    svg(16, { viewBox: '0 0 16 16', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, [['path', { d }]]);
+  // The Highway rules that did not pass. Read on hover: they can arrive after the pill.
+  function partialTip(hwy) {
+    if (!hwy.partialWhy?.length) return hwy.assessment;
+    const lines = hwy.partialWhy.map((why) => {
+      const [, rule, rest] = why.match(/^(.+?: )?(.*)$/);
+      return { pairs: [['\u2022 ' + (rule || ''), rest]], cls: 'ss-tip-li' };
+    });
+    lines.unshift({ text: 'Why Partial (Highway rules)', cls: 'ss-tip-warn' });
+    return { plain: 'Why Partial\n' + hwy.partialWhy.join('\n'), lines };
+  }
   const HWY_PILLS = {
     assessment({ hit, hwy, mc }) {
       const label = hwy.assessment || 'No assessment';
-      const p = addPill(hit, pillClass(label) + ' ss-verdict', compactAssessment(label), label);
-      const fail = isHwyFailLabel(label);
-      if (!fail && !(/partial/i.test(label) && hwy.partialWhy?.length)) return;
-      p.firstChild.nodeValue += ' \u25be';
-      if (!fail) {
-        p.classList.add('ss-partial-click');
-        return onTap(p, () => togglePartialPop(p, mc, hwy.partialWhy));
+      const word = compactAssessment(label);
+      const mark = VERDICT_MARKS[word];
+      const p = addPill(hit, pillClass(label) + ' ss-verdict', mark ? '' : word, label);
+      if (mark) {
+        p.classList.add('ss-mark');
+        p.setAttribute('data-ss-word', word);
+        p.setAttribute('role', 'img');
+        p.setAttribute('aria-label', label);
+        p.append(verdictIco(mark));
       }
-      p.classList.add('ss-fail-mail');
-      p.append(mailIcoEl());
+      if (/partial/i.test(label)) bindHoverTip(p, () => partialTip(mcStore[mc]?.hwy?.partialWhy ? mcStore[mc].hwy : hwy));
+      if (!isHwyFailLabel(label)) return;
+      p.classList.add('ss-fail-reply');
       bindHoverTip(p, 'Reply: you do not pass Highway');
       onTap(p, openHwyFailDraft);
     },
@@ -3075,35 +3054,36 @@
     bipd: ({ hit, hwy }) => plainPill(hit, bipdPill(hwy.bipdAmt)),
     gl: ({ hit, hwy }) => plainPill(hit, glPill(hwy.glAmt)),
     connection({ hit, hwy, mc }) {
-      if (connKind(hwy.connStatus) !== 'connected') return bindConnTip(addPill(hit, 'hwy-mc-noconn', 'Not connected'), 'Not connected on Highway');
+      if (connKind(hwy.connStatus) !== 'connected') return addPill(hit, 'hwy-mc-noconn', 'Not Connected', 'Not connected on Highway');
       // Read on hover, so invite details that arrived after painting are shown.
       const tip = () => {
         const recs = [mcStore[mc]?.hwy, hwy, getCached(mc)];
         return connectedTip(recs.find((h) => connKind(h?.connStatus) === 'connected' && connLines(h).length) || hwy);
       };
-      bindConnTip(addPill(hit, 'hwy-mc-pass', 'Connected'), tip, true);
+      addPill(hit, 'hwy-mc-pass', 'Connected', tip);
     },
     dnu({ hit, hwy }) {
       if (!hwy.dnu && !isDnuStatus(hwy.connStatus)) return;
-      if (hwy.dnuNote || hwy.dnuBy) bindConnTip(addPill(hit, 'hwy-mc-dnu', 'DNU'), dnuTip(hwy), true);
-      else addPill(hit, 'hwy-mc-dnu', 'DNU', 'Highway Do Not Use is on');
+      addPill(hit, 'hwy-mc-dnu', 'DNU', hwy.dnuNote || hwy.dnuBy ? dnuTip(hwy) : 'Highway Do Not Use is on');
     },
-    domain({ hit, hwy, from, sumSender }) {
-      const d = domainBadgeFor(from, hwy);
-      const p = addPill(hit, d.cls, d.text, sumSender ? sumSenderTip(d.title, from) : d.title);
-      if (d.check || d.text === 'Domain Mismatch') p.append(markImg(d.check));
+    domain({ hit, hwy, from, msg }) {
+      // A number typed in the menu has no email to compare.
+      if (!from && msg === document.body) return;
+      const d = emailPillFor(from, hwy);
+      const p = addPill(hit, d.cls, d.text, d.title);
+      if (d.envelope) p.prepend(envelopeIco());
     },
     truckPlate: (x) => equipPill(x, x.equip.truckPlate),
     trailerPlate: (x) => equipPill(x, x.equip.trailerPlate),
     truckVin: (x) => equipPill(x, x.equip.truckVin)
   };
-  function paintHwyPills(hit, state, from, msg, mc, sumSender) {
+  function paintHwyPills(hit, state, from, msg, mc) {
     const hwy = state.hwy;
     const logo = logoImg(HWY_LOGO, 'Highway');
     hit.append(logo);
-    if (hwy?.login) return addPill(hit, 'hwy-mc-wait', 'Sign in', 'Sign in to Highway');
-    if (!hwy) return addPill(hit, 'hwy-mc-wait', 'Loading', 'Looking up Highway. Click the Highway icon to retry.');
-    const x = { hit, hwy, from, msg, mc, sumSender, equip: planEquipPills(msg, mc, hwy) };
+    if (hwy?.login) return addPill(hit, 'hwy-mc-wait ss-state', 'Sign In', 'Sign in to Highway');
+    if (!hwy) return addPill(hit, 'hwy-mc-wait ss-state', 'Loading', 'Looking up Highway. Click to open it.');
+    const x = { hit, hwy, from, msg, mc, equip: planEquipPills(msg, mc, hwy) };
     loadSettings().hwy.forEach((row) => row.on && HWY_PILLS[row.id](x));
     const name = carrierDisplayName(mc, state);
     bindHoverTip(logo, name ? name + ' (open Highway)' : 'Open Highway');
@@ -3112,20 +3092,20 @@
   // ---- Carrier411 pills
   const C411_PILLS = {
     fg(hit, fg) {
-      if (!fg.hasFg) return addPill(hit, 'hwy-mc-partial ss-fgok', 'No FG', 'No FreightGuard reports');
-      addPill(hit, 'hwy-mc-fail ss-fgbad', ('FG ' + compactFgDate(fg.date)).trim(), fgTipText(fg));
+      if (!fg.hasFg) return addPill(hit, 'hwy-mc-partial', 'No FG', 'No FreightGuard reports');
+      addPill(hit, 'hwy-mc-fail ss-fgbad', ('FG ' + compactFgDate(fg.date)).trim(), fgTip(fg));
     },
     rating(hit, fg) {
-      const none = { text: 'NR', cls: 'hwy-mc-wait', title: 'Carrier411 safety rating not listed yet. Click the badge to open Carrier411.' };
+      const none = { text: 'NR', cls: 'hwy-mc-wait', title: 'Carrier411 safety rating not listed yet. Click to open Carrier411.' };
       plainPill(hit, ratingPill(fg.rating) || none);
     },
-    related: (hit, fg) => fg.related && addPill(hit, 'hwy-mc-fail', 'Related cos', 'Carrier411: related companies detected'),
+    related: (hit, fg) => fg.related && addPill(hit, 'hwy-mc-fail', 'Related Cos', 'Carrier411: related companies detected'),
     dbReport(hit, fg) {
       if (fg.dbReport) addPill(hit, 'hwy-mc-fail', DB_REPORT, dbReportTip(fg));
       else if (fg.dbNote) addPill(hit, 'hwy-mc-basic-mid', DB_REPORT, dbReportTip(fg));
     },
-    dbRisk: (hit, fg) => fg.dbRisk && addPill(hit, 'hwy-mc-basic-mid', 'Double broker risk', 'Carrier411\'s AI sees signs of possible double brokering. This is not a report.'),
-    loss: (hit, fg) => fg.loss && addPill(hit, 'hwy-mc-dnu', 'Freight loss', 'Carrier411: unjustified loss of freight reported'),
+    dbRisk: (hit, fg) => fg.dbRisk && addPill(hit, 'hwy-mc-basic-mid', 'Double Broker Risk', 'Carrier411\'s AI sees signs of double brokering. Not a report.'),
+    loss: (hit, fg) => fg.loss && addPill(hit, 'hwy-mc-dnu', 'Freight Loss', 'Carrier411: unjustified loss of freight reported'),
     authAge(hit, fg, mc) {
       if (!fg.authority && !isNum(fgAgeMonths(fg))) return;
       const [color, text] = authState(fg);
@@ -3135,31 +3115,40 @@
         rel: 'noopener noreferrer',
         'data-ss-auth-age': '1'
       });
-      a.addEventListener('mouseenter', () => showAuthAgeCard(a, fg));
-      a.addEventListener('mouseleave', hideAuthAgeCard);
+      bindHoverTip(a, () => authTip(fg));
       a.addEventListener('click', (ev) => ev.stopPropagation());
       hit.append(a);
     }
   };
+  // No result, and lookups are on hold.
+  const c411Held = (fg) => !fgGood(fg) && c411Cooling();
   function paintC411Pills(hit, state, mc) {
     const fg = state.fg;
     const logo = logoImg(C411_LOGO, 'Carrier411');
     hit.append(logo);
     if (fg?.login || (session.c411 === false && !fgGood(fg))) {
       bindHoverTip(logo, 'Login to Carrier411');
-      const p = addPill(hit, 'hwy-mc-wait ss-login-action', 'Sign in to Carrier411', 'Carrier411 is signed out in this browser. Click to open the Carrier411 sign-in page.');
+      const p = addPill(hit, 'hwy-mc-wait ss-state ss-login-action', 'Sign In To Carrier411', 'Click to sign in');
       return onTap(p, () => window.open(C411_LOGIN_URL, '_blank', 'noopener'));
     }
+    if (c411Held(fg)) {
+      const tip = 'Carrier411 is blocking automatic lookups right now. Click to open this carrier on Carrier411. If it asks for a check or a login, finish it there and the results come back here.';
+      bindHoverTip(logo, tip);
+      const p = addPill(hit, 'hwy-mc-wait ss-state', 'Open Carrier411', tip);
+      if (fg) return;
+      p.setAttribute('data-ss-c411-loading', '1');
+      return armC411PaintWatch();
+    }
     if (!fg) {
-      addPill(hit, 'hwy-mc-wait', 'Loading', 'Looking up Carrier411').setAttribute('data-ss-c411-loading', '1');
+      addPill(hit, 'hwy-mc-wait ss-state', 'Loading', 'Looking up Carrier411').setAttribute('data-ss-c411-loading', '1');
       return armC411PaintWatch();
     }
     if (fg.error) {
-      addPill(hit, 'hwy-mc-wait', 'Retry', 'Carrier411 lookup did not finish. Click the Carrier411 icon to retry.');
+      addPill(hit, 'hwy-mc-wait ss-state', 'Retry', 'Carrier411 did not answer. Click to retry.');
       return scheduleC411AutoRetry(mc);
     }
     bindHoverTip(logo, 'Open Carrier411 for ' + docketFromMc(mc));
-    if (fg.unknown) return addPill(hit, 'hwy-mc-wait', 'Not on Carrier411', 'Carrier411 has no company with this MC');
+    if (fg.unknown) return addPill(hit, 'hwy-mc-wait ss-state', 'Not On Carrier411', 'Carrier411 has no company with this MC');
     const on = loadSettings().c411.filter((r) => r.on).map((r) => r.id);
     if (on.includes('fg')) C411_PILLS.fg(hit, fg);
     on.filter((id) => id !== 'fg').forEach((id) => C411_PILLS[id](hit, fg, mc));
@@ -3185,7 +3174,7 @@
   const OFF_SEL =
     EDIT_SEL + ', input[name="q"], textarea, div.Am.Al, div.editable, [aria-label="New Message"], [aria-label^="Message Body"], [aria-label^="Message body"], ' +
     '[role="navigation"], nav, aside, .nH.Hd, .nH.oy8, .aeN, .bkK, .dw, #chat-box';
-  const OWN_FIXED = '#ss-intel-bar, #ss-hwy-c411-panel, #ss-hwy-c411-set-wrap, #ss-ss-callout, #ss-dat-rates, #ss-dat-rates-btn, .ss-fast-tip, .ss-conn-tip';
+  const OWN_FIXED = '#ss-intel-bar, #ss-hwy-c411-panel, #ss-hwy-c411-set-wrap, #ss-ss-callout, #ss-dat-rates, #ss-dat-rates-btn, .ss-fast-tip';
   const OWN_INLINE = '.hwy-mc-wrap, .ss-rate-wrap, .ss-intel-msg, .ss-intel-card, .ss-intel-host, tr.ss-intel-tr, mark.ss-eq-hi, a[data-ss-load]';
   const inQuoted = (node) => !!(node.nodeType === 3 ? node.parentElement : node)?.closest(QUOTE_SEL + ', .gmail_attr, .adL');
   const inOpenThreadMail = (n) => !n.closest('tr.zA, ' + EDIT_SEL) && !!n.closest(MAIL_SEL + ', [data-message-id], .nH.a98, .nH.ao8');
@@ -3390,14 +3379,16 @@
   function ownMcs(msg) {
     if (!msg) return [];
     return memoMsg(msg, 'own', () => {
-      const badges = wrapsIn(msg).filter((w) => !wrapIsQuoted(w) && !(w.closest('.iA.g6') && snippetMsgCutOff(msg, w.getAttribute('data-hwy-mc'))));
-      const found = wrapMcs(badges);
+      const wraps = wrapsIn(msg).filter((w) => !wrapIsQuoted(w) && !(w.closest('.iA.g6') && snippetMsgCutOff(msg, w.getAttribute('data-hwy-mc'))));
+      const found = wrapMcs(wraps);
       return found.length ? found : mcsInText(unquotedMessageText(messageBodyBox(msg))).filter((mc) => !snippetMsgCutOff(msg, mc));
     });
   }
   function quotedMcs(msg) {
-    const found = wrapMcs(wrapsIn(msg).filter(wrapIsQuoted));
-    return found.length ? found : mcsInText(unquotedMessageText(firstQuotedBody(messageBodyBox(msg)), 2500));
+    return memoMsg(msg, 'quoted', () => {
+      const found = wrapMcs(wrapsIn(msg).filter(wrapIsQuoted));
+      return found.length ? found : mcsInText(unquotedMessageText(firstQuotedBody(messageBodyBox(msg)), 2500));
+    });
   }
   const firstQuoteAuthor = (msg) => {
     const who = quoteAuthor(messageBodyBox(msg).querySelector(QUOTE_SEL));
@@ -3553,7 +3544,7 @@
     return true;
   }
 
-  // ==== Putting badges in, and taking them out ====
+  // ==== Linking MC numbers, and unlinking them ====
   function makeWrap(text, mc, opts) {
     const wrap = el('span', 'hwy-mc-wrap', null, { 'data-hwy-mc': mc });
     if (opts?.quoted) wrap.setAttribute('data-ss-quoted', '1');
@@ -3577,7 +3568,7 @@
   const allBars = () => [...document.querySelectorAll('.ss-intel-msg')].filter((b) => !b.closest('#ss-intel-bar, #ss-hwy-c411-panel'));
   function dropEmailBars() {
     allBars().forEach(dropNode);
-    document.querySelectorAll('tr.ss-intel-tr, .ss-intel-host').forEach((h) => h.querySelector('.ss-intel-msg') || h.remove());
+    dropEmptyHosts();
   }
   function dropSumBar() {
     dropNode(document.getElementById('ss-intel-bar'));
@@ -3597,7 +3588,7 @@
     document.querySelectorAll(TEXT_WRAPS).forEach(unwrapToText);
     document.querySelectorAll('[data-ss-scanned]').forEach((n) => n.removeAttribute('data-ss-scanned'));
   }
-  // Gmail sometimes copies our badges somewhere else (another pane, a pop-up): clean those up.
+  // Gmail sometimes copies our links somewhere else (another pane, a pop-up): clean those up.
   function sweepStrayUi() {
     document.querySelectorAll(TEXT_WRAPS + ', .ss-intel-msg, .ss-intel-card, tr.ss-intel-tr, .ss-intel-host').forEach((n) => {
       if (isIntendedMailSurface(n) || inComposeOrSignature(n)) return;
@@ -3672,7 +3663,7 @@
       });
     });
   }
-  // An open message has an MC in its text but no badge yet.
+  // An open message has an MC in its text but no link yet.
   function openMailUnread() {
     const root = openThreadRoot();
     return !!root && hotMessages(root).some((m) => !m.querySelector('.hwy-mc-wrap, .ss-intel-msg') && mcsInText(unquotedMessageText(messageBodyBox(m))).length);
@@ -3727,6 +3718,7 @@
     drainSoon();
   }
   let rescans = 0;
+  let scannedKey = '';
   function scanNow() {
     bumpCutEpoch();
     obs.disconnect();
@@ -3744,8 +3736,12 @@
         hot.slice(0, 2).forEach(processOneMessage);
         hot.slice(2).forEach((m) => enqueue(m, true));
         threadMessageNodes(root).forEach((m) => hot.includes(m) || enqueue(m));
+        scannedKey = sumThreadKey(root);
         applyUiMode();
-      } else dropAllBars();
+      } else {
+        scannedKey = '';
+        leaveThread();
+      }
       pruneIdleMc(root);
       sweepStrayUi();
     });
@@ -3781,7 +3777,7 @@
   // The thread was closed: the summary bar sits on top of Gmail, so it has to be removed at once.
   function dropBarsIfThreadClosed() {
     if (isFullMessageView() || (!document.getElementById('ss-intel-bar') && !allBars().length)) return false;
-    if (!(sumGeo.root && threadGone(sumGeo.root)) && !paneIsEmpty()) return false;
+    if (topHeld() || (!(sumGeo.root && threadGone(sumGeo.root)) && !paneIsEmpty())) return false;
     dropAllBars();
     return true;
   }
@@ -3816,8 +3812,8 @@
   }
   function applyPausedState() {
     syncModeClass();
-    syncMcBadge();
-    const label = isPaused() ? 'Carrier check is paused. Open settings to turn it back on.' : 'Highway and Carrier411 badge settings';
+    syncNotice();
+    const label = isPaused() ? 'Broker Defender is paused. Open settings to turn it back on.' : 'Broker Defender settings';
     document.getElementById('ss-hwy-c411-set-btn')?.setAttribute('aria-label', label);
     if (!isPaused()) {
       kickScan();
@@ -3850,7 +3846,7 @@
     const atEnd = at >= 0 && /^[\s\u2026.]*$/.test(t.slice(at + mc.length));
     // No open email yet: hold the preview's MC until the full number can be checked.
     const info = atEnd && expandedMcList();
-    return (cutMemo[key] = atEnd && (!info.sawExpanded || info.full.some((f) => f.length > mc.length && f.startsWith(mc))));
+    return (cutMemo[key] = atEnd && (!info.sawExpanded || info.full.concat(savedMcs(sumThreadKey(openThreadRoot()))).some((f) => f.length > mc.length && f.startsWith(mc))));
   }
   const snippetMsgCutOff = (msg, mc) => !isExpandedMsg(msg) && snippetIsCutOff(msg.querySelector('.iA.g6'), mc);
   const threadCutSnippetMc = (mc) => [...(openThreadRoot()?.querySelectorAll('.iA.g6') || [])].some((sb) => !isExpandedMsg(messageRoot(sb)) && snippetIsCutOff(sb, mc));
@@ -4133,13 +4129,6 @@
     return root;
   }
   const LINE_ICON = { fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
-  const mailIcoEl = () =>
-    svg(24, { width: '16', height: '16', class: 'ss-fail-mail-ico' }, [
-      ['g', { transform: 'translate(1.4,3) scale(0.0414)' }, ['path', {
-        fill: '#fff', stroke: '#9B1B30', 'stroke-width': '22', 'stroke-linejoin': 'round',
-        d: 'M48 64C21.5 64 0 85.5 0 112c0 15.1 7.1 29.3 19.2 38.4L236.8 313.6c11.4 8.5 27 8.5 38.4 0L492.8 150.4c12.1-9.1 19.2-23.3 19.2-38.4c0-26.5-21.5-48-48-48H48zM0 176V384c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V176L294.4 339.2c-22.8 17.1-54 17.1-76.8 0L0 176z'
-      }]]
-    ]);
   const pauseIconSvg = () =>
     svg(12, { width: '12', height: '12', 'aria-hidden': 'true' }, [
       ['circle', { cx: '6', cy: '6', r: '5.5', fill: '#FEF08A', stroke: '#CA8A04', 'stroke-width': '1' }],
@@ -4157,8 +4146,8 @@
     });
   }
   function minimizeBtn() {
-    const tip = 'Pauses Carrier Vetting';
-    const b = bindHoverTip(el('span', 'ss-intel-min ss-pause-btn', null, { role: 'button', tabindex: '0', 'aria-label': tip }), tip);
+    const tip = 'Pause Broker Defender';
+    const b = bindHoverTip(el('span', 'ss-intel-min', null, { role: 'button', tabindex: '0', 'aria-label': tip }), tip);
     b.append(pauseIconSvg());
     const stop = (ev) => {
       ev.preventDefault();
@@ -4244,24 +4233,10 @@
   }
 
   // ==== One carrier card: name, MC, phone, rate, then the pills ====
-  function riskClass(st, from) {
-    const hwy = (srcOn('hwy') && st.hwy) || {};
-    const fg = (srcOn('c411') && st.fg) || {};
-    if (!srcOn('hwy')) return fg.hasFg ? 'ss-risk' : fg.ok ? 'ss-ok' : 'ss-warn';
-    const badDomain = () => (extrasOn('hwy', ['domain']) ? domainBadgeFor(from, hwy) : domainBadge(from, hwy.emails)).cls === 'hwy-mc-fail';
-    if (hwy.dnu || isDnuStatus(hwy.connStatus) || isHwyFailLabel(hwy.assessment) || hwy.alerts > 0 || fg.hasFg || (fg.loss && extrasOn('c411', ['loss'])) || badDomain()) return 'ss-risk';
-    const clean = lower(hwy.assessment) === 'pass' && connKind(hwy.connStatus) === 'connected' && (!srcOn('c411') || fg.ok);
-    return clean ? 'ss-ok' : 'ss-warn';
-  }
   // The summary bar checks the newest outside sender in the thread.
   function latestOutsideSender(root) {
     const msgs = [...root.querySelectorAll('.h7, div.kv')];
     return (msgs.length ? msgs : [...root.querySelectorAll('.adn')]).reverse().map((m) => normEmail(messageFromAddr(m))).find((a) => !isSkipCarrierAddr(a)) || '';
-  }
-  function sumSenderTip(title, addr) {
-    const head = 'Checked the latest outside sender in this thread:';
-    if (isObj(title)) return { plain: head + '\n' + title.plain, lines: [{ text: head }].concat(title.lines) };
-    return head + ' ' + addr + '\n' + title;
   }
   const hwyPhone = (st) => (srcOn('hwy') && st.hwy?.phone) || '';
   // Does the Highway phone match Carrier411?
@@ -4275,23 +4250,25 @@
   }
   function openC411(mc) {
     const st = mcStore[mc];
-    const failed = !!st?.fg?.error || !!st?.fg?.challenge;
+    // While lookups are on hold a retry cannot work, but the page itself can: it shows the check or the login.
+    const held = c411Held(st?.fg);
+    const failed = !held && !!st?.fg?.error;
     markC411Clicked(mc);
-    if (st && !fgGood(st.fg)) {
+    if (st && !held && !fgGood(st.fg)) {
       Object.assign(st, { _gotFg: false, fg: null });
       notifyMc(mc);
       ensureMc(mc);
     }
     if (!failed) window.open(C411_URL + docketFromMc(mc), '_blank', 'noopener,noreferrer');
   }
-  function buildMsgCard(msg, mc, rate, first, sumFrom) {
+  function buildMsgCard({ msg, mc, rate, kept }, first, sumFrom, top) {
     const st = ensureMc(mc);
     const from = sumFrom || threadCarrierAddr(msg.querySelector('.hwy-mc-wrap[data-hwy-mc="' + mc + '"]') || msg);
     const name = carrierDisplayName(mc, st) || 'MC ' + mc;
-    const card = el('div', 'ss-intel-card ' + riskClass(st, from), null, { 'data-ss-mc': mc });
+    const card = el('div', top ? 'ss-intel-card ss-flat' : 'ss-intel-card', null, { 'data-ss-mc': mc });
     const head = el('span', 'ss-intel-row');
-    const sep = () => el('span', 'ss-intel-sep', '\u00b7');
-    if (first) head.append(minimizeBtn());
+    const sep = () => (top ? '' : el('span', 'ss-intel-sep', '\u00b7'));
+    if (first && !top) head.append(minimizeBtn());
     head.append(
       bindHoverTip(el('span', 'ss-intel-name', name, { 'data-ss-full-name': name }), name),
       copyBtn('Copy Carrier + MC/DOT', () => {
@@ -4305,7 +4282,8 @@
     if (hwyPhone(st)) {
       const phone = el('a', 'ss-intel-phone', st.hwy.phone, { href: 'tel:+1' + nanp10(st.hwy.phone) });
       ['click', 'mousedown'].forEach((t) => phone.addEventListener(t, (ev) => ev.stopPropagation()));
-      head.append(sep(), phone, phoneMatchMark(st));
+      phone.append(phoneMatchMark(st));
+      head.append(sep(), phone);
     }
     if (rate != null) {
       const amount = el('span', 'ss-intel-rate', formatUsdAmount(rate), { 'data-ss-rate': rate });
@@ -4316,7 +4294,7 @@
     const pills = el('span', 'ss-intel-pills');
     if (srcOn('hwy')) {
       const hit = onTap(el('span', 'hwy-mc-hit'), () => openHighway(mc));
-      paintHwyPills(hit, st, from, msg, mc, !!sumFrom);
+      paintHwyPills(hit, st, from, msg, mc);
       pills.append(hit);
     }
     if (srcOn('c411')) {
@@ -4324,28 +4302,38 @@
       paintC411Pills(hit, st, mc);
       pills.append(hit);
     }
+    if (top) {
+      // Results that do not fit: Highway ones move to a box of their own, which only shows on hover.
+      pills.append(el('span', 'hwy-mc-pill ss-plus', '+'), onTap(el('span', 'ss-more-hwy'), () => openHighway(mc)));
+    }
     card.append(head, pills);
-    if (shareIconOn()) card.append(shareSnapshotBtn(mc, msg, from));
+    if (shareIconOn()) (top ? head : card).append(shareSnapshotBtn(mc, msg, from));
+    if (kept) head.append(rowButton('\u00d7', 'Wrong carrier? Remove it', () => forgetThreadMc(sumThreadKey(openThreadRoot()), mc), ' ss-forget'));
     return card;
   }
+  const rowButton = (text, tip, go, cls = '') =>
+    onTap(bindHoverTip(el('button', 'ss-top-next' + cls, text, { type: 'button', 'aria-label': tip }), tip), () => {
+      hideFastTip();
+      go();
+    });
   // What a card shows. The same signature means there is nothing to repaint.
   function cardStateSig(mc, msg, rate) {
     const { hwy, fg } = mcStore[mc] || {};
-    const equip = extrasOn('hwy', ['truckPlate', 'trailerPlate', 'truckVin']) && findEquipMentions(unquotedMessageText(messageBodyBox(msg)));
-    return JSON.stringify([mc, settingsSig(), shareIconOn(), hwy && { ...hwy, ts: 0, vehicles: hwy.vehicles?.length }, fg && { ...fg, ts: 0 }, session.c411, equip, messageFromAddr(msg), rate]);
+    const equip = equipOn() && findEquipMentions(unquotedMessageText(messageBodyBox(equipMessage(msg))), hwy?.vehicles);
+    return JSON.stringify([mc, settingsSig(), shareIconOn(), hwy && { ...hwy, ts: 0, vehicles: hwy.vehicles?.length }, fg && { ...fg, ts: 0 }, session.c411, c411Held(fg), equip, messageFromAddr(msg), rate]);
   }
   function hydrateFgFromCache(mc) {
     const st = mcStore[mc];
     if (st && !fgGood(st.fg)) st.fg = getC411Cached(mc) || st.fg;
   }
   // Fill a bar with cards, only when something changed.
-  function fillBar(bar, items, sumFrom, extra) {
+  function fillBar(bar, items, sumFrom, extra, top) {
     items.forEach((it) => hydrateFgFromCache(it.mc));
-    const sig = [sumFrom, extra].concat(items.map((it) => cardStateSig(it.mc, it.msg, it.rate))).join('\n');
+    const sig = [sumFrom, extra, top].concat(items.map((it) => [cardStateSig(it.mc, it.msg, it.rate), it.from, it.kept].join())).join('\n');
     if (bar._ssSig === sig && bar.firstChild) return false;
     if (fastTipAnchor && bar.contains(fastTipAnchor)) hideFastTip();
     if (eqHiState && items.some((it) => it.msg === eqHiState.msg)) hideEquipHi();
-    bar.replaceChildren(...items.map((it, i) => buildMsgCard(it.msg, it.mc, it.rate, i === 0, sumFrom)));
+    bar.replaceChildren(...items.map((it, i) => buildMsgCard(it, i === 0, it.from ?? sumFrom, top)));
     bar._ssSig = sig;
     return true;
   }
@@ -4373,6 +4361,8 @@
     paintMcLookupBar();
   }
   function setDisplayMode(v) {
+    dropAllBars();
+    topBar.failed = false;
     loadSettings().display = v;
     saveSettings(loadSettings());
     refreshPanel();
@@ -4405,9 +4395,9 @@
   }
   function paintEmailBar(msg, mcs, rate) {
     const host = messageHeaderHost(msg);
-    const bar = msg.querySelector('.ss-intel-msg') || el('div', 'ss-intel-msg ss-v1-host');
+    const bar = msg.querySelector('.ss-intel-msg') || el('div', 'ss-intel-msg');
     if (bar.parentNode !== host) host.append(bar);
-    fillBar(bar, mcs.map((mc) => ({ mc, msg, rate })), '');
+    fillBar(bar, mcs.map((mc) => ({ mc, msg, rate, kept: !writtenMcs.has(mc) })), '');
     bar._ssNav = navOf(openThreadRoot());
     return bar;
   }
@@ -4419,11 +4409,18 @@
       n.style.maxWidth = Math.max(120, Math.round(w - 8)) + 'px';
       n.removeAttribute('data-ss-w');
     });
+    // Results on two lines: the card ends after its longest line instead of leaving an empty strip.
+    const lists = [...root.querySelectorAll('.ss-intel-msg .ss-intel-pills')];
+    lists.forEach((n) => (n.style.width = ''));
+    const ends = lists.map((n) => Math.max(n.previousElementSibling.getBoundingClientRect().width, ...[...n.querySelectorAll('.hwy-mc-pill')].map((p) => p.getBoundingClientRect().right - n.getBoundingClientRect().left)));
+    lists.forEach((n, i) => ends[i] > 0 && (n.style.width = Math.ceil(ends[i]) + 'px'));
     placeSumSoon(true);
   }
 
   // ==== Painting: one summary bar for the thread, or a bar per email ====
   let barQueue = [];
+  // Carriers whose MC is in the emails being read now. The others are remembered ones.
+  let writtenMcs = new Set();
   function drainBarQueue() {
     if (isPaused() || document.hidden) return (barQueue = []);
     if (!scrollBusy()) barQueue.splice(0, 4).forEach((job) => job.msg.isConnected && paintEmailBar(job.msg, job.mcs, job.rate));
@@ -4438,8 +4435,15 @@
     const sumMode = summaryMode();
     const root = openThreadRoot();
     if (!root || (sumMode && navBlocks(root))) {
-      dropAllBars();
+      leaveThread();
       return paintMcLookupBar();
+    }
+    const key = sumThreadKey(root);
+    const top = topMode() && !isFullMessageView() && !topBar.failed;
+    // Not read yet: show the carrier we know from before.
+    if (top && scannedKey !== key) {
+      schedule();
+      return paintTopBar(root, savedItems(key, root, []));
     }
     const msgs = uniq(threadScanMessages(root).concat(wrapsIn(root).map(messageRoot).filter(Boolean)));
     learnMcsFromThread(root);
@@ -4451,13 +4455,22 @@
       return { msg, mcs: uniqMcs(mcs.length || i < msgs.length - 1 ? mcs : subject) };
     });
     let items = [];
+    writtenMcs = new Set(msgs.flatMap((m) => ownMcs(m).concat(quotedMcs(m))).concat(subject));
     if (sumMode) {
       rows.forEach((r) => (r.mcs = r.mcs.filter((mc) => !threadCutSnippetMc(mc))));
       items = carriersInOrder(rows, rateMap);
-      if (!items.length) items = mcsFromRootText(root).map((mc) => ({ mc, msg: msgs[msgs.length - 1] || root, rate: null }));
+      if (!items.length && !savedMcs(key).length) items = mcsFromRootText(root).map((mc) => ({ mc: (writtenMcs.add(mc), mc), msg: msgs[msgs.length - 1] || root, rate: null }));
     }
     // Two or more carriers in one thread: a bar on each email instead of one summary bar.
-    const perEmail = !sumMode || (items.length > 1 && !isFullMessageView() && rows.some((r) => r.mcs.length));
+    const perEmail = !sumMode || (!top && items.length > 1 && !isFullMessageView() && rows.some((r) => r.mcs.length));
+    if (perEmail && rows.length && !rows.some((r) => r.mcs.length)) rows[0].mcs = savedMcs(key);
+    // Newest carrier first in the toolbar, remembered ones last, in the order they had.
+    const was = savedMcs(key);
+    const rank = (mc) => (writtenMcs.has(mc) ? -1 : was.indexOf(mc));
+    if (top) items.sort((a, b) => (a.msg === b.msg ? rank(a.mc) - rank(b.mc) : a.msg.compareDocumentPosition(b.msg) & 4 ? 1 : -1));
+    items = items.concat(savedItems(key, root, items));
+    if (!idleQueue.length) saveThreadMcs(key, uniq(items.map((it) => it.mc).concat(rows.flatMap((r) => r.mcs))));
+    items.forEach((it) => (it.kept = !writtenMcs.has(it.mc)));
     const keep = new Set();
     if (perEmail) {
       dropSumBar();
@@ -4471,7 +4484,8 @@
         else barQueue.push({ ...r, rate });
       });
       if (barQueue.length) later('bars', 32, drainBarQueue);
-    } else paintSummaryBar(root, items, latestOutsideSender(root));
+    } else if (top) paintTopBar(root, items);
+    else paintSummaryBar(root, items, latestOutsideSender(root));
     allBars().forEach((b) => keep.has(b) || b.remove());
     dropEmptyHosts();
     wrapRatesInOpenThread(root);
@@ -4503,14 +4517,37 @@
     return mcsInText((own.length ? own : [text(root)]).concat(frames.map(text)).join('\n'));
   }
 
+  // ==== An MC number box with its button ====
+  const textInput = (cls, attrs) => el('input', cls, null, { type: 'text', ...attrs });
+  // Gmail has keyboard shortcuts: typing and clicking in our boxes must not reach it.
+  const keepInside = (n, ...types) => {
+    types.forEach((t) => n.addEventListener(t, (ev) => ev.stopPropagation()));
+    return n;
+  };
+  function mcBox(cls, label, button, go, value) {
+    const inp = keepInside(textInput('', { placeholder: 'Input MC number', 'aria-label': label, inputmode: 'numeric', maxlength: '12', value: value || '' }), 'mousedown', 'click', 'keydown', 'keyup', 'keypress');
+    const send = () => go(inp.value.trim(), inp);
+    inp.addEventListener('keydown', (ev) => ev.key === 'Enter' && send());
+    const row = el('div', cls);
+    row.append(inp, onTap(el('button', '', button, { type: 'button' }), send));
+    return row;
+  }
+
   // ==== The summary bar ====
   const sumOpen = {};
-  const sumThreadKey = (root) => root.getAttribute('data-thread-perm-id') || location.hash;
-  const navOf = (root) => ({ key: root ? sumThreadKey(root) : '', hash: location.hash });
+  const sumThreadKey = (root) => gmailThreadId(root) || location.hash + (threadSubjectEl()?.textContent || '');
+  let threadSeen = { key: '', at: 0 };
+  function navOf(root) {
+    const key = root ? sumThreadKey(root) : '';
+    if (key !== threadSeen.key) threadSeen = { key, at: Date.now() };
+    return { key, hash: location.hash };
+  }
   function paintSummaryBar(root, items, sumFrom) {
     let bar = document.getElementById('ss-intel-bar');
+    if (bar && !ownCopy(bar)) return;
+    if (bar?.classList.contains('ss-top')) bar = dropSumBar();
     if (!items.length) return dropNode(bar);
-    bar = bar || el('div', 'ss-intel-msg ss-sum-bar', null, { id: 'ss-intel-bar' });
+    bar = bar || el('div', 'ss-intel-msg ss-sum-bar', null, { id: 'ss-intel-bar', 'data-ss-copy': COPY_ID });
     if (bar.parentNode !== document.body) document.body.append(bar);
     const key = sumThreadKey(root);
     const open = !!sumOpen[key];
@@ -4532,7 +4569,232 @@
     }
     placeSumBar(bar, root, changed);
   }
-  // ---- Where the bar goes: right side of the reading pane, in the strip between Gmail's toolbar and the subject.
+  // ---- The bar in Gmail's toolbar: the free space left of "1-50 of 6,636". Always the same size and spot.
+  // It shows gray shapes until the emails are read and the results are in, then everything at once.
+  const topBar = { key: '', since: 0, ready: '', pick: 0, holdUntil: 0, tries: 0, failed: false, gap: null };
+  const TOP_WAIT_MS = 8000;
+  const TOP_NONE_MS = 2500;
+  const TOP_MIN = 260;
+  const isTopBar = (bar) => !!bar?.classList.contains('ss-top');
+  // Left edge, width and middle of the free space, or null.
+  function toolbarGap() {
+    const seen = (sel) => [...document.querySelectorAll(sel)].find((n) => n.getClientRects().length);
+    const pager = seen('div.Cr.aqJ') || seen('.G-atb .adF > .iG') || seen('.G-atb .adF');
+    if (!pager) return null;
+    const p = pager.getBoundingClientRect();
+    const mid = (p.top + p.bottom) / 2;
+    let left = 0;
+    document.querySelectorAll('.G-atb [role=button]').forEach((b) => {
+      if (pager.contains(b)) return;
+      const r = b.getBoundingClientRect();
+      if (r.width && r.height && Math.abs((r.top + r.bottom) / 2 - mid) < 20 && r.right <= p.left) left = Math.max(left, r.right);
+    });
+    left = Math.ceil(left || pager.closest('.G-atb')?.getBoundingClientRect().left || 0) + 8;
+    const width = Math.floor(p.left - 2 - left);
+    return width >= TOP_MIN && p.height ? { left, width, top: Math.round(mid - 24) } : null;
+  }
+  // Still waiting for a site to answer.
+  function stillLoading(mc) {
+    const st = ensureMc(mc);
+    const hwy = srcOn('hwy') && (!st.hwy || (!!hwyExtrasInflight[mc] && !st.hwy.login));
+    return hwy || (srcOn('c411') && !st.fg && session.c411 !== false && !c411Held(st.fg));
+  }
+  function topBarEl() {
+    let bar = document.getElementById('ss-intel-bar');
+    if (bar && !ownCopy(bar)) return null;
+    if (bar && !isTopBar(bar)) bar = dropSumBar();
+    if (!bar) {
+      bar = el('div', 'ss-intel-msg ss-top', null, { id: 'ss-intel-bar', 'data-ss-copy': COPY_ID });
+      let shut = 0;
+      bar.addEventListener('mouseenter', () => {
+        clearTimeout(shut);
+        openTop(bar);
+      });
+      bar.addEventListener('mouseleave', () => {
+        clearTimeout(shut);
+        shut = setTimeout(() => closeTop(bar), 120);
+      });
+      document.body.append(bar);
+    }
+    return bar;
+  }
+  function paintTopBar(root, list) {
+    const key = sumThreadKey(root);
+    if (topBar.key !== key) Object.assign(topBar, { key, since: Date.now(), ready: '', pick: 0 });
+    const age = Date.now() - topBar.since;
+    const bar = topBarEl();
+    if (!bar) return;
+    bar._ssNav = navOf(root);
+    const it = list[topBar.pick % (list.length || 1)];
+    // One carrier we know from before does not have to wait until the emails are read.
+    const reading = (scannedKey !== key || idleQueue.length) && !(list.length === 1 && savedMcs(key).includes(it.mc));
+    const wait = (ms) => later('top', Math.max(60, Math.min(600, ms - age)), schedulePaintBar);
+    if (!it) {
+      if (age < TOP_NONE_MS || (reading && age < TOP_WAIT_MS)) {
+        showTopLoading(bar);
+        wait(TOP_NONE_MS);
+      } else showTopEmpty(bar);
+    } else if (topBar.ready !== key && age < TOP_WAIT_MS && (reading || stillLoading(it.mc))) {
+      showTopLoading(bar);
+      wait(TOP_WAIT_MS);
+    } else {
+      topBar.ready = key;
+      const box = bar.querySelector('.ss-top-list') || el('div', 'ss-top-list');
+      const from = list.length > 1 ? '' : latestOutsideSender(root);
+      if (fillBar(box, [it], from, topBar.pick + '|' + list.length, true) || !box.parentNode) {
+        const at = topBar.pick % list.length;
+        const next = () => {
+          topBar.pick = (at + 1) % list.length;
+          schedulePaintBar();
+        };
+        const row = box.querySelector('.ss-intel-row');
+        if (list.length > 1) row.insertBefore(rowButton(at + 1 + '/' + list.length + ' \u203a', list.length + ' carriers in this chain. Click for the next one.', next), row.querySelector('.ss-forget'));
+        bar.replaceChildren(box);
+        bar._ssFold = '';
+        bar.classList.remove('ss-open');
+      }
+    }
+    placeTopBar(bar, root);
+    if (isHovered(bar)) openTop(bar);
+  }
+  function showTopLoading(bar) {
+    if (bar.querySelector('.ss-top-wait')) return;
+    if (fastTipAnchor && bar.contains(fastTipAnchor)) hideFastTip();
+    const box = el('div', 'ss-top-card ss-top-wait', null, { 'aria-label': 'Loading' });
+    const line = (cls, sizes) => {
+      const r = el('div', cls);
+      r.append(...sizes.map((w) => el('i', '', null, { style: 'flex:' + w })));
+      return r;
+    };
+    box.append(line('ss-top-l1', ['0 1 150px', '0 1 70px', '0 1 100px', '0 0 24px']), line('ss-top-l2', ['1', '2', '2', '2', '3', '3', '2']));
+    bar.classList.remove('ss-open');
+    bar.replaceChildren(box);
+  }
+  function showTopEmpty(bar) {
+    if (bar.querySelector('.ss-top-none')) return;
+    const box = mcBox('ss-top-card ss-top-none', 'Input MC number', 'Search', (text, inp) => {
+      const mc = normMc(text);
+      if (mc.length < 4) {
+        box.firstChild.textContent = 'Enter an MC number';
+        return inp.focus();
+      }
+      Object.assign(topBar, { pick: 0, ready: '', since: Date.now() });
+      saveThreadMcs(topBar.key, [mc]);
+      schedulePaintBar();
+    });
+    box.prepend(el('span', '', 'No carrier found'));
+    bar.classList.remove('ss-open');
+    bar.replaceChildren(box);
+  }
+  function placeTopBar(bar, root) {
+    if (!ownCopy(bar)) return;
+    if (sumGeo.root !== root) {
+      if (sumGeo.box) sumGeo.box.style.borderTop = '';
+      Object.assign(sumGeo, { root, pane: null, box: null, dy: null });
+      sumSizes.disconnect();
+      sumSizes.observe(root);
+      const pager = document.querySelector('div.Cr.aqJ, .G-atb .adF');
+      if (pager?.parentElement) sumSizes.observe(pager.parentElement);
+    }
+    const gap = toolbarGap();
+    if (!gap) {
+      // Gmail can swap its toolbar while it opens an email: stay where we are for a moment, then use the subject line.
+      if (topBar.tries++ < (topBar.gap ? 12 : 20)) return later('topgap', 250, () => bar.isConnected && placeTopBar(bar, root));
+      topBar.failed = true;
+      dropSumBar();
+      return schedulePaintBar();
+    }
+    topBar.tries = 0;
+    topBar.gap = gap;
+    if (bar.classList.contains('ss-open')) return;
+    bar.style.left = gap.left + 'px';
+    bar.style.top = gap.top + 'px';
+    bar.style.setProperty('--ss-w', gap.width + 'px');
+    bar.style.visibility = 'visible';
+    foldTop(bar, gap.width);
+  }
+  // Fit the results in the space: Highway always goes first and FreightGuard always shows. What does not fit goes
+  // away from the end (Carrier411 first, then Highway) and comes back on hover.
+  function foldTop(bar, room) {
+    const card = bar.querySelector('.ss-intel-card');
+    const sig = room + '|' + bar.querySelector('.ss-top-list')?._ssSig;
+    if (!card || bar._ssFold === sig) return;
+    bar._ssFold = sig;
+    const pills = card.querySelector('.ss-intel-pills');
+    const [hwyBox, c4Box, more, plus] = ['.hwy-mc-hit', '.hwy-c411-hit', '.ss-more-hwy', '.ss-plus'].map((q) => pills.querySelector(q));
+    if (hwyBox) hwyBox.append(...more.querySelectorAll('.hwy-mc-pill'));
+    more.replaceChildren();
+    const keep = '.hwy-mc-pill:not(.ss-verdict, .ss-fgbad, .ss-state)';
+    const hwy = hwyBox ? [...hwyBox.querySelectorAll(keep)] : [];
+    const c4 = c4Box ? [...c4Box.querySelectorAll(keep)] : [];
+    c4.forEach((p) => p.classList.remove('ss-hid'));
+    card.classList.remove('ss-tight', 'ss-fold', 'ss-nophone');
+    plus.className = 'hwy-mc-pill ss-plus';
+    const over = () => pills.offsetWidth > room - 12;
+    let bad = false;
+    if (over()) card.classList.add('ss-tight');
+    if (over()) {
+      card.classList.add('ss-fold');
+      const isBad = (p) => /hwy-mc-(fail|noconn|dnu)\b/.test(p.className);
+      while (over() && (c4.length || hwy.length)) {
+        const p = c4.pop() || hwy.pop();
+        bad = bad || isBad(p);
+        if (p.closest('.hwy-c411-hit')) p.classList.add('ss-hid');
+        else more.prepend(p);
+      }
+      if (more.childNodes.length) more.prepend(logoImg(HWY_LOGO, 'Highway'));
+      plus.classList.add(bad ? 'hwy-mc-fail' : 'hwy-mc-pass');
+      plus.setAttribute('aria-label', 'More results');
+    }
+    // First line: a long name is cut, and the phone goes when there is almost no name left.
+    const name = card.querySelector('.ss-intel-name');
+    if (name.offsetWidth < Math.min(110, name.scrollWidth)) card.classList.add('ss-nophone');
+    bar.style.setProperty('--ss-lw', bar.offsetWidth + 'px');
+  }
+  // On hover the bar only grows to the right. Nothing that was already visible moves.
+  function openTop(bar) {
+    const card = bar.querySelector('.ss-intel-card');
+    if (!card || bar.classList.contains('ss-open') || !card.matches('.ss-fold, .ss-nophone')) return;
+    const pills = card.querySelector('.ss-intel-pills');
+    const name = card.querySelector('.ss-intel-name');
+    const c4 = pills.querySelector('.hwy-c411-hit');
+    Object.assign(name.style, { flex: 'none', width: name.getBoundingClientRect().width + 'px' });
+    const left = bar.getBoundingClientRect().left;
+    const room = document.documentElement.clientWidth - left - 12;
+    bar.classList.add('ss-open');
+    card.style.setProperty('--ss-room', room + 'px');
+    if (c4) c4.style.maxWidth = Math.max(120, Math.floor(room - 12 - (c4.getBoundingClientRect().left - pills.getBoundingClientRect().left))) + 'px';
+  }
+  function closeTop(bar) {
+    if (!bar.classList.contains('ss-open')) return;
+    bar.classList.remove('ss-open');
+    bar.querySelectorAll('.ss-intel-card, .ss-intel-name, .hwy-c411-hit').forEach((n) => n.removeAttribute('style'));
+    bar._ssFold = '';
+    if (sumGeo.root) placeTopBar(bar, sumGeo.root);
+  }
+  // Going to another email: the bar stays in place with gray shapes. Leaving for the list: it goes away.
+  function holdTopBar(toThread) {
+    const bar = document.getElementById('ss-intel-bar');
+    if (!isTopBar(bar) || !toThread) return false;
+    topBar.holdUntil = Date.now() + 1600;
+    topBar.key = '';
+    showTopLoading(bar);
+    return true;
+  }
+  const topHeld = () => isTopBar(document.getElementById('ss-intel-bar')) && Date.now() < topBar.holdUntil;
+  function leaveThread() {
+    if (!topHeld()) return dropAllBars();
+    dropEmailBars();
+    showTopLoading(document.getElementById('ss-intel-bar'));
+    later('hold', 120, schedulePaintBar);
+  }
+  // Gmail shows other toolbar buttons after a click (a ticked email, a new selection).
+  function toolbarMayChange() {
+    const bar = document.getElementById('ss-intel-bar');
+    if (isTopBar(bar)) [150, 600].forEach((ms) => later('topclick' + ms, ms, () => placeSumSoon(true)));
+  }
+
+  // ---- Where the subject bar goes: right side of the reading pane, in the strip between Gmail's toolbar and the subject.
   // The browser tells us about size changes; there is no polling.
   const sumGeo = { root: null, pane: null, box: null, dy: null, right: 0, tries: 0 };
   const sumSizes = new ResizeObserver(() => placeSumSoon(true));
@@ -4589,24 +4851,25 @@
     }
     return Math.max(paneTop - 70, 1);
   }
-  // One line when it fits, else Highway and Carrier411 on their own lines next to the name, or under it.
+  // One line when it fits, else the carrier on the first line and all results on the second.
+  // Only when those do not fit either do Highway and Carrier411 get a line each.
   const SUM_STYLES = ['ss-tight', 'ss-sum-wrap', 'ss-sum-stack', 'ss-thin'];
+  const SUM_FITS = [[], ['ss-tight'], ['ss-sum-wrap'], ['ss-sum-wrap', 'ss-tight'], ['ss-sum-wrap', 'ss-tight', 'ss-sum-stack']];
   function fitSumBar(bar, avail) {
     const more = bar.querySelector('.ss-sum-more');
     const cards = [...bar.querySelectorAll('.ss-intel-card')];
     bar.style.setProperty('--ss-bw', 'none');
-    bar.classList.remove(...SUM_STYLES);
     const room = Math.max(160, avail - (more ? more.offsetWidth + 6 : 0));
-    const fits = () => cards.every((c) => c.scrollWidth <= room);
-    if (!fits()) bar.classList.add('ss-tight');
-    if (!fits()) {
-      bar.classList.add('ss-sum-wrap');
-      bar.classList.toggle('ss-sum-stack', cards.some((c) => c.firstChild.offsetWidth + 260 > room));
-    }
+    SUM_FITS.some((styles) => {
+      bar.classList.remove(...SUM_STYLES);
+      bar.classList.add(...styles);
+      return cards.every((c) => c.scrollWidth <= room);
+    });
     bar.style.setProperty('--ss-bw', room + 'px');
   }
   function placeSumBar(bar, root, full) {
-    if (threadGone(root)) return dropAllBars();
+    if (threadGone(root)) return leaveThread();
+    if (isTopBar(bar)) return placeTopBar(bar, root);
     const g = sumGeo;
     const subj = threadSubjectIn(root) || root;
     if (g.root !== root || (g.pane && !g.pane.isConnected)) {
@@ -4663,21 +4926,19 @@
   // ---- The bar sits on top of Gmail, so it is removed the moment you leave a thread. It stays away for that
   // thread for 1.5 s, because Gmail keeps the old thread on the page for a while.
   let navHold = null;
-  let navClearedRoot = null;
   function clearSumBarForNav(fromClick) {
     const bar = document.getElementById('ss-intel-bar') || allBars()[0];
     const nav = bar?._ssNav;
     if (isPaused() || !nav || (fromClick !== true && location.hash === nav.hash)) return;
     // Gmail sometimes changes the address only after it showed the new thread: that bar is right.
     const root = openThreadRoot();
-    if (fromClick !== true && navClearedRoot && root && root !== navClearedRoot && location.hash.includes('/') && nav.key === sumThreadKey(root)) {
+    if (fromClick !== true && root && location.hash.includes('/') && nav.key === sumThreadKey(root) && Date.now() - threadSeen.at < 800) {
       nav.hash = location.hash;
-      navClearedRoot = null;
       return;
     }
     navHold = { key: nav.key, until: Date.now() + 1500 };
-    navClearedRoot = root;
-    dropAllBars();
+    if (holdTopBar(fromClick === true || /\/\w{12,}$/.test(location.hash))) dropEmailBars();
+    else dropAllBars();
   }
   function navBlocks(root) {
     if (!navHold || sumThreadKey(root) !== navHold.key || Date.now() > navHold.until) navHold = null;
@@ -4688,8 +4949,9 @@
     const row = ev.target.closest?.('tr.zA');
     if (!row || ev.target.closest('[role="checkbox"], .oZ, .T-KT')) return;
     const bar = document.getElementById('ss-intel-bar') || allBars()[0];
-    const key = (row.matches('[data-thread-perm-id]') ? row : row.querySelector('[data-thread-perm-id]'))?.getAttribute('data-thread-perm-id');
-    if (bar && !(key && key === bar._ssNav?.key)) clearSumBarForNav(true);
+    const key = [row, ...row.querySelectorAll('[data-legacy-thread-id], [data-thread-perm-id]')].map(attrThreadId).find(Boolean);
+    if (key && key === bar?._ssNav?.key) navHold = null;
+    else if (bar) clearSumBarForNav(true);
   }
   function bindNavigation() {
     ['hashchange', 'popstate'].forEach((t) => window.addEventListener(t, clearSumBarForNav, true));
@@ -4732,67 +4994,18 @@
     let host = lookupPart('.ss-lu-result');
     if (!host) {
       host = el('div', 'ss-lu-result');
-      host.append(el('div', 'ss-intel-msg ss-v1-host'), onTap(el('button', 'ss-lu-clear', 'Clear', { type: 'button' }), closeMcLookup));
+      host.append(el('div', 'ss-intel-msg'), onTap(el('button', 'ss-lu-clear', 'Clear', { type: 'button' }), closeMcLookup));
       row.after(host);
     }
     const root = openThreadRoot();
     const msg = root && messageRoot(wrapsIn(root).filter((w) => w.getAttribute('data-hwy-mc') === lookupMcNum).pop());
     const rate = msg ? rateForBarMessage(msg, senderRateMap(root)) : null;
-    fillBar(host.firstChild, [{ mc: lookupMcNum, msg: msg || document.body, rate }], '');
-    fitLookupResult(host.querySelector('.ss-intel-card'));
+    fillBar(host.firstChild, [{ mc: lookupMcNum, msg: msg || document.body, rate }], '', '', true);
     const { hwy, fg } = mcStore[lookupMcNum] || {};
     setLookupError(hwy?.login || (fg?.login && !hwy) ? 'Sign in to finish this lookup.' : '');
   }
-  // Keep the phone and its check together, and hide dividers that end up at the start of a line.
-  function fitLookupResult(card) {
-    const [name, phone] = ['.ss-intel-name', '.ss-intel-phone'].map((s) => card.querySelector(s));
-    const isLower = (a, b) => a.getBoundingClientRect().top > b.getBoundingClientRect().top + 4;
-    name.style.maxWidth = '100%';
-    if (phone && !card.querySelector('.ss-lu-phone')) {
-      const box = el('span', 'ss-lu-phone');
-      const parts = [phone.previousSibling, phone, card.querySelector('.ss-phone-match')].filter(Boolean);
-      parts[0].before(box);
-      box.append(...parts);
-    }
-    const box = card.querySelector('.ss-lu-phone');
-    if (box) box.firstChild.style.display = isLower(box, name) ? 'none' : '';
-  }
 
-  // ==== "Copy image": the carrier card as a PNG ====
-  const SNAP_FONT = 'px Roboto, Arial, sans-serif';
-  const SOLID = [24, 13, '800', 11];
-  const SOFT = [20, 12, '700', 8];
-  // First match wins: class pattern, background, text, border, [height, font size, weight, padding]
-  const SNAP_PILLS = [
-    [/ss-fgbad/, '#b3433a', '#fff', '#b3433a', SOLID],
-    [/hwy-mc-pass.*ss-verdict/, '#2e7d4f', '#fff', '#2e7d4f', SOLID, true],
-    [/hwy-mc-fail.*ss-verdict/, '#b3433a', '#fff', '#b3433a', SOLID, true],
-    [/hwy-mc-partial.*ss-verdict/, '#c98a1a', '#fff', '#c98a1a', SOLID, true],
-    [/ss-fgok/, '#e3f1e8', '#2e7d4f', '#c3e0cc', [18, 11, '500', 7]],
-    [/hwy-mc-dnu/, '#f6e3e0', '#9c3a33', '#ecd0cb', [20, 12, '800', 8]],
-    [/hwy-mc-(fail|units-low|noconn)/, '#f6e3e0', '#9c3a33', '#ecd0cb', SOFT],
-    [/hwy-mc-(basic-mid|unmatch)/, '#fbf0da', '#9a6712', '#f0dcaf', SOFT],
-    [/hwy-mc-wait/, '#f1f3f4', '#5f6368', '#e3e6e8', SOFT],
-    [/./, '#e3f1e8', '#2e7d4f', '#c3e0cc', SOFT]
-  ];
-  // The same pills as on the card, read as { text, cls, mark }.
-  function snapshotChips(paint) {
-    const hit = el('span');
-    paint(hit);
-    return [...hit.querySelectorAll('.hwy-mc-pill')].map((p) => {
-      const text = squash(p.textContent).replace(/\s*\u25be$/, '');
-      if (/^(Retry|Sign in to Carrier411)$/.test(text)) return { text: 'C411 N/A', cls: 'hwy-mc-wait', mark: '' };
-      return { text, cls: p.className, mark: p.querySelector('.hwy-check') ? '\u2713' : p.querySelector('.hwy-x') ? '\u2715' : '' };
-    });
-  }
-  function snapshotData(mc, msg, from) {
-    const st = ensureMc(mc);
-    const groups = [];
-    if (srcOn('hwy')) groups.push({ logo: HWY_LOGO, chips: snapshotChips((hit) => paintHwyPills(hit, st, from, msg, mc)) });
-    if (srcOn('c411')) groups.push({ logo: C411_LOGO, chips: snapshotChips((hit) => paintC411Pills(hit, st, mc)) });
-    const dot = digits(st.hwy?.dot) || digits(st.fg?.dot);
-    return { name: carrierDisplayName(mc, st) || 'MC ' + mc, mcLine: padMcLine(mc), dot: dot && 'DOT ' + dot, phone: hwyPhone(st), match: phoneMatchMark(st).textContent || '', groups };
-  }
+  // ==== "Copy image": a real bar with every result in one row, read part by part and drawn as a PNG ====
   const loadImage = (src) =>
     new Promise((done) => {
       const img = new Image();
@@ -4800,87 +5013,72 @@
       img.onerror = () => done(null);
       img.src = src;
     });
-  // Draws the card's content and returns its size. It runs twice: once to measure, once for real.
-  function drawSnapshot(ctx, d) {
-    const X0 = 24;
-    let right = 0;
-    const width = (text, font) => {
-      ctx.font = font + SNAP_FONT;
-      return Math.ceil(ctx.measureText(text).width);
-    };
-    const write = (text, font, color, x, y) => {
-      const w = width(text, font);
-      ctx.fillStyle = color;
-      ctx.fillText(text, x, y);
-      right = Math.max(right, x + w);
-      return x + w;
-    };
-    const box = (x, y, w, h, r, fill, stroke) => {
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, r);
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = stroke || fill;
-      if (stroke) ctx.stroke();
-      right = Math.max(right, x + w);
-    };
-    const phoneMark = (x, y) => d.match && write(d.match, '800 13', d.match === '\u2713' ? '#1a6d38' : '#b91c1c', x, y);
-    write(d.name, '800 16', '#111111', X0, 40);
-    const nameW = width(d.name, '800 16');
-    const mcW = width(d.mcLine, '800 12') + 14;
-    box(X0, 46, mcW, 18, 9, '#e8f0fe');
-    write(d.mcLine, '800 12', '#0b57d0', X0 + 7, 60);
-    let x = X0 + mcW;
-    if (d.dot) {
-      write('\u00b7', '500 13', '#80868b', x + 4, 60);
-      x = write(d.dot, '600 13', '#3c4043', x + 12, 60);
-    }
-    const beside = !!d.phone && x - X0 + 12 + width(d.phone, '500 13') + (d.match ? 14 : 0) <= Math.max(nameW, 280);
-    if (beside) {
-      write('\u00b7', '500 13', '#80868b', x + 4, 60);
-      phoneMark(write(d.phone, '500 13', '#202124', x + 14, 60) + 2, 60);
-    } else if (d.phone) phoneMark(write(d.phone, '500 12', '#5f6368', X0, 78) + 4, 78);
-    const y = d.phone && !beside ? 90 : 72;
-    x = X0;
-    d.groups.forEach((g, i) => {
-      if (i) {
-        box(x + 4, y + 2, 1, 20, 0, '#dadce0');
-        x += 11;
+  // Where everything in the card is: boxes, texts and icons, from the card's corner.
+  function cardParts(card, ctx) {
+    const from = card.getBoundingClientRect();
+    const parts = [];
+    const add = (r, more) => parts.push({ x: r.left - from.left, y: r.top - from.top, w: r.width, h: r.height, ...more });
+    const read = (n) => {
+      const s = getComputedStyle(n);
+      const r = n.getBoundingClientRect();
+      if (n.matches('img')) return add(r, { src: n.src });
+      if (n.matches('svg')) {
+        const copy = n.cloneNode(true);
+        Object.entries({ width: r.width, height: r.height, style: 'color:' + s.color }).forEach(([k, v]) => copy.setAttribute(k, v));
+        return add(r, { src: 'data:image/svg+xml,' + enc(new XMLSerializer().serializeToString(copy)) });
       }
-      if (g.img) ctx.drawImage(g.img, x, y + 4, 16, 16);
-      else box(x, y + 4, 16, 16, 3, '#e8f0fe');
-      x += 22;
-      g.chips.forEach((c) => {
-        const [, bg, fg, bd, [h, size, weight, pad], upper] = SNAP_PILLS.find((p) => p[0].test(c.cls));
-        const label = upper ? c.text.toUpperCase() : c.text;
-        const w = width(label, weight + ' ' + size) + pad * 2 + (c.mark ? 16 : 0);
-        box(x, y + (24 - h) / 2, w, h, h / 2, bg, bd);
-        if (c.mark) write(c.mark, '700 11', fg, x + pad, y + 16);
-        write(label, weight + ' ' + size, fg, x + pad + (c.mark ? 14 : 0), y + 12 + size / 2 - 1);
-        x += w + 6;
+      if (n !== card) add(r, { fill: s.backgroundColor, radius: parseFloat(s.borderRadius) || 0, ring: s.boxShadow.match(/^(rgb.*?\)) 0px 0px 0px 1px$/)?.[1] });
+      n.childNodes.forEach((k) => {
+        if (k.nodeType !== 3) return read(k);
+        const range = document.createRange();
+        range.selectNodeContents(k);
+        ctx.font = [s.fontWeight, s.fontSize, s.fontFamily].join(' ');
+        add(range.getBoundingClientRect(), { text: k.nodeValue, font: ctx.font, color: s.color, up: ctx.measureText('M').fontBoundingBoxAscent });
       });
-    });
-    return { w: right + X0, h: y + 48 };
+    };
+    read(card);
+    return { parts, w: from.width, h: from.height };
   }
   async function renderSnapshot(mc, msg, from) {
-    const d = snapshotData(mc, msg, from);
-    for (const g of d.groups) g.img = await loadImage(g.logo);
-    const canvas = el('canvas');
-    const ctx = canvas.getContext('2d');
-    const { w, h } = drawSnapshot(ctx, d);
-    canvas.width = w * 2;
-    canvas.height = h * 2;
+    const ctx = el('canvas').getContext('2d');
+    const card = buildMsgCard({ msg, mc }, false, from, true);
+    card.querySelectorAll('.ss-copy-btn, .ss-share-btn, .ss-plus, .ss-more-hwy').forEach(dropNode);
+    card.querySelectorAll('.hwy-c411-hit .ss-state').forEach((p) => /^(Retry|Open|Sign)/.test(p.textContent) && (p.textContent = 'C411 N/A'));
+    const shot = el('div', 'ss-shot');
+    shot.append(card);
+    inPage(shot);
+    const { parts, w, h } = cardParts(card, ctx);
+    shot.remove();
+    await Promise.all(parts.map(async (p) => p.src && (p.img = await loadImage(p.src))));
+    const EDGE = 12;
+    ctx.canvas.width = Math.ceil(w + EDGE * 2) * 2;
+    ctx.canvas.height = Math.ceil(h + EDGE * 2) * 2;
     ctx.scale(2, 2);
+    ctx.translate(EDGE, EDGE);
     ctx.imageSmoothingQuality = 'high';
-    Object.assign(ctx, { shadowColor: 'rgba(60,64,67,0.18)', shadowBlur: 10, shadowOffsetY: 3, fillStyle: '#ffffff', strokeStyle: '#dadce0' });
-    ctx.beginPath();
-    ctx.roundRect(10.5, 10.5, w - 21, h - 21, 14);
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.stroke();
-    drawSnapshot(ctx, d);
-    return new Promise((done) => canvas.toBlob(done, 'image/png'));
+    const box = (x, y, bw, bh, r, fill, ring) => {
+      ctx.beginPath();
+      ctx.roundRect(x, y, bw, bh, r);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      if (!ring) return;
+      ctx.beginPath();
+      ctx.roundRect(x - 0.5, y - 0.5, bw + 1, bh + 1, r + 0.5);
+      ctx.strokeStyle = ring;
+      ctx.stroke();
+    };
+    Object.assign(ctx, { shadowColor: 'rgba(0,0,0,.16)', shadowBlur: 12, shadowOffsetY: 4 });
+    box(0, 0, w, h, 9, '#fff', '#d9dcdf');
+    parts.forEach((p) => {
+      if (p.img) ctx.drawImage(p.img, p.x, p.y, p.w, p.h);
+      else if (p.fill) box(p.x, p.y, p.w, p.h, p.radius, p.fill, p.ring);
+      else if (p.text) {
+        Object.assign(ctx, { font: p.font, fillStyle: p.color });
+        ctx.fillText(p.text, p.x, p.y + p.up);
+      }
+    });
+    return new Promise((done) => ctx.canvas.toBlob(done, 'image/png'));
   }
   function showShareToast(anchor, text) {
     document.querySelectorAll('.ss-share-toast').forEach(dropNode);
@@ -4892,8 +5090,8 @@
     setTimeout(() => tip.remove(), 1600);
   }
   function shareSnapshotBtn(mc, msg, from) {
-    const b = bindHoverTip(el('button', 'ss-share-btn', null, { type: 'button', 'aria-label': 'Copy image' }), 'Copy image. Alt-click or Shift-click to save.');
-    b.append(svg(24, { ...LINE_ICON, 'aria-hidden': 'true' }, ['M12 3v12', 'M8 7l4-4 4 4', 'M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6'].map((d) => ['path', { d }])));
+    const b = bindHoverTip(el('button', 'ss-share-btn', null, { type: 'button', 'aria-label': 'Copy image' }), 'Copy as picture. Shift-click to save.');
+    b.append(svg(24, { ...LINE_ICON, 'aria-hidden': 'true' }, [['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2.5' }], ['path', { d: 'M4 17l5-5 4 4 2.5-2.5 5 4.5' }]]));
     return onTap(b, async (ev) => {
       const png = await renderSnapshot(mc, msg, from);
       const copied = !ev.altKey && !ev.shiftKey && (await quiet(() => navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(() => true, () => false)));
@@ -4910,12 +5108,6 @@
   let panelEl = null;
   let shadeEl = null;
   let lastToggle = 0;
-  const textInput = (cls, attrs) => el('input', cls, null, { type: 'text', ...attrs });
-  // Gmail has keyboard shortcuts: typing and clicking inside the panel must not reach it.
-  const keepInside = (n, ...types) => {
-    types.forEach((t) => n.addEventListener(t, (ev) => ev.stopPropagation()));
-    return n;
-  };
   function saveOrgMcFromPanel() {
     const inp = panelEl.querySelector('.ss-org-mc');
     const typed = parseMcList(inp.value);
@@ -4926,7 +5118,7 @@
       typed.forEach(dropOrgMcWraps);
       if (before !== typed.join()) rescanAfterIgnoreChange();
     } else if (!inp.value.trim()) setOrgMcNeeded(true);
-    syncMcBadge();
+    syncNotice();
   }
   function closePanel() {
     if (!panelEl) return;
@@ -4955,49 +5147,54 @@
   }
   // Two or three choices side by side.
   function segSwitch(opts, cur, pick) {
-    const g = el('span', 'cs-seg');
-    g.append(...opts.map(([value, label]) => onTap(el('span', value === cur ? 'cs-opt cs-on' : 'cs-opt', label), () => value === cur || pick(value))));
+    const g = el('span', 'cs-seg', null, { role: 'radiogroup' });
+    g.append(...opts.map(([value, label]) => onTap(el('span', value === cur ? 'cs-opt cs-on' : 'cs-opt', label, { role: 'radio', 'aria-checked': String(value === cur) }), () => value === cur || pick(value))));
     return g;
   }
+  // An on / off switch. paintSwitch shows its state.
+  function switchBtn(label, flip) {
+    const sw = el('span', 'ss-sw', null, { role: 'switch', 'aria-label': label });
+    sw.append(el('span', 'ss-sw-knob'));
+    return onTap(sw, flip);
+  }
+  const paintSwitch = (sw, on) => sw.setAttribute('aria-checked', String(on));
   // On / off for a whole site.
   function srcSwitch(which) {
-    const sw = el('span', 'ss-src-sw', null, { 'data-ss-src': which, role: 'switch' });
-    const track = el('span', 'ss-src-track');
-    track.append(el('span', 'ss-src-knob'));
-    sw.append(el('span', 'ss-src-lab'), track);
-    return onTap(sw, () => {
+    const sw = switchBtn(SITES[which].alt, () => {
       const s = loadSettings();
       s.src[which] = !s.src[which];
       saveSettings(s);
       refreshPanel();
-      syncMcBadge();
+      syncNotice();
       paintLoginNotes();
       if (s.src[which]) probeSessions(true);
       kickScan();
     });
+    sw.setAttribute('data-ss-src', which);
+    return sw;
   }
   function paintSrcSection(which) {
     const on = srcOn(which);
-    const sw = panelEl.querySelector('.ss-src-sw[data-ss-src="' + which + '"]');
+    const sw = panelEl.querySelector('.ss-sw[data-ss-src="' + which + '"]');
     const list = panelEl.querySelector('#ss-set-' + which);
-    sw.classList.toggle('ss-src-off', !on);
-    sw.setAttribute('aria-checked', String(on));
+    paintSwitch(sw, on);
     sw.title = on ? 'Turn off if you do not use this site' : 'Turn back on';
-    sw.firstChild.textContent = on ? 'On' : 'Off';
     list.style.display = on ? '' : 'none';
     dropNode(list.parentElement.querySelector('.ss-src-note'));
-    const site = SITES[which].alt;
-    if (!on) list.after(el('p', 'ss-set-hint ss-src-note', site + ' is off. No ' + site + ' lookups, chips or sign-in notices.'));
+    if (!on) list.after(el('p', 'ss-set-hint ss-src-note', 'Off. Nothing from ' + SITES[which].alt + ' shows.'));
   }
-  // The number boxes under some pills: [label, setting, step], with text around them.
+  // The number boxes on some pills: { word, left: [color, tip], sign, key, unit, right: [color, tip] }. The dots are the pill's colors.
   const ROW_EXTRAS = {
-    units: [['If less than', 'unitsMin', '1'], 'units, badge is red'],
-    cargo: [['If less than', 'cargoMinK', '1'], 'K, badge is red'],
-    safety: [['Green \u2264', 'safetyGreen'], ['Yellow \u2264', 'safetyYellow'], ['Red >', 'safetyRed']],
-    authAge: [['Red if under', 'authAgeYears'], 'years', ['or renamed within', 'changeYears'], 'years']
+    units: [{ left: ['yellow', 'Yellow below this number'], key: 'unitsMin', right: ['green', 'Green from this number up'] }],
+    cargo: [{ left: ['red', 'Red below this amount'], key: 'cargoMinK', unit: 'K', right: ['green', 'Green from this amount up'] }],
+    safety: [{ left: ['green', 'Green below this number'], key: 'safetyRed', right: ['red', 'Red from this number up'] }],
+    authAge: [
+      { left: ['red', 'Red below this age'], key: 'authAgeYears', unit: 'y' },
+      { word: 'renamed', left: ['red', 'Red if renamed within this time'], key: 'changeYears', unit: 'y' }
+    ]
   };
-  function numberBox(label, key, step) {
-    const inp = keepInside(el('input', 'ss-set-num', null, { type: 'number', min: '0', step: step || 'any', value: loadThresh()[key] }), 'mousedown', 'click', 'keydown');
+  function numberBox({ word, left, key, unit, right }) {
+    const inp = keepInside(el('input', 'ss-set-num', null, { type: 'number', min: '0', step: 'any', value: loadThresh()[key], 'aria-label': left[1] }), 'mousedown', 'click', 'keydown');
     const store = (v) => {
       loadThresh()[key] = v;
       saveSettings(loadSettings());
@@ -5008,29 +5205,25 @@
       inp.value = DEFAULT_THRESH[key];
       store(DEFAULT_THRESH[key]);
     });
-    const lab = keepInside(el('label', 'ss-set-nlab', label + ' '), 'click');
-    lab.append(inp);
+    const dot = (d) => (d ? el('i', 'ss-dot ss-dot-' + d[0], null, { title: d[1] }) : '');
+    const lab = keepInside(el('label', 'ss-set-nlab'), 'click');
+    lab.append(word || '', dot(left), '<', inp, unit || '', dot(right));
     return lab;
   }
   // One pill setting: drag to reorder, click to turn on or off.
-  function settingRow(which, item, meta, query) {
-    const row = el('div', 'ss-set-row', null, { draggable: 'true', 'data-id': item.id, title: meta.source });
-    const box = el('span', 'ss-set-check', '', { role: 'checkbox' });
+  function settingRow(which, item, label, tip, n) {
+    const row = el('div', 'ss-set-row', null, { draggable: 'true', 'data-id': item.id, 'data-n': n, title: tip });
+    const box = el('span', 'ss-set-check', '', { role: 'checkbox', 'aria-label': label });
     const paintBox = () => {
       box.setAttribute('aria-checked', String(item.on));
       box.textContent = item.on ? '\u2713' : '';
-      box.style.background = item.on ? '#1a73e8' : '#fff';
-      box.style.borderColor = item.on ? '#1a73e8' : '#5f6368';
     };
     paintBox();
-    if (query && !lower(meta.label).includes(query) && !item.id.includes(query)) row.classList.add('ss-hidden-row');
-    const grip = el('span', 'ss-set-grip', '\u22ee\u22ee', { title: 'Drag to reorder' });
-    row.append(grip, box, el('span', 'ss-set-lab', meta.label));
-    const extra = ROW_EXTRAS[item.id];
-    if (extra) {
+    const grip = el('span', 'ss-set-grip', '\u22ee\u22ee', { title: 'Drag to move' });
+    row.append(grip, box, el('span', 'ss-set-lab', label));
+    if (ROW_EXTRAS[item.id]) {
       const more = keepInside(el('div', 'ss-set-extra'), 'click', 'mousedown');
-      more.append(...extra.map((a) => (Array.isArray(a) ? numberBox(...a) : a)));
-      row.classList.add('ss-has-extra');
+      more.append(...ROW_EXTRAS[item.id].map(numberBox));
       row.append(more);
     }
     onTap(row, (ev) => {
@@ -5040,7 +5233,7 @@
       saveSettings(loadSettings());
     });
     const marks = ['ss-set-drop-before', 'ss-set-drop-after'];
-    const clearMarks = () => row.parentNode?.querySelectorAll('.' + marks.join(', .')).forEach((n) => n.classList.remove(...marks));
+    const clearMarks = () => row.parentNode?.querySelectorAll('.' + marks.join(', .')).forEach((x) => x.classList.remove(...marks));
     row.addEventListener('dragstart', (ev) => {
       ev.dataTransfer.setData('text/plain', item.id);
       ev.dataTransfer.effectAllowed = 'move';
@@ -5072,55 +5265,30 @@
     });
     return row;
   }
-  // Pause, display mode, bar size and copy image.
+  function settingLine(label, control) {
+    const r = el('div', 'cs-r');
+    r.append(el('span', 'cs-lbl', label), control);
+    return r;
+  }
   function quickSection(host) {
     const s = loadSettings();
-    const lined = (label, sw) => {
-      const r = el('div', 'cs-r cs-r2');
-      r.append(el('span', 'cs-lbl', label), sw);
-      return r;
-    };
-    const run = el('button', s.paused ? 'cs-run cs-paused' : 'cs-run', null, {
-      type: 'button',
-      title: 'Pause turns off scanning and removes carrier info from Gmail until you turn it back on. No page refresh needed.'
-    });
-    const bars = ['2', '7'].map((x) => ['rect', { x, y: '1.5', width: '3', height: '9', rx: '0.8', fill: 'currentColor' }]);
-    const play = [['path', { d: 'M3 1.6v8.8c0 .6.7 1 1.2.7l7-4.4c.5-.3.5-1.1 0-1.4l-7-4.4C3.7.6 3 1 3 1.6z', fill: 'currentColor' }]];
-    run.append(svg(12, { width: '11', height: '11', 'aria-hidden': 'true' }, s.paused ? play : bars), el('span', '', s.paused ? 'Resume' : 'Pause'));
-    const top = el('div', 'cs-r');
-    top.append(onTap(run, () => setRunPaused(!isPaused())), segSwitch([['summary', 'Summary bar'], ['email', 'Per email']], s.display, setDisplayMode));
-    const share = lined(
-      'Copy image',
-      segSwitch([[false, 'Off'], [true, 'On']], s.shareIcon, (v) => {
-        s.shareIcon = v;
-        saveSettings(s);
-        refreshPanel();
-      })
-    );
-    host.classList.toggle('ss-set-sec-off', s.paused);
-    host.replaceChildren(
-      top,
-      el('div', 'cs-note', 'Per email: splits results by email when a thread has MCs from different senders.'),
-      lined('Bar size', segSwitch([[1, 'S'], [2, 'M'], [3, 'L']], barSizeValue(), setBarSize)),
-      share
-    );
+    const where = segSwitch([['top', 'Toolbar'], ['summary', 'Subject'], ['email', 'Per email']], s.display, setDisplayMode);
+    host.replaceChildren(settingLine('Bar location', where));
+    // The toolbar bar always has the same size.
+    if (!topMode()) host.append(settingLine('Bar size', segSwitch([[1, 'S'], [2, 'M'], [3, 'L']], barSizeValue(), setBarSize)));
   }
   // Look up an MC that is not in an email.
   function lookupSection() {
-    const mc = textInput('', { placeholder: 'Input MC number', 'aria-label': 'Input MC number', value: lookupMcNum });
-    const find = el('div', 'ss-lu-row');
-    find.append(mc, onTap(el('button', '', 'Look up', { type: 'button' }), () => submitMcLookup(mc.value)));
-    mc.addEventListener('keydown', (ev) => ev.key === 'Enter' && submitMcLookup(mc.value));
     const box = el('div', 'ss-lu-top');
-    box.append(find, el('div', 'ss-lu-err'));
+    box.append(mcBox('ss-lu-row', 'Input MC number', 'Search', submitMcLookup, lookupMcNum), el('div', 'ss-lu-err'));
     return box;
   }
   function depthSection(host) {
     const n = String(loadSettings().msgDepth);
-    const row = el('div', 'ss-set-depth', 'Newest messages');
+    const row = el('div', 'ss-set-depth', 'Newest in each chain');
     const count = el('span', '', n);
     row.append(count);
-    const range = keepInside(el('input', 'ss-set-range', null, { type: 'range', min: '10', max: '90', step: '1', value: n, 'aria-label': 'How many of the newest messages to check' }), 'mousedown', 'click', 'keydown');
+    const range = keepInside(el('input', 'ss-set-range', null, { type: 'range', min: '10', max: '90', step: '1', value: n, 'aria-label': 'How many of the newest emails to scan' }), 'mousedown', 'click', 'keydown');
     range.addEventListener('input', () => {
       count.textContent = range.value;
       loadSettings().msgDepth = clampMsgDepth(range.value);
@@ -5128,42 +5296,72 @@
       stopTimers('depth');
       later('depth', 300, kickScan);
     });
-    host.replaceChildren(row, range, el('p', 'ss-set-hint', 'Checks this many of the newest messages. 10 to 90. A message you open further up the thread is still checked.'));
+    host.replaceChildren(row, range, el('p', 'ss-set-hint', 'Older ones are scanned when you open them.'));
   }
   function renderPanel(query) {
     const q = lower(query);
+    const run = panelEl.querySelector('.ss-set-run');
+    run.classList.toggle('ss-off', isPaused());
+    run.title = isPaused() ? 'Click to resume' : 'Click to pause';
+    run.lastChild.textContent = isPaused() ? 'Paused' : 'Active';
     quickSection(panelEl.querySelector('#ss-set-quick'));
     paintMcLookupBar();
     depthSection(panelEl.querySelector('#ss-set-ui'));
+    paintSwitch(panelEl.querySelector('.ss-sw-image'), shareIconOn());
     Object.entries({ hwy: HWY_FIELD_META, c411: C411_FIELD_META }).forEach(([which, meta]) => {
-      panelEl.querySelector('#ss-set-' + which).replaceChildren(...loadSettings()[which].map((item) => settingRow(which, item, meta[item.id], q)));
+      const list = panelEl.querySelector('#ss-set-' + which);
+      const rows = loadSettings()[which]
+        .map((item, i) => [item, meta[item.id].label, meta[item.id].source, i + 1])
+        .filter(([item, label]) => !q || lower(label).includes(q) || lower(item.id).includes(q));
+      // Numbered down the left column, then the right one.
+      list.style.setProperty('--ss-rows', Math.ceil(rows.length / 2) || 1);
+      list.replaceChildren(...rows.map((r) => settingRow(which, ...r)));
       paintSrcSection(which);
     });
   }
   function orgMcSection() {
     const need = orgMcNeeded();
-    const box = el('div', need ? 'ss-org-box ss-org-box-need' : 'ss-org-box');
+    const box = el('div', need ? 'ss-set-sec ss-org-box ss-org-box-need' : 'ss-set-sec ss-org-box');
     const inp = keepInside(
-      textInput('ss-org-mc', { inputmode: 'numeric', maxlength: '120', style: 'width:220px', 'aria-label': 'Your company MC number', value: need ? '' : loadIgnoreList().join(', '), placeholder: (need && loadOrgMc()) || '' }),
+      textInput('ss-org-mc', { inputmode: 'numeric', maxlength: '120', 'aria-label': 'Your company MC number', value: need ? '' : loadIgnoreList().join(', '), placeholder: (need && loadOrgMc()) || 'Input MC number' }),
       'keydown'
     );
-    const row = el('div', 'ss-org-row');
-    row.append(el('b', '', 'MC:'), inp);
-    const msg = el('div');
-    inp.addEventListener('input', () => {
-      const bad = /[^\d,;\s]/.test(inp.value);
-      msg.className = bad ? 'ss-org-err' : '';
-      msg.textContent = bad ? 'Numbers and commas only.' : '';
-    });
+    const msg = el('div', 'ss-org-err');
+    inp.addEventListener('input', () => (msg.textContent = /[^\d,;\s]/.test(inp.value) ? 'Numbers and commas only.' : ''));
     const list = el('div', 'ss-ign-list', null, { id: 'ss-ign-list' });
     renderIgnoreList(list);
-    const intro = need
-      ? 'Enter your company MC. This is important. Digits only  -  no "MC". You can add more MCs to ignore after it, separated by commas.'
-      : "Ignored MCs. The first is your company's MC. We never show Highway/Carrier411 results for these numbers, in any email: your own sent mail, teammates, signatures and quoted replies. Separate several MCs with commas.";
-    const signedOutNote =
-      'Seeing "Retry" or "Sign in to Carrier411" on the bars? That means this browser is signed out of Highway or Carrier411 (or the site showed its security check). Sign in on that site and the results come back by themselves.';
-    box.append(el('p', '', intro), row, msg, list, el('p', 'ss-set-hint ss-signout-note', signedOutNote));
+    box.append(el('h3', '', need ? 'Your company MC' : 'Ignored MCs'), el('p', 'ss-set-hint', need ? ORG_MC_WHY : 'No results show for these. Put yours first, then commas.'), inp, msg, list);
     return box;
+  }
+  // The ShipSierra star with its compass letters.
+  function compassStar() {
+    const box = el('span', 'ss-set-star', null, { 'aria-hidden': 'true' });
+    box.append(svg(0, { viewBox: '43 18 179 244', width: '27', height: '37', fill: '#cc1414' }, [['path', { d: STAR_PATH }]]), ...['N', 'E', 'S', 'W'].map((x) => el('i', 'ss-star-' + lower(x), x)));
+    return box;
+  }
+  const crossIco = () => svg(14, { width: '11', height: '11', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }, [['path', { d: 'M2.5 2.5l9 9M11.5 2.5l-9 9' }]]);
+  function closeBtn(fn) {
+    const x = el('button', 'ss-round-x', null, { type: 'button', title: 'Close', 'aria-label': 'Close' });
+    x.append(crossIco());
+    return onTap(x, fn);
+  }
+  function panelHead() {
+    const head = el('div', 'ss-set-head');
+    const name = el('div', 'ss-set-title', 'BROKER ');
+    name.append(el('b', '', 'DEFENDER'));
+    const sub = el('div', 'ss-set-ver', 'v' + SCRIPT_VERSION + ' \u00b7 ');
+    sub.append(
+      onTap(el('button', '', 'What\u2019s new', { type: 'button' }), () => {
+        closePanel();
+        showSsCallout('notes');
+      })
+    );
+    const text = el('div', 'ss-set-name');
+    text.append(name, sub);
+    const run = el('button', 'ss-set-run', null, { type: 'button' });
+    run.append(el('i'), el('span'));
+    head.append(compassStar(), text, onTap(run, () => setRunPaused(!isPaused())), closeBtn(closePanel));
+    return head;
   }
   function openPanel() {
     shadeEl = el('div', 'ss-open', null, { id: 'ss-hwy-c411-shade' });
@@ -5172,30 +5370,34 @@
       ev.stopPropagation();
       closePanel();
     });
-    panelEl = el('div', 'ss-open', null, { id: 'ss-hwy-c411-panel', role: 'dialog', 'aria-label': 'Highway and Carrier411 badge settings' });
-    const head = el('div', 'ss-set-head');
-    const notes = onTap(el('button', 'ss-notes-pill', 'Release notes', { type: 'button' }), () => {
-      closePanel();
-      showSsCallout('notes');
-    });
-    head.append(el('div', 'ss-set-title', 'Carrier check'), el('div', 'ss-set-ver', SCRIPT_VERSION), notes, onTap(el('button', 'ss-set-close', '\u00d7', { type: 'button', title: 'Close' }), closePanel));
-    const search = textInput('ss-set-search', { placeholder: 'Search filters', 'aria-label': 'Search filters' });
+    panelEl = el('div', 'ss-open', null, { id: 'ss-hwy-c411-panel', role: 'dialog', 'aria-label': 'Broker Defender settings' });
+    const search = textInput('ss-set-search', { placeholder: 'Find a setting', 'aria-label': 'Find a setting' });
     search.addEventListener('input', refreshPanel);
     const section = (id, title, site) => {
       const sec = el('div', 'ss-set-sec');
       const h = el('h3');
       if (site) h.append(logoImg(SITES[site].logo, ''), title, srcSwitch(site));
       else h.append(title);
-      sec.append(h, el('div', '', null, { id }));
+      sec.append(h, el('div', site ? 'ss-set-list' : '', null, { id }));
       return sec;
     };
     const flipPage = (cls, text) => onTap(el('button', cls, text, { type: 'button' }), () => panelEl.classList.toggle('ss-adv'));
-    const body = el('div', 'ss-set-body ss-main-page');
+    const body = el('div', 'ss-set-body');
     body.append(el('div', 'ss-set-sec', null, { id: 'ss-set-quick' }), search, section('ss-set-hwy', 'Highway', 'hwy'), section('ss-set-c411', 'Carrier411', 'c411'));
     if (orgMcNeeded()) search.before(orgMcSection());
     const advanced = el('div', 'ss-set-body ss-adv-page');
-    advanced.append(flipPage('ss-adv-back', '\u2039 Back'), section('ss-set-ui', 'Emails to check'), ...(orgMcNeeded() ? [] : [orgMcSection()]));
-    panelEl.append(head, lookupSection(), body, flipPage('ss-adv-open', 'Advanced \u203a'), advanced);
+    const image = switchBtn('Copy image button', () => {
+      loadSettings().shareIcon = !shareIconOn();
+      saveSettings(loadSettings());
+      refreshPanel();
+    });
+    image.classList.add('ss-sw-image');
+    const extras = el('div', 'ss-set-sec');
+    extras.append(settingLine('Copy image button', image));
+    const help = el('div', 'ss-set-sec');
+    help.append(el('h3', '', 'No results?'), el('p', 'ss-set-hint', 'Open Highway or Carrier411 and log in. Results come back on their own.'));
+    advanced.append(flipPage('ss-adv-back', '\u2039 Back'), section('ss-set-ui', 'Emails to scan'), ...(orgMcNeeded() ? [] : [orgMcSection()]), extras, help);
+    panelEl.append(panelHead(), lookupSection(), body, flipPage('ss-adv-open', 'Advanced \u203a'), advanced);
     document.documentElement.append(shadeEl, panelEl);
     paintLoginNotes();
     renderPanel('');
@@ -5214,10 +5416,12 @@
   }
   let buttonTries = 0;
   function injectSettingsBtn() {
-    if (!document.getElementById('ss-hwy-c411-set-btn')) {
+    const old = document.getElementById('ss-hwy-c411-set-btn');
+    if (old && !ownCopy(old)) return;
+    if (!old) {
       const slot = findSettingsSlot();
       if (!slot) return buttonTries++ < 24 && later('button', 350, injectSettingsBtn);
-      const btn = el('div', '', null, { id: 'ss-hwy-c411-set-btn', role: 'button', 'aria-label': 'Highway and Carrier411 badge settings', tabindex: '0' });
+      const btn = el('div', '', null, { id: 'ss-hwy-c411-set-btn', 'data-ss-copy': COPY_ID, role: 'button', 'aria-label': 'Broker Defender settings', tabindex: '0' });
       btn.append(el('img', 'ss-set-icon', null, { src: SET_LOGO, alt: '', width: 50, height: 50, draggable: 'false' }));
       btn.addEventListener('keydown', (ev) => {
         if (ev.key !== 'Enter' && ev.key !== ' ') return;
@@ -5225,12 +5429,12 @@
         togglePanel();
       });
       // The tip says what the red number is for.
-      bindHoverTip(btn, () => (isPaused() ? 'Paused  -  open settings to resume' : noticeReasons().join(' \u00b7 ') || 'Carrier check settings'));
+      bindHoverTip(btn, () => noticeReasons().join(' \u00b7 ') || 'Broker Defender');
       const wrap = el('div', '', null, { id: 'ss-hwy-c411-set-wrap' });
       wrap.append(btn);
       slot.before(wrap);
     }
-    syncMcBadge();
+    syncNotice();
     placeSsCallout();
   }
   function bindSettingsClicks() {
@@ -5241,10 +5445,10 @@
       if (ev.type !== 'click' && !ev.button) togglePanel();
     };
     ['pointerdown', 'mousedown', 'click'].forEach((t) => document.addEventListener(t, onButton, true));
-    document.addEventListener('click', (ev) => panelEl && Date.now() - lastToggle >= 400 && !ev.target.closest?.('#ss-hwy-c411-panel, #ss-ss-callout, .ss-partial-pop') && closePanel(), true);
+    document.addEventListener('click', (ev) => panelEl && Date.now() - lastToggle >= 400 && !ev.target.closest?.('#ss-hwy-c411-panel, #ss-ss-callout') && closePanel(), true);
   }
 
-  // ==== The yellow pop-up under the settings button: company MC setup, or release notes ====
+  // ==== The pop-up under the settings button: company MC setup, or what's new ====
   const ORG_MC_SNOOZE_KEY = 'ss_org_mc_snooze';
   // Release notes open by themselves once per version. They count as seen as soon as they show, however they are closed,
   // and a tab still running an older version cannot bring them back. After that: the button in the settings menu.
@@ -5260,30 +5464,23 @@
     const card = document.getElementById('ss-ss-callout');
     const r = card && document.getElementById('ss-hwy-c411-set-btn')?.getBoundingClientRect();
     if (!r?.width || !r.height) return;
-    const [w, h, vw, vh] = [card.offsetWidth, card.offsetHeight, document.documentElement.clientWidth, document.documentElement.clientHeight];
-    const gx = r.left + r.width / 2;
-    const left = Math.max(8, Math.min(gx - 20, Math.max(vw - w - 8, gx - w + 28 - CARET_PX)));
-    const below = r.bottom + 8 + h <= vh - 8 || r.top - 8 - h < 8;
-    card.style.left = Math.round(left) + 'px';
-    card.style.top = Math.round(below ? r.bottom + 8 : r.top - 8 - h) + 'px';
-    const caret = card.querySelector('.ss-co-caret').style;
-    caret.left = Math.min(w - 28, Math.max(10, Math.round(gx - left - CARET_PX))) + 'px';
-    caret.top = below ? '-' + CARET_PX * 2 + 'px' : '100%';
-    caret.borderBottomColor = below ? CALLOUT_BG : 'transparent';
-    caret.borderTopColor = below ? 'transparent' : CALLOUT_BG;
+    card.style.left = Math.round(Math.max(8, Math.min(r.left - 20, document.documentElement.clientWidth - card.offsetWidth - 8))) + 'px';
+    card.style.top = Math.round(r.bottom + 8) + 'px';
   }
+  // kind: 'setup' = company MC, 'notes' = what's new, 'copy' = another copy of this script is on
   function showSsCallout(kind) {
     hideSsCallout();
     if (!document.getElementById('ss-hwy-c411-set-btn')) return;
-    const card = el('div', '', null, { id: 'ss-ss-callout' });
-    const x = el('button', 'ss-co-x', '\u00d7', { type: 'button', 'aria-label': 'Dismiss' });
-    card.append(el('div', 'ss-co-caret'), x);
-    onTap(x, () => {
-      if (kind === 'setup') save(ORG_MC_SNOOZE_KEY, Date.now());
-      hideSsCallout();
-    });
+    const card = el('div', '', null, { id: 'ss-ss-callout', 'data-ss-kind': kind });
+    card.append(
+      closeBtn(() => {
+        if (kind === 'setup') save(ORG_MC_SNOOZE_KEY, Date.now());
+        hideSsCallout();
+      })
+    );
     if (kind === 'setup') card.append(...setupForm());
-    else card.append(el('h4', '', SCRIPT_TITLE), el('div', 'ss-co-ver', 'Version ' + SCRIPT_VERSION), el('div', 'ss-co-body', RELEASE_NOTES));
+    else if (kind === 'copy') card.append(el('h4', '', 'Two copies are on'), el('div', 'ss-co-body', 'Turn the older one off in Tampermonkey. Then reload Gmail.'));
+    else card.append(el('h4', '', 'What\u2019s new'), el('div', 'ss-co-ver', SCRIPT_TITLE + ' v' + SCRIPT_VERSION), el('div', 'ss-co-body', RELEASE_NOTES));
     document.body.append(card);
     if (kind === 'notes') markNotesSeen();
     placeSsCallout();
@@ -5294,28 +5491,23 @@
     setTimeout(() => card.querySelector('input')?.focus(), 50);
   }
   function setupForm() {
-    const inp = keepInside(textInput('', { inputmode: 'numeric', maxlength: '8', 'aria-label': 'Your company MC number' }), 'keydown');
     const err = el('div', 'ss-co-err');
-    const go = onTap(el('button', 'ss-co-go', 'Save', { type: 'button' }), () => {
-      const raw = inp.value.replace(/\s+/g, '');
+    const row = mcBox('ss-co-field', 'Your company MC number', 'Save', (text) => {
+      const raw = text.replace(/\s+/g, '');
       err.textContent = !raw ? 'Enter your MC number.' : /\D/.test(raw) ? 'Numbers only.' : '';
       if (err.textContent) return;
       saveOrgMc(raw);
-      syncMcBadge();
+      syncNotice();
       markNotesSeen();
       hideSsCallout();
     });
-    inp.addEventListener('keydown', (ev) => ev.key === 'Enter' && go.click());
-    const row = el('div', 'ss-co-field');
-    row.append(el('b', '', 'MC:'), inp);
-    const why = 'Enter your broker MC (digits only). We will never show Highway or Carrier411 results for this number, so your own company is not treated as a carrier you are vetting.';
-    return [el('h4', '', 'Your company MC'), el('div', 'ss-co-body', why), row, err, go];
+    return [el('h4', '', 'Your company MC'), el('div', 'ss-co-body', ORG_MC_WHY), row, err];
   }
   function maybeShowCallout() {
     if (document.hidden || isPaused() || document.getElementById('ss-ss-callout') || !document.getElementById('ss-hwy-c411-set-btn')) return;
     if (!loadOrgMc()) {
       setOrgMcNeeded(true);
-      syncMcBadge();
+      syncNotice();
       const ago = Date.now() - (Number(read(ORG_MC_SNOOZE_KEY, 0)) || 0);
       if (ago < 0 || ago >= DAY / 2) showSsCallout('setup');
     } else if (!notesSeen()) later('notes', 600, () => document.hidden || isPaused() || notesSeen() || document.getElementById('ss-ss-callout') || showSsCallout('notes'));
@@ -5364,6 +5556,7 @@
   function onVisibility() {
     if (document.hidden) {
       persistCaches();
+      addrMcMem = null;
       stopTimers('drain', 'paint');
       stopC411PaintWatch();
       closeCalloutIf(false);
@@ -5394,7 +5587,7 @@
       const saved = String(read(SITES[s].key, ''));
       if (saved) session[s] = saved === '1';
     });
-    resetHwyCacheOnUpdate();
+    resetCachesOnUpdate();
     bindSettingsClicks();
     bindNavigation();
     if (!isPaused()) probeSessions();
@@ -5403,7 +5596,11 @@
     document.addEventListener('copy', onCopy, true);
     window.addEventListener('resize', () => {
       placeSsCallout();
-      if (!isPaused()) reflowIntelToPane();
+      topBar.failed = false;
+      topBar.tries = 0;
+      if (isPaused()) return;
+      if (topMode() && !isTopBar(document.getElementById('ss-intel-bar'))) schedulePaintBar();
+      reflowIntelToPane();
     });
     window.addEventListener('scroll', () => {
       noteScroll();
@@ -5412,6 +5609,7 @@
     ['hashchange', 'popstate'].forEach((t) => window.addEventListener(t, kickScan));
     document.addEventListener('click', (ev) => {
       if (isPaused()) return injectSettingsBtn();
+      toolbarMayChange();
       if (ev.target.closest?.('tr.zA')) kickScan();
       if (clickExpands(ev.target)) kickExpandScan();
     }, true);
