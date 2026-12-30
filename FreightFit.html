@@ -1795,11 +1795,18 @@ const turn=(a,b)=>{az+=a;el=Math.max(.03,Math.min(1.5,el+b));view='';mark();pain
 const zoomBy=k=>{zoom=Math.max(.6,Math.min(6,zoom*k));paint()};
 $('views').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)setView(b.dataset.v)});
 $('z-in').onclick=()=>zoomBy(1.25);$('z-out').onclick=()=>zoomBy(.8);
-let grab=null,moved=0;
-$('cv').addEventListener('pointerdown',e=>{grab=[e.clientX,e.clientY];moved=0;$('cv').setPointerCapture(e.pointerId)});
-$('cv').addEventListener('pointermove',e=>{if(!grab)return;const dx=e.clientX-grab[0],dy=e.clientY-grab[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved<4)return;turn(-dx*.008,dy*.008);grab=[e.clientX,e.clientY]});
-$('cv').addEventListener('pointerup',e=>{if(grab&&moved<4)pickAt(e);grab=null});$('cv').addEventListener('pointercancel',()=>grab=null);
-$('cv').addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoomBy(e.deltaY<0?1.1:.9)},{passive:false});
+let grab=null,moved=0,pinch=0;const fingers=new Map(),spreadOf=()=>{const [a,b]=[...fingers.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
+const lift=e=>{fingers.delete(e.pointerId);if(fingers.size<2)pinch=0};
+$('cv').addEventListener('pointerdown',e=>{fingers.set(e.pointerId,[e.clientX,e.clientY]);if(fingers.size===2){pinch=spreadOf();grab=null;$('cv').setPointerCapture(e.pointerId);return}grab=[e.clientX,e.clientY];moved=0;$('cv').setPointerCapture(e.pointerId)});
+$('cv').addEventListener('pointermove',e=>{if(fingers.has(e.pointerId))fingers.set(e.pointerId,[e.clientX,e.clientY]);if(pinch&&fingers.size===2){const d=spreadOf();zoomBy(d/pinch);pinch=d;return}if(!grab)return;const dx=e.clientX-grab[0],dy=e.clientY-grab[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved<4)return;turn(-dx*.008,dy*.008);grab=[e.clientX,e.clientY]});
+$('cv').addEventListener('pointerup',e=>{lift(e);if(grab&&moved<4)pickAt(e);grab=null});$('cv').addEventListener('pointercancel',e=>{lift(e);grab=null});
+// Scrolling over the truck zooms it. Once it's all the way in or out, the page scrolls as usual.
+$('cv').addEventListener('wheel',e=>{
+  if(!R3||!box||!e.deltaY)return;
+  const was=zoom,px=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);
+  zoomBy(Math.exp(-Math.max(-120,Math.min(120,px))*(e.ctrlKey?.01:.0018)));
+  if(zoom!==was||e.ctrlKey)e.preventDefault();
+},{passive:false});
 $('cv').addEventListener('keydown',e=>{const k={ArrowLeft:()=>turn(-.12,0),ArrowRight:()=>turn(.12,0),ArrowUp:()=>turn(0,.1),ArrowDown:()=>turn(0,-.1),'+':()=>zoomBy(1.2),'=':()=>zoomBy(1.2),'-':()=>zoomBy(.8)}[e.key];if(k){e.preventDefault();k()}});
 
 init3();connect();
